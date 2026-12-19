@@ -696,7 +696,7 @@ void Console::RenderWindow()
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(12.0f, 16.0f));
     ImGui::PushStyleColor(ImGuiCol_ChildBg, Col(kColPane, 0.0f));
     ImGui::PushStyleVar(ImGuiStyleVar_ChildBorderSize, 0.0f);
-    if (ImGui::BeginChild("##console_nav", ImVec2(navWidth, bodyHeight), ImGuiChildFlags_None,
+    if (ImGui::BeginChild("##console_nav", ImVec2(navWidth, bodyHeight), ImGuiChildFlags_AlwaysUseWindowPadding,
                           ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
         ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0.0f, 4.0f));
         char scriptCount[24];
@@ -728,7 +728,7 @@ void Console::RenderWindow()
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(24.0f, 18.0f));
     ImGui::PushStyleColor(ImGuiCol_ChildBg, Col(kColPane, 0.0f));
     ImGui::PushStyleVar(ImGuiStyleVar_ChildBorderSize, 0.0f);
-    if (ImGui::BeginChild("##console_main", ImVec2(0.0f, bodyHeight), ImGuiChildFlags_None,
+    if (ImGui::BeginChild("##console_main", ImVec2(0.0f, bodyHeight), ImGuiChildFlags_AlwaysUseWindowPadding,
                           ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
         if (activeTab_ == 0) RenderConsoleTab();
         else if (activeTab_ == 1) RenderScriptsTab();
