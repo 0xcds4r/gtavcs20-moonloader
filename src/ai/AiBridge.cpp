@@ -32,7 +32,7 @@ namespace moonloader {
 
 namespace {
 
-constexpr const char* kBridgeVersion = "1.5.14";
+constexpr const char* kBridgeVersion = "1.5.15";
 constexpr uint16_t kDefaultPort = 38765;
 constexpr size_t kMaxBodySize = 4 * 1024 * 1024;
 
@@ -764,7 +764,10 @@ void AiBridge::HandleClient(uintptr_t clientRaw)
             "\"GET /api/mic/status\":\"microphone listening state, level, duration\","
             "\"POST /api/mic/start|stop\":\"toggle microphone capture\","
             "\"GET /api/mic/latest.wav?seconds=10\":\"last N seconds of 16 kHz mono PCM WAV\","
-            "\"POST /api/voice\":\"deliver transcript text to Lua onVoiceCommand(text) scripts\""
+            "\"POST /api/voice\":\"deliver transcript text to Lua onVoiceCommand(text) scripts\","
+            "\"POST /api/audio/play\":\"play raw WAV bytes through the game speakers (async)\","
+            "\"POST /api/audio/stop\":\"stop current AI voice playback\","
+            "\"GET /api/audio/status\":\"speaker playback state\""
             "}}";
         SendJson(client, 200, "OK", json);
         return;
@@ -1133,6 +1136,41 @@ void AiBridge::HandleClient(uintptr_t clientRaw)
         }
         logger_.ScriptPrint("AI Voice", text);
         SendJson(client, 200, "OK", std::string("{\"ok\":true,\"text\":") + JsonString(text) + "}");
+        return;
+    }
+
+    if (request.method == "POST" && path == "/api/audio/play") {
+        if (request.body.empty()) {
+            SendError(client, 400, "Bad Request", "WAV body is empty");
+            return;
+        }
+        std::vector<uint8_t> wav(request.body.begin(), request.body.end());
+        std::string error;
+        if (!speaker_.PlayWav(wav, error)) {
+            SendError(client, 400, "Bad Request", error);
+            return;
+        }
+        Speaker::Status status = speaker_.GetStatus();
+        std::ostringstream out;
+        out << "{\"ok\":true,\"bytes\":" << status.bytes
+            << ",\"duration_ms\":" << status.durationMs << "}";
+        SendJson(client, 200, "OK", out.str());
+        return;
+    }
+
+    if (request.method == "POST" && path == "/api/audio/stop") {
+        speaker_.Stop();
+        SendJson(client, 200, "OK", "{\"ok\":true}");
+        return;
+    }
+
+    if (request.method == "GET" && path == "/api/audio/status") {
+        Speaker::Status status = speaker_.GetStatus();
+        std::ostringstream out;
+        out << "{\"ok\":true,\"playing\":" << (status.playing ? "true" : "false")
+            << ",\"bytes\":" << status.bytes
+            << ",\"duration_ms\":" << status.durationMs << "}";
+        SendJson(client, 200, "OK", out.str());
         return;
     }
 

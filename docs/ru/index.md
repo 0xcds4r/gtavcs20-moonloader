@@ -264,6 +264,10 @@ curl http://127.0.0.1:38765/api/screenshot -o screenshot.png
 - `POST /api/mic/start`, `POST /api/mic/stop`, `POST /api/mic/enable?on=1|0` — управление захватом микрофона.
 - `GET /api/mic/latest.wav?seconds=10` — последние N секунд (до 30) в WAV 16 кГц моно 16-bit PCM.
 - `POST /api/voice` — текст транскрипта; сохраняется как последний голосовой текст и отправляется в Lua-событие `onVoiceCommand(text)`.
+- `POST /api/audio/play` — сырое WAV-аудио в теле; асинхронно проигрывается через динамики.
+- `POST /api/audio/stop`, `GET /api/audio/status` — остановка/статус воспроизведения.
+
+Микрофон + динамик образуют полный голосовой цикл для подключённого ИИ: WAV с микрофона → STT → ответ LLM → TTS WAV → `POST /api/audio/play`.
 
 ## Частые вопросы
 

@@ -260,6 +260,10 @@ Endpoints:
 - `POST /api/mic/start`, `POST /api/mic/stop`, `POST /api/mic/enable?on=1|0` — control microphone capture.
 - `GET /api/mic/latest.wav?seconds=10` — last N seconds (max 30) as 16 kHz mono 16-bit PCM WAV.
 - `POST /api/voice` — raw transcript text; stored as last voice text and dispatched to Lua event `onVoiceCommand(text)`.
+- `POST /api/audio/play` — raw WAV body; plays asynchronously through the game/speakers.
+- `POST /api/audio/stop`, `GET /api/audio/status` — stop/query AI voice playback.
+
+Together the microphone and speaker endpoints give a connected AI a full voice conversation loop: poll `/api/mic/status` + fetch `/api/mic/latest.wav`, transcribe with any STT, generate a reply and synthesize WAV (e.g. Piper/edge-tts/Whisper), then `POST /api/audio/play`.
 
 ## Notes and limitations
 

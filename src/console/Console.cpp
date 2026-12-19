@@ -2473,6 +2473,11 @@ void Console::RenderLiveEditTab()
         }
         std::string lastVoice = ai_->LastVoiceText();
         if (!lastVoice.empty()) ImGui::TextWrapped("Voice: %s", lastVoice.c_str());
+        if (ai_->IsSpeakerPlaying()) {
+            ImGui::PushStyleColor(ImGuiCol_Text, Col(kColTeal));
+            ImGui::TextUnformatted("Speaker: playing AI audio");
+            ImGui::PopStyleColor();
+        }
 
         ImGui::Dummy(ImVec2(0.0f, 8.0f));
         ImGui::TextDisabled("Endpoint");
@@ -2497,7 +2502,7 @@ void Console::RenderLiveEditTab()
         ImGui::TextDisabled("PUT /api/scripts/write?path=file.lua&reload=1");
         ImGui::TextDisabled("POST /api/console/exec  ·  POST /api/lua");
         ImGui::TextDisabled("GET /api/log  ·  GET /api/screenshot");
-        ImGui::TextDisabled("GET /api/mic/latest.wav  ·  POST /api/voice");
+        ImGui::TextDisabled("GET /api/mic/latest.wav  ·  POST /api/voice  ·  POST /api/audio/play");
     }
     ImGui::EndChild();
 

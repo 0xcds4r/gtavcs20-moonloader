@@ -6,6 +6,7 @@
 #include "lua/ScriptEngine.hpp"
 #include "console/Console.hpp"
 #include "Microphone.hpp"
+#include "Speaker.hpp"
 
 #include <windows.h>
 
@@ -47,6 +48,7 @@ public:
     bool SetMicrophoneEnabled(bool enabled, std::string* error = nullptr);
     Microphone::Status GetMicrophoneStatus() const { return mic_.GetStatus(); }
     std::string LastVoiceText() const;
+    bool IsSpeakerPlaying() const { return speaker_.IsPlaying(); }
 
 private:
     static DWORD WINAPI WorkerProc(LPVOID param);
@@ -77,6 +79,7 @@ private:
     uint64_t totalRequests_ = 0;
     std::string lastVoiceText_;
     Microphone mic_;
+    Speaker speaker_;
 };
 
 } // namespace moonloader
