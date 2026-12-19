@@ -222,6 +222,72 @@ void ImGuiLayer::SetOverlayCapture(bool capture)
     InputHook::SetOverlayCapture(capture);
 }
 
+namespace {
+
+void AddInputCharFromWin32(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
+{
+    ImGuiIO& io = ImGui::GetIO();
+    if (message == WM_UNICHAR) {
+        if (wParam != UNICODE_NOCHAR && wParam <= 0x10FFFF)
+            io.AddInputCharacter(static_cast<unsigned int>(wParam));
+        return;
+    }
+    if (IsWindowUnicode(hwnd)) {
+        if (wParam > 0 && wParam < 0x10000)
+            io.AddInputCharacterUTF16(static_cast<unsigned short>(wParam));
+        return;
+    }
+
+    // Non-Unicode (ANSI) game window: Wine may deliver UTF-16 directly, a byte in
+    // the ANSI code page, or a character from the active keyboard layout. Prefer
+    // translating the scancode with the current layout (handles Russian keyboard
+    // layouts even when the ANSI code page cannot represent Cyrillic).
+    if (wParam > 0xFF && wParam <= 0xFFFF) {
+        io.AddInputCharacterUTF16(static_cast<unsigned short>(wParam));
+        return;
+    }
+
+    UINT scancode = static_cast<UINT>((lParam >> 16) & 0xFF);
+    HKL layout = GetKeyboardLayout(0);
+    UINT vk = static_cast<UINT>(wParam);
+    if (scancode) {
+        UINT mapped = MapVirtualKeyW(scancode, MAPVK_VSC_TO_VK_EX);
+        if (mapped) vk = mapped;
+        wchar_t translated[4] = {};
+        BYTE keys[256] = {};
+        if (GetKeyboardState(keys)) {
+            int count = ToUnicodeEx(vk, scancode, keys, translated, 4, 0, layout);
+            if (count == 1 && translated[0] >= 0x20 && translated[0] != 0x7F &&
+                translated[0] != 0xFFFD) {
+                if (translated[0] != '?' || wParam == '?') {
+                    io.AddInputCharacter(static_cast<unsigned int>(translated[0]));
+                    return;
+                }
+            }
+        }
+    }
+
+    UINT codepage = CP_ACP;
+    LCID lcid = MAKELCID(LOWORD(layout), SORT_DEFAULT);
+    DWORD layoutCp = 0;
+    if (GetLocaleInfoA(lcid, LOCALE_RETURN_NUMBER | LOCALE_IDEFAULTANSICODEPAGE,
+                       reinterpret_cast<LPSTR>(&layoutCp), sizeof(layoutCp)) != 0 &&
+        layoutCp != 0) {
+        codepage = layoutCp;
+    }
+    char bytes[2] = { static_cast<char>(wParam & 0xFF), static_cast<char>((wParam >> 8) & 0xFF) };
+    int byteCount = (wParam > 0xFF) ? 2 : 1;
+    wchar_t wch = 0;
+    if (MultiByteToWideChar(codepage, MB_PRECOMPOSED, bytes, byteCount, &wch, 1) == 1 && wch != 0) {
+        io.AddInputCharacter(static_cast<unsigned int>(wch));
+        return;
+    }
+    if (wParam > 0 && wParam <= 0x10FFFF)
+        io.AddInputCharacter(static_cast<unsigned int>(wParam));
+}
+
+}
+
 LRESULT CALLBACK ImGuiLayer::HookedWndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
 {
     ImGuiLayer* layer = active_;
@@ -242,13 +308,19 @@ LRESULT CALLBACK ImGuiLayer::HookedWndProc(HWND hwnd, UINT message, WPARAM wPara
         switch (message) {
         case WM_KEYDOWN: case WM_KEYUP:
         case WM_SYSKEYDOWN: case WM_SYSKEYUP:
-        case WM_CHAR:
             isKeyMessage = true;
             break;
         default:
             break;
         }
-        if (isMouseMessage || isKeyMessage) {
+        bool isCharMessage = (message == WM_CHAR || message == WM_UNICHAR || message == WM_IME_CHAR);
+        if (isCharMessage) {
+            if (message == WM_UNICHAR && wParam == UNICODE_NOCHAR) {
+                return TRUE;
+            }
+            AddInputCharFromWin32(hwnd, message, wParam, lParam);
+            if (layer->wantCaptureKeyboard_) return 1;
+        } else if (isMouseMessage || isKeyMessage) {
             ImGui_ImplWin32_WndProcHandler(hwnd, message, wParam, lParam);
             if (isMouseMessage && layer->wantCaptureMouse_) return 1;
             if (isKeyMessage && layer->wantCaptureKeyboard_) return 1;

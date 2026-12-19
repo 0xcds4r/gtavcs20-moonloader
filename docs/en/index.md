@@ -200,7 +200,7 @@ Rendering happens in D3D9 `EndScene`. If the Lua worker thread is busy executing
 
 ## Built-in console (F1)
 
-Press **F1** in the main menu or in-game. While the console is open, mouse and keyboard input is captured; the game's DirectInput and cursor clipping/recentering are neutralized so the cursor moves freely. Closing the console returns input to the game.
+Press **F1** in the main menu or in-game. Text inputs support Unicode/Cyrillic (including Russian keyboard layouts under Wine). While the console is open, mouse and keyboard input is captured; the game's DirectInput and cursor clipping/recentering are neutralized so the cursor moves freely. Closing the console returns input to the game.
 
 Tabs:
 
