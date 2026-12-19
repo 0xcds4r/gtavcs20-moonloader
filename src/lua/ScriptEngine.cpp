@@ -134,6 +134,15 @@ void ScriptEngine::RenderImGui()
     const bool consoleOpen = console_ && console_->IsOpen();
     const bool gotLock = TryEnterCriticalSection(&luaLock_) != 0;
 
+    if (!gotLock && !consoleOpen && !lastFrameConsoleOpen_) {
+        // Reuse the last full frame without starting a new ImGui frame: queued
+        // mouse/keyboard events stay pending and are handled as soon as a script
+        // frame gets the Lua lock.
+        imgui_->RenderLastFrame();
+        lastFrameConsoleOpen_ = false;
+        return;
+    }
+
     imgui_->RenderFrame([this, gotLock]() {
         if (gotLock) {
             std::vector<LuaScript*> snapshot;

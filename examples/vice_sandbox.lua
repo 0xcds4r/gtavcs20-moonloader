@@ -368,13 +368,17 @@ end)
 
 function main()
     print("Vice City Sandbox loaded: press F2")
+    local nextInfo = 0
     while true do
-        wait(50)
+        wait(100)
         if isKeyPressed(VK_F2) then
             state.open = not state.open
             imgui.set_input_capture(state.open)
+            nextInfo = 0
         end
-        if state.open then
+        local now = getTickCount()
+        if state.open and now >= nextInfo then
+            nextInfo = now + 500
             refreshPlayerInfo()
         end
         processActions()
