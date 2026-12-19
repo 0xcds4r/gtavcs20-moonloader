@@ -30,6 +30,7 @@ public:
     static bool IsRendering();
     static bool IsAvailable();
     static void SetOverlayCapture(bool capture);
+    static HWND WindowHandle();
     static ImFont* MonospaceFont();
 
 private:

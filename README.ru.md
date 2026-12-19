@@ -144,7 +144,7 @@ end
 
 Метаданные: `script_name`, `script_author`, `script_authors`, `script_version`, `script_version_number`, `script_description`, `script_dependencies`, `script_moonloader`, `script_url`, `script_properties`.
 
-Ядро: `print(...)`, `wait(ms)`, `thisScript()`, `reloadScripts()`, `addEventHandler(event, fn)`, `getTickCount()`, `isKeyDown(vk)`, `isPlayerPlaying()`, `getPlayerPos()`, `getPlayerPed()`.
+Ядро: `print(...)`, `wait(ms)`, `thisScript()`, `reloadScripts()`, `addEventHandler(event, fn)`, `getTickCount()`, `isKeyDown(vk)`, `isKeyPressed(vk)`, `isMouseButtonDown(btn)`, `isMouseButtonPressed(btn)`, `getMousePos()`, `setMousePos(x, y)`, `setCursorVisible(bool)`, `isCursorVisible()`, `isPlayerPlaying()`, `getPlayerPos()`, `getPlayerPed()`.
 
 LuaJIT: модули `jit`, `bit`, `ffi` уже загружены; `require("ffi")` работает для вызова Win32/игровых функций и описания структур.
 

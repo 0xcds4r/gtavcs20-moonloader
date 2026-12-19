@@ -228,7 +228,7 @@ local ok, output = console.exec("player")
 - **`script`**: `script.load(file)`, `script.find(name)`, `script.list()`, `script.get(id)`, `script.this`; у скрипта есть свойства и методы `pause`, `resume`, `unload`, `reload`, `isValid`.
 - **`inicfg`**: `inicfg.load([defaultTable], [file])`, `inicfg.save(table, [file])`. Файлы хранятся в `scripts/config/`.
 - **`memory`**: `memory.read(address, size)`, `memory.write(address, value, size, [unprotect])`, `getint8/16/32`, `setint8/16/32`, `getfloat`, `setfloat`.
-- **Утилиты**: `print(...)`, `wait(ms)`, `thisScript()`, `reloadScripts()`, `addEventHandler(event, fn)`, `getTickCount()`, `isKeyDown(vk)`.
+- **Утилиты**: `print(...)`, `wait(ms)`, `thisScript()`, `reloadScripts()`, `addEventHandler(event, fn)`, `getTickCount()`, `isKeyDown(vk)`, `isKeyPressed(vk)`, `isMouseButtonDown(btn)`, `isMouseButtonPressed(btn)`, `getMousePos()`, `setMousePos(x, y)`, `setCursorVisible(bool)`, `isCursorVisible()`.
 - **LuaJIT**: `require("ffi")`, `jit`, `bit` доступны сразу.
 
 ## AI Bridge (HTTP API)

@@ -50,6 +50,13 @@ private:
     static int AddEventHandler(lua_State* state);
     static int RemoveEventHandler(lua_State* state);
     static int IsKeyDown(lua_State* state);
+    static int IsKeyPressed(lua_State* state);
+    static int IsMouseButtonDown(lua_State* state);
+    static int IsMouseButtonPressed(lua_State* state);
+    static int GetMousePos(lua_State* state);
+    static int SetMousePos(lua_State* state);
+    static int SetCursorVisible(lua_State* state);
+    static int IsCursorVisible(lua_State* state);
     static int GetTickCount(lua_State* state);
     static int IsPlayerPlaying(lua_State* state);
     static int GetPlayerPosition(lua_State* state);

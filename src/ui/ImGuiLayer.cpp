@@ -205,6 +205,11 @@ bool ImGuiLayer::IsAvailable()
     return active_ && active_->ready_;
 }
 
+HWND ImGuiLayer::WindowHandle()
+{
+    return active_ ? active_->hwnd_ : nullptr;
+}
+
 ImFont* ImGuiLayer::MonospaceFont()
 {
     return monospaceFont_;

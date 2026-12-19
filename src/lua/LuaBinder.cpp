@@ -9,6 +9,7 @@
 #include "console/Console.hpp"
 #include "scm/ScmBridge.hpp"
 #include "ui/ImGuiBinder.hpp"
+#include "ui/ImGuiLayer.hpp"
 
 #include "vcsplugin.h"
 
@@ -295,6 +296,13 @@ void LuaBinder::Bind(ScriptEngine& engine, LuaScript& script)
     RegisterGlobal(state, "addEventHandler", &LuaBinder::AddEventHandler, script);
     RegisterGlobal(state, "removeEventHandler", &LuaBinder::RemoveEventHandler, script);
     RegisterGlobal(state, "isKeyDown", &LuaBinder::IsKeyDown, script);
+    RegisterGlobal(state, "isKeyPressed", &LuaBinder::IsKeyPressed, script);
+    RegisterGlobal(state, "isMouseButtonDown", &LuaBinder::IsMouseButtonDown, script);
+    RegisterGlobal(state, "isMouseButtonPressed", &LuaBinder::IsMouseButtonPressed, script);
+    RegisterGlobal(state, "getMousePos", &LuaBinder::GetMousePos, script);
+    RegisterGlobal(state, "setMousePos", &LuaBinder::SetMousePos, script);
+    RegisterGlobal(state, "setCursorVisible", &LuaBinder::SetCursorVisible, script);
+    RegisterGlobal(state, "isCursorVisible", &LuaBinder::IsCursorVisible, script);
     RegisterGlobal(state, "getTickCount", &LuaBinder::GetTickCount, script);
     RegisterGlobal(state, "isPlayerPlaying", &LuaBinder::IsPlayerPlaying, script);
     RegisterGlobal(state, "getPlayerPos", &LuaBinder::GetPlayerPosition, script);
@@ -550,6 +558,107 @@ int LuaBinder::IsKeyDown(lua_State* state)
 {
     int key = static_cast<int>(luaL_checkinteger(state, 1));
     lua_pushboolean(state, (GetAsyncKeyState(key) & 0x8000) != 0);
+    return 1;
+}
+
+int LuaBinder::IsKeyPressed(lua_State* state)
+{
+    static bool wasDown[256] = {};
+    int key = static_cast<int>(luaL_checkinteger(state, 1));
+    if (key < 0 || key > 255) {
+        lua_pushboolean(state, 0);
+        return 1;
+    }
+    bool down = (GetAsyncKeyState(key) & 0x8000) != 0;
+    bool pressed = down && !wasDown[key];
+    wasDown[key] = down;
+    lua_pushboolean(state, pressed);
+    return 1;
+}
+
+namespace {
+int ResolveMouseButton(lua_State* state, int index)
+{
+    if (lua_type(state, index) == LUA_TSTRING) {
+        const char* name = lua_tostring(state, index);
+        if (name) {
+            if (_stricmp(name, "left") == 0 || _stricmp(name, "l") == 0 || _stricmp(name, "1") == 0) return VK_LBUTTON;
+            if (_stricmp(name, "right") == 0 || _stricmp(name, "r") == 0 || _stricmp(name, "2") == 0) return VK_RBUTTON;
+            if (_stricmp(name, "middle") == 0 || _stricmp(name, "m") == 0 || _stricmp(name, "3") == 0) return VK_MBUTTON;
+        }
+        return 0;
+    }
+    int button = static_cast<int>(luaL_optinteger(state, index, 0));
+    if (button == 0) return VK_LBUTTON;
+    if (button == 1) return VK_RBUTTON;
+    if (button == 2) return VK_MBUTTON;
+    return 0;
+}
+}
+
+int LuaBinder::IsMouseButtonDown(lua_State* state)
+{
+    int vk = ResolveMouseButton(state, 1);
+    lua_pushboolean(state, vk != 0 && (GetAsyncKeyState(vk) & 0x8000) != 0);
+    return 1;
+}
+
+int LuaBinder::IsMouseButtonPressed(lua_State* state)
+{
+    static bool wasDown[3] = {};
+    int vk = ResolveMouseButton(state, 1);
+    int slot = vk == VK_LBUTTON ? 0 : (vk == VK_RBUTTON ? 1 : (vk == VK_MBUTTON ? 2 : -1));
+    if (slot < 0) {
+        lua_pushboolean(state, 0);
+        return 1;
+    }
+    bool down = (GetAsyncKeyState(vk) & 0x8000) != 0;
+    bool pressed = down && !wasDown[slot];
+    wasDown[slot] = down;
+    lua_pushboolean(state, pressed);
+    return 1;
+}
+
+int LuaBinder::GetMousePos(lua_State* state)
+{
+    POINT pt{};
+    if (!GetCursorPos(&pt)) {
+        lua_pushnil(state);
+        return 1;
+    }
+    HWND hwnd = ImGuiLayer::WindowHandle();
+    if (hwnd) ScreenToClient(hwnd, &pt);
+    lua_pushnumber(state, static_cast<lua_Number>(pt.x));
+    lua_pushnumber(state, static_cast<lua_Number>(pt.y));
+    return 2;
+}
+
+int LuaBinder::SetMousePos(lua_State* state)
+{
+    POINT pt{static_cast<LONG>(luaL_checkinteger(state, 1)), static_cast<LONG>(luaL_checkinteger(state, 2))};
+    HWND hwnd = ImGuiLayer::WindowHandle();
+    if (hwnd) ClientToScreen(hwnd, &pt);
+    lua_pushboolean(state, SetCursorPos(pt.x, pt.y) != 0);
+    return 1;
+}
+
+int LuaBinder::SetCursorVisible(lua_State* state)
+{
+    bool visible = lua_toboolean(state, 1) != 0;
+    if (visible) {
+        for (int i = 0; i < 64 && ShowCursor(TRUE) < 0; ++i) {}
+    } else {
+        for (int i = 0; i < 64 && ShowCursor(FALSE) >= 0; ++i) {}
+    }
+    return 0;
+}
+
+int LuaBinder::IsCursorVisible(lua_State* state)
+{
+    CURSORINFO info{};
+    info.cbSize = sizeof(info);
+    bool visible = GetCursorInfo(&info) != 0 && (info.flags & CURSOR_SHOWING) != 0;
+    lua_pushboolean(state, visible);
     return 1;
 }
 
