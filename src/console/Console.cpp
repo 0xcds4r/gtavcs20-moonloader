@@ -1,5 +1,6 @@
 #include "core/SafePatch.hpp"
 #include "Console.hpp"
+#include "ai/AiBridge.hpp"
 
 #include "ConsoleCommands.hpp"
 #include "lua/LuaScript.hpp"
@@ -613,11 +614,17 @@ void DrawNavIcon(ImDrawList* dl, int icon, ImVec2 center, float size, ImU32 colo
         dl->AddLine(pt(4, 6), pt(20, 6), color, 1.8f);
         dl->AddLine(pt(4, 12), pt(20, 12), color, 1.8f);
         dl->AddLine(pt(4, 18), pt(14, 18), color, 1.8f);
-    } else {
+    } else if (icon == 2) {
         dl->AddLine(pt(8, 7), pt(3, 12), color, 1.8f);
         dl->AddLine(pt(3, 12), pt(8, 17), color, 1.8f);
         dl->AddLine(pt(16, 7), pt(21, 12), color, 1.8f);
         dl->AddLine(pt(21, 12), pt(16, 17), color, 1.8f);
+    } else {
+        dl->AddCircle(pt(6, 12), 2.6f * s, color, 12, 1.7f);
+        dl->AddCircle(pt(18, 12), 2.6f * s, color, 12, 1.7f);
+        dl->AddLine(pt(8.6f, 12), pt(15.4f, 12), color, 1.7f);
+        dl->AddLine(pt(12, 9.4f), pt(12, 6.5f), color, 1.7f);
+        dl->AddLine(pt(12, 14.6f), pt(12, 17.5f), color, 1.7f);
     }
 }
 
@@ -673,6 +680,25 @@ void DrawRowText(ImDrawList* dl, ImVec2 pos, uint32_t color, const char* text,
 float ButtonTextWidth(const char* label)
 {
     return ImGui::CalcTextSize(label).x + 24.0f;
+}
+
+void CopyTextToClipboard(const std::string& text)
+{
+    if (!OpenClipboard(nullptr)) return;
+    EmptyClipboard();
+    size_t size = text.size() + 1;
+    HGLOBAL memory = GlobalAlloc(GMEM_MOVEABLE, size);
+    if (memory) {
+        void* data = GlobalLock(memory);
+        if (data) {
+            std::memcpy(data, text.c_str(), size);
+            GlobalUnlock(memory);
+            if (!SetClipboardData(CF_TEXT, memory)) GlobalFree(memory);
+        } else {
+            GlobalFree(memory);
+        }
+    }
+    CloseClipboard();
 }
 
 } // namespace
@@ -745,7 +771,9 @@ void Console::RenderWindow()
         float titleW = ImGui::CalcTextSize("MoonLoader").x;
         ImGui::PopFont();
 
-        std::string crumb = activeTab_ == 0 ? "Console" : (activeTab_ == 1 ? "Scripts" : "Editor");
+        std::string crumb = activeTab_ == 0 ? "Console"
+            : (activeTab_ == 1 ? "Scripts"
+            : (activeTab_ == 2 ? "Editor" : "Live Edit"));
         if (activeTab_ == 2) {
             if (const CodeEditor* active = ActiveEditor()) crumb += " / " + active->FileName();
         }
@@ -813,6 +841,8 @@ void Console::RenderWindow()
         if (NavButton("##nav_console", "Console", 0, activeTab_ == 0, nullptr, false)) SelectTab(0);
         if (NavButton("##nav_scripts", "Scripts", 1, activeTab_ == 1, scriptCount, false)) SelectTab(1);
         if (NavButton("##nav_editor", "Editor", 2, activeTab_ == 2, nullptr, HasDirtyEditors())) SelectTab(2);
+        const char* liveBadge = ai_ ? (ai_->IsRunning() ? "ON" : "OFF") : "N/A";
+        if (NavButton("##nav_live", "Live Edit", 3, activeTab_ == 3, liveBadge, false)) SelectTab(3);
         ImGui::PopStyleVar();
 
         struct HintLine { const char* key; const char* desc; };
@@ -821,9 +851,11 @@ void Console::RenderWindow()
             hints = { {"Tab", "complete"}, {"Up/Dn", "history"}, {"F1", "close"} };
         } else if (activeTab_ == 1) {
             hints = { {"Dbl click", "edit"}, {"F1", "close"} };
-        } else {
+        } else if (activeTab_ == 2) {
             hints = { {"Tab", "indent"}, {"Ctrl+S", "save"}, {"Ctrl+Enter", "save & reload"},
                       {"Ctrl+F", "find"}, {"Ctrl+H", "replace"}, {"Ctrl+G", "goto line"} };
+        } else {
+            hints = { {"HTTP", "127.0.0.1"}, {"Loopback", "only"}, {"F1", "close"} };
         }
         float rowH = 20.0f;
         float hintHeight = hints.size() * rowH + 2.0f;
@@ -853,7 +885,8 @@ void Console::RenderWindow()
                           ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
         if (activeTab_ == 0) RenderConsoleTab();
         else if (activeTab_ == 1) RenderScriptsTab();
-        else RenderEditorTab();
+        else if (activeTab_ == 2) RenderEditorTab();
+        else RenderLiveEditTab();
     }
     ImGui::EndChild();
     ImGui::PopStyleVar(2);
@@ -2345,6 +2378,140 @@ void Console::RenderEditorTab()
     if (deferredEditorClose >= 0) RequestCloseEditorTab(deferredEditorClose);
 }
 
+void Console::RenderLiveEditTab()
+{
+    ImGui::Dummy(ImVec2(0.0f, 6.0f));
+    if (!ai_) {
+        ImGui::TextDisabled("AI Bridge is not available in this build.");
+        return;
+    }
+
+    const bool running = ai_->IsRunning();
+    const std::string url = "http://127.0.0.1:" + std::to_string(ai_->Port()) + "/";
+
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(8.0f, 0.0f));
+    if (running) {
+        if (DangerButton("Stop live edit")) {
+            ai_->Stop();
+            Print("AI Bridge stopped", ConsoleLevel::Warning);
+        }
+    } else {
+        if (AccentButton("Start live edit", true)) {
+            if (ai_->Start()) Print("AI Bridge started: " + url, ConsoleLevel::Success);
+            else Print("AI Bridge failed to start (port busy? see log)", ConsoleLevel::Error);
+        }
+    }
+    ImGui::SameLine();
+    if (AccentButton("Restart")) {
+        ai_->Stop();
+        if (ai_->Start()) Print("AI Bridge restarted: " + url, ConsoleLevel::Success);
+        else Print("AI Bridge failed to restart (port busy? see log)", ConsoleLevel::Error);
+    }
+    ImGui::SameLine();
+    if (AccentButton("Copy URL")) {
+        CopyTextToClipboard(url);
+        bridgeUrlCopiedAt_ = GetTickCount64();
+    }
+    if (bridgeUrlCopiedAt_ != 0 && GetTickCount64() - bridgeUrlCopiedAt_ < 1600) {
+        ImGui::SameLine();
+        ImGui::AlignTextToFramePadding();
+        ImGui::PushStyleColor(ImGuiCol_Text, Col(kColTeal));
+        ImGui::TextUnformatted("Copied");
+        ImGui::PopStyleColor();
+    }
+    ImGui::PopStyleVar();
+
+    ImGui::Dummy(ImVec2(0.0f, 10.0f));
+
+    float totalWidth = ImGui::GetContentRegionAvail().x;
+    float cardHeight = ImGui::GetContentRegionAvail().y;
+    if (cardHeight < 140.0f) cardHeight = 140.0f;
+    const float gap = 12.0f;
+    float leftWidth = (totalWidth - gap) * 0.44f;
+    float rightWidth = totalWidth - gap - leftWidth;
+
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0.0f, 0.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 12.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_ChildBorderSize, 1.0f);
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, Col(kColPane));
+    ImGui::PushStyleColor(ImGuiCol_Border, Col(kColLine));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(16.0f, 14.0f));
+
+    if (ImGui::BeginChild("##live_info_card", ImVec2(leftWidth, cardHeight), ImGuiChildFlags_Borders,
+                          ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
+        ImGui::TextDisabled("AI BRIDGE  /  LIVE EDIT");
+        ImGui::Dummy(ImVec2(0.0f, 6.0f));
+        ImGui::PushStyleColor(ImGuiCol_Text, Col(running ? kColTeal : kColRed));
+        ImGui::TextUnformatted(running ? "RUNNING" : "STOPPED");
+        ImGui::PopStyleColor();
+        ImGui::SameLine();
+        char portText[64];
+        std::snprintf(portText, sizeof(portText), "  port %u", static_cast<unsigned>(ai_->Port()));
+        ImGui::TextDisabled("%s", portText);
+
+        ImGui::Dummy(ImVec2(0.0f, 8.0f));
+        ImGui::TextDisabled("Endpoint");
+        if (ImFont* mono = ImGuiLayer::MonospaceFont()) ImGui::PushFont(mono, 15.0f);
+        ImGui::PushStyleColor(ImGuiCol_Text, Col(kColPink));
+        ImGui::TextWrapped("%s", url.c_str());
+        ImGui::PopStyleColor();
+        if (ImGuiLayer::MonospaceFont()) ImGui::PopFont();
+
+        ImGui::Dummy(ImVec2(0.0f, 8.0f));
+        char totalText[96];
+        std::snprintf(totalText, sizeof(totalText), "Requests handled: %llu",
+                      static_cast<unsigned long long>(ai_->TotalRequests()));
+        ImGui::TextDisabled("%s", totalText);
+        ImGui::Dummy(ImVec2(0.0f, 8.0f));
+        ImGui::Separator();
+        ImGui::Dummy(ImVec2(0.0f, 8.0f));
+        ImGui::TextWrapped("AI agents can write and reload scripts, execute console/Lua commands, read logs and take screenshots.");
+        ImGui::Dummy(ImVec2(0.0f, 6.0f));
+        ImGui::TextDisabled("Loopback only. Port override: MOONLOADER_AI_PORT");
+        ImGui::Dummy(ImVec2(0.0f, 6.0f));
+        ImGui::TextDisabled("PUT /api/scripts/write?path=file.lua&reload=1");
+        ImGui::TextDisabled("POST /api/console/exec  ·  POST /api/lua");
+        ImGui::TextDisabled("GET /api/log  ·  GET /api/screenshot");
+    }
+    ImGui::EndChild();
+
+    ImGui::SameLine(0.0f, gap);
+    if (ImGui::BeginChild("##live_activity_card", ImVec2(rightWidth, cardHeight), ImGuiChildFlags_Borders,
+                          ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
+        ImGui::TextDisabled("RECENT AI REQUESTS");
+        ImGui::Dummy(ImVec2(0.0f, 6.0f));
+        std::vector<AiBridge::RequestLogEntry> entries = ai_->RecentRequests();
+        if (entries.empty()) {
+            ImGui::TextDisabled("No requests yet.");
+        } else if (ImGui::BeginTable("##ai_requests_table", 3,
+                                     ImGuiTableFlags_ScrollY | ImGuiTableFlags_RowBg |
+                                     ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_SizingStretchProp,
+                                     ImVec2(0.0f, ImGui::GetContentRegionAvail().y))) {
+            ImGui::TableSetupColumn("Time", ImGuiTableColumnFlags_WidthFixed, 72.0f);
+            ImGui::TableSetupColumn("Method", ImGuiTableColumnFlags_WidthFixed, 60.0f);
+            ImGui::TableSetupColumn("Request", ImGuiTableColumnFlags_WidthStretch);
+            ImGui::TableHeadersRow();
+            for (auto it = entries.rbegin(); it != entries.rend(); ++it) {
+                ImGui::TableNextRow();
+                ImGui::TableSetColumnIndex(0);
+                ImGui::TextDisabled("%s", it->time.c_str());
+                ImGui::TableSetColumnIndex(1);
+                ImGui::PushStyleColor(ImGuiCol_Text, Col(it->method == "GET" ? kColBlue : kColAmber));
+                ImGui::TextUnformatted(it->method.c_str());
+                ImGui::PopStyleColor();
+                ImGui::TableSetColumnIndex(2);
+                ImGui::TextUnformatted(it->target.c_str());
+            }
+            ImGui::EndTable();
+        }
+    }
+    ImGui::EndChild();
+
+    ImGui::PopStyleVar(3);
+    ImGui::PopStyleColor(2);
+    ImGui::PopStyleVar();
+}
+
 void Console::RenderStatusBar()
 {
     ImVec2 winPos = ImGui::GetWindowPos();
@@ -2385,6 +2552,13 @@ void Console::RenderStatusBar()
     const char* playerText = playerAvailable ? "Player: active" : "Player: menu";
     draw->AddText(p, U32(playerAvailable ? kColTeal : kColDim), playerText);
     p.x += ImGui::CalcTextSize(playerText).x + 20.0f;
+
+    if (ai_) {
+        const bool running = ai_->IsRunning();
+        const char* bridgeText = running ? "Live Edit: on" : "Live Edit: off";
+        draw->AddText(p, U32(running ? kColTeal : kColDim), bridgeText);
+        p.x += ImGui::CalcTextSize(bridgeText).x + 20.0f;
+    }
 
     std::snprintf(text, sizeof(text), "FPS: %.0f", lastFps_);
     draw->AddText(p, dim, text);

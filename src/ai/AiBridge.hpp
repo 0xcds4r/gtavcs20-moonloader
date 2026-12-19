@@ -10,6 +10,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <deque>
 #include <string>
 #include <vector>
 
@@ -31,6 +32,15 @@ public:
     void OnEndScene(void* device);
 
     uint16_t Port() const { return port_; }
+    bool IsRunning() const { return running_.load(); }
+
+    struct RequestLogEntry {
+        std::string time;
+        std::string method;
+        std::string target;
+    };
+    std::vector<RequestLogEntry> RecentRequests() const;
+    uint64_t TotalRequests() const;
 
 private:
     static DWORD WINAPI WorkerProc(LPVOID param);
@@ -55,6 +65,10 @@ private:
     bool shotOk_ = false;
     std::string shotError_;
     std::vector<uint8_t> shotData_;
+
+    mutable CRITICAL_SECTION logLock_;
+    std::deque<RequestLogEntry> requests_;
+    uint64_t totalRequests_ = 0;
 };
 
 } // namespace moonloader

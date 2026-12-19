@@ -28,7 +28,7 @@ namespace moonloader {
 
 namespace {
 
-constexpr const char* kBridgeVersion = "1.5.12";
+constexpr const char* kBridgeVersion = "1.5.13";
 constexpr uint16_t kDefaultPort = 38765;
 constexpr size_t kMaxBodySize = 4 * 1024 * 1024;
 
@@ -507,11 +507,13 @@ AiBridge::AiBridge(Logger& logger, const GamePaths& paths, GameMemory& game,
 {
     InitializeCriticalSection(&shotLock_);
     InitializeConditionVariable(&shotCv_);
+    InitializeCriticalSection(&logLock_);
 }
 
 AiBridge::~AiBridge()
 {
     Stop();
+    DeleteCriticalSection(&logLock_);
     DeleteCriticalSection(&shotLock_);
 }
 
@@ -572,13 +574,22 @@ bool AiBridge::Start()
 void AiBridge::Stop()
 {
     if (!running_.exchange(false)) return;
-    uintptr_t raw = listenSocket_.exchange(static_cast<uintptr_t>(-1));
-    if (raw != static_cast<uintptr_t>(-1)) closesocket(static_cast<SOCKET>(raw));
+    EnterCriticalSection(&shotLock_);
+    if (!shotDone_) {
+        shotPending_ = false;
+        shotDone_ = true;
+        shotOk_ = false;
+        shotError_ = "AI bridge stopped";
+        WakeAllConditionVariable(&shotCv_);
+    }
+    LeaveCriticalSection(&shotLock_);
     if (worker_) {
         WaitForSingleObject(worker_, 2000);
         CloseHandle(worker_);
         worker_ = nullptr;
     }
+    uintptr_t raw = listenSocket_.exchange(static_cast<uintptr_t>(-1));
+    if (raw != static_cast<uintptr_t>(-1)) closesocket(static_cast<SOCKET>(raw));
     WSACleanup();
 }
 
@@ -587,6 +598,15 @@ void AiBridge::Worker()
     while (running_.load()) {
         SOCKET listener = static_cast<SOCKET>(listenSocket_.load());
         if (listener == INVALID_SOCKET || listener == static_cast<SOCKET>(-1)) break;
+        fd_set readSet;
+        FD_ZERO(&readSet);
+        FD_SET(listener, &readSet);
+        timeval timeout{};
+        timeout.tv_sec = 0;
+        timeout.tv_usec = 200000;
+        int ready = select(0, &readSet, nullptr, nullptr, &timeout);
+        if (!running_.load()) break;
+        if (ready <= 0) continue;
         sockaddr_in clientAddr{};
         int clientLen = sizeof(clientAddr);
         SOCKET client = accept(listener, reinterpret_cast<sockaddr*>(&clientAddr), &clientLen);
@@ -595,11 +615,28 @@ void AiBridge::Worker()
             Sleep(10);
             continue;
         }
-        DWORD timeout = 5000;
-        setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&timeout), sizeof(timeout));
+        DWORD recvTimeout = 5000;
+        setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&recvTimeout), sizeof(recvTimeout));
         HandleClient(static_cast<uintptr_t>(client));
         closesocket(client);
     }
+}
+
+std::vector<AiBridge::RequestLogEntry> AiBridge::RecentRequests() const
+{
+    std::vector<RequestLogEntry> result;
+    EnterCriticalSection(&logLock_);
+    result.assign(requests_.begin(), requests_.end());
+    LeaveCriticalSection(&logLock_);
+    return result;
+}
+
+uint64_t AiBridge::TotalRequests() const
+{
+    EnterCriticalSection(&logLock_);
+    uint64_t total = totalRequests_;
+    LeaveCriticalSection(&logLock_);
+    return total;
 }
 
 bool AiBridge::RequestScreenshot(std::vector<uint8_t>& png, std::string& error)
@@ -661,6 +698,18 @@ void AiBridge::HandleClient(uintptr_t clientRaw)
     SOCKET client = static_cast<SOCKET>(clientRaw);
     HttpRequest request;
     if (!ReadHttpRequest(client, request)) return;
+
+    {
+        SYSTEMTIME st{};
+        GetLocalTime(&st);
+        char stamp[16];
+        std::snprintf(stamp, sizeof(stamp), "%02u:%02u:%02u", st.wHour, st.wMinute, st.wSecond);
+        EnterCriticalSection(&logLock_);
+        ++totalRequests_;
+        requests_.push_back(RequestLogEntry{stamp, request.method, request.target});
+        while (requests_.size() > 120) requests_.pop_front();
+        LeaveCriticalSection(&logLock_);
+    }
 
     if (request.method == "OPTIONS") {
         SendResponse(client, 204, "No Content", "text/plain", nullptr, 0);

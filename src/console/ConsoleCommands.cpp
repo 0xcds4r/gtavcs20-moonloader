@@ -693,7 +693,7 @@ void RegisterGeneralCommands(Console& console)
     console.RegisterCommand("version", "", "Show MoonLoader, LuaJIT and ImGui versions", "General",
         [](Console& c, const Console::Args&) {
             c.Print("MoonLoader for GTA Vice City Stories 20th Anniversary Edition");
-            c.Print("  MoonLoader: 1.5.12");
+            c.Print("  MoonLoader: 1.5.13");
             c.Print("  LuaJIT: " + std::string(LUAJIT_VERSION) + " (JIT + FFI)");
             c.Print("  Dear ImGui: " + std::string(IMGUI_VERSION));
             c.Print("  Loader API: v3");
@@ -718,14 +718,15 @@ void RegisterGeneralCommands(Console& console)
             else c.Print("SCM script space: unavailable (in menu / loading?)", ConsoleLevel::Debug);
             c.Print(std::string("ImGui: ") + (ImGuiLayer::IsAvailable() ? "ready" : "not ready"));
         });
-    console.RegisterCommand("tab", "<console|scripts|editor>", "Switch the console tab", "General",
+    console.RegisterCommand("tab", "<console|scripts|editor|live>", "Switch the console tab", "General",
         [](Console& c, const Console::Args& args) {
-            if (args.empty()) { c.Print("usage: tab <console|scripts|editor>", ConsoleLevel::Warning); return; }
+            if (args.empty()) { c.Print("usage: tab <console|scripts|editor|live>", ConsoleLevel::Warning); return; }
             std::string tab = Lower(args[0]);
             if (tab == "console" || tab == "0") c.SelectTab(0);
             else if (tab == "scripts" || tab == "1") c.SelectTab(1);
             else if (tab == "editor" || tab == "2") c.SelectTab(2);
-            else c.Print("Unknown tab '" + args[0] + "'. Use console, scripts or editor.", ConsoleLevel::Error);
+            else if (tab == "live" || tab == "liveedit" || tab == "ai" || tab == "3") c.SelectTab(3);
+            else c.Print("Unknown tab '" + args[0] + "'. Use console, scripts, editor or live.", ConsoleLevel::Error);
         });
     console.RegisterCommand("fps", "", "Show current FPS and frame time", "General",
         [](Console& c, const Console::Args&) {

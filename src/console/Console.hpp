@@ -24,6 +24,7 @@ namespace moonloader {
 
 class Console;
 class LuaScript;
+class AiBridge;
 class ScriptEngine;
 
 enum class ConsoleLevel {
@@ -103,6 +104,7 @@ public:
     const std::string& RawLine() const { return lastRawLine_; }
     void RefreshFileList() { filesDirty_ = true; RefreshFiles(); }
 
+    void SetAiBridge(AiBridge* bridge) { ai_ = bridge; }
     ScriptEngine& Engine() { return engine_; }
     Logger& Log() { return logger_; }
     const GamePaths& Paths() const { return paths_; }
@@ -117,6 +119,7 @@ private:
     void RenderConsoleTab();
     void RenderScriptsTab();
     void RenderEditorTab();
+    void RenderLiveEditTab();
     void RenderNewScriptModal();
     void RenderStatusBar();
     void RefreshFiles();
@@ -215,6 +218,8 @@ private:
     bool confirmPopupRequested_ = false;
 
     std::string lastRawLine_;
+    AiBridge* ai_ = nullptr;
+    uint64_t bridgeUrlCopiedAt_ = 0;
 
     float lastFps_ = 0.0f;
 };

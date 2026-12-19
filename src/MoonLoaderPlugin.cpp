@@ -66,6 +66,7 @@ int MoonLoaderPlugin::Initialize(const VCSPLUGIN_Context* context, const void* p
     });
     engine_->Start();
     ai_ = std::make_unique<AiBridge>(logger_, paths_, game_, *engine_, *console_);
+    console_->SetAiBridge(ai_.get());
     ai_->Start();
     initialized_ = true;
     return 1;
