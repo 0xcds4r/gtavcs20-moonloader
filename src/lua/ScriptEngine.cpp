@@ -131,34 +131,32 @@ void ScriptEngine::RenderImGui()
 {
     if (!imgui_ || !imgui_->IsReady()) return;
     if (console_) console_->PollToggleKey();
-    if (!TryEnterCriticalSection(&luaLock_)) {
-        const bool consoleOpen = console_ && console_->IsOpen();
-        const ULONGLONG now = GetTickCount64();
-        if (lockBusySince_ == 0) lockBusySince_ = now;
-        if ((consoleOpen || lastFrameConsoleOpen_) && now - lockBusySince_ >= 250) {
-            imgui_->RenderFrame([this]() {
-                if (console_ && console_->IsOpen()) console_->RenderDisabled();
-            });
-        } else {
-            imgui_->RenderLastFrame();
-        }
-        lastFrameConsoleOpen_ = consoleOpen;
-        return;
+    const bool consoleOpen = console_ && console_->IsOpen();
+
+    if (TryEnterCriticalSection(&luaLock_)) {
+        imgui_->RenderHudFrame([this]() {
+            std::vector<LuaScript*> snapshot;
+            snapshot.reserve(scripts_.size());
+            for (const auto& script : scripts_) {
+                if (script && !script->IsFinished()) snapshot.push_back(script.get());
+            }
+            for (LuaScript* script : snapshot) {
+                if (script && !script->IsFinished()) script->RenderImGui();
+            }
+        });
+        LeaveCriticalSection(&luaLock_);
+    } else {
+        imgui_->ReplayHud();
     }
-    lockBusySince_ = 0;
-    imgui_->RenderFrame([this]() {
-        std::vector<LuaScript*> snapshot;
-        snapshot.reserve(scripts_.size());
-        for (const auto& script : scripts_) {
-            if (script && !script->IsFinished()) snapshot.push_back(script.get());
-        }
-        for (LuaScript* script : snapshot) {
-            if (script && !script->IsFinished()) script->RenderImGui();
-        }
-        if (console_) console_->Render();
-    });
-    lastFrameConsoleOpen_ = console_ && console_->IsOpen();
-    LeaveCriticalSection(&luaLock_);
+
+    if (consoleOpen || lastFrameConsoleOpen_) {
+        imgui_->RenderConsoleFrame([this]() {
+            if (console_ && console_->IsOpen()) console_->Render();
+        });
+    } else {
+        imgui_->ClearCapture();
+    }
+    lastFrameConsoleOpen_ = consoleOpen;
 }
 
 void ScriptEngine::Shutdown(bool quitGame)

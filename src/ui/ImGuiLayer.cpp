@@ -20,7 +20,25 @@ DWORD ImGuiLayer::renderThreadId_ = 0;
 bool ImGuiLayer::overlayCapture_ = false;
 ImFont* ImGuiLayer::monospaceFont_ = nullptr;
 
-ImGuiLayer::ImGuiLayer(Logger& logger) : logger_(logger)
+struct ImGuiLayer::HudCache {
+    ImDrawData data;
+    ImDrawList* lists[256] = {};
+    int count = 0;
+
+    ~HudCache() { Clear(); }
+
+    void Clear()
+    {
+        for (int i = 0; i < count; ++i) {
+            delete lists[i];
+            lists[i] = nullptr;
+        }
+        count = 0;
+        data.Clear();
+    }
+};
+
+ImGuiLayer::ImGuiLayer(Logger& logger) : logger_(logger), hudCache_(std::make_unique<HudCache>())
 {
 }
 
@@ -135,6 +153,90 @@ void ImGuiLayer::RenderFrame(const std::function<void()>& drawCallback)
 
     ImGui::Render();
     ImGui_ImplDX9_RenderDrawData(ImGui::GetDrawData());
+}
+
+void ImGuiLayer::RenderHudFrame(const std::function<void()>& drawCallback)
+{
+    if (!ready_ || !device_) return;
+
+    ImGui_ImplDX9_NewFrame();
+    ImGui_ImplWin32_NewFrame();
+    ImGui::NewFrame();
+
+    renderThreadId_ = GetCurrentThreadId();
+    inFrame_ = true;
+    if (drawCallback) {
+        try {
+            drawCallback();
+        } catch (...) {
+            logger_.Error("ImGui: exception in HUD draw callback");
+        }
+    }
+    inFrame_ = false;
+
+    ImGui::Render();
+    if (hudCache_) {
+        hudCache_->Clear();
+        ImDrawData* cur = ImGui::GetDrawData();
+        if (cur && cur->Valid) {
+            hudCache_->data.DisplayPos = cur->DisplayPos;
+            hudCache_->data.DisplaySize = cur->DisplaySize;
+            hudCache_->data.FramebufferScale = cur->FramebufferScale;
+            hudCache_->data.Textures = nullptr;
+            for (ImDrawList* list : cur->CmdLists) {
+                if (!list || hudCache_->count >= 256) continue;
+                ImDrawList* clone = list->CloneOutput();
+                if (!clone) continue;
+                hudCache_->lists[hudCache_->count++] = clone;
+                hudCache_->data.AddDrawList(clone);
+            }
+        }
+    }
+    ImGui_ImplDX9_RenderDrawData(ImGui::GetDrawData());
+}
+
+void ImGuiLayer::ReplayHud()
+{
+    if (!ready_ || !device_ || !hudCache_ || hudCache_->count == 0) return;
+    if (hudCache_->data.DisplaySize.x <= 0.0f || hudCache_->data.DisplaySize.y <= 0.0f) return;
+    ImGui_ImplDX9_RenderDrawData(&hudCache_->data);
+}
+
+void ImGuiLayer::RenderConsoleFrame(const std::function<void()>& drawCallback)
+{
+    if (!ready_ || !device_) return;
+
+    ImGui_ImplDX9_NewFrame();
+    ImGui_ImplWin32_NewFrame();
+    ImGui::NewFrame();
+
+    renderThreadId_ = GetCurrentThreadId();
+    inFrame_ = true;
+    if (drawCallback) {
+        try {
+            drawCallback();
+        } catch (...) {
+            logger_.Error("ImGui: exception in console draw callback");
+        }
+    }
+    inFrame_ = false;
+
+    ImGuiIO& io = ImGui::GetIO();
+    const bool forceCapture = overlayCapture_;
+    wantCaptureMouse_ = io.WantCaptureMouse || forceCapture;
+    wantCaptureKeyboard_ = io.WantCaptureKeyboard || io.WantTextInput || forceCapture;
+    io.MouseDrawCursor = wantCaptureMouse_;
+    if (wantCaptureMouse_) SetCursor(nullptr);
+
+    ImGui::Render();
+    ImGui_ImplDX9_RenderDrawData(ImGui::GetDrawData());
+}
+
+void ImGuiLayer::ClearCapture()
+{
+    SetOverlayCapture(false);
+    wantCaptureMouse_ = false;
+    wantCaptureKeyboard_ = false;
 }
 
 bool ImGuiLayer::IsInFrame()
