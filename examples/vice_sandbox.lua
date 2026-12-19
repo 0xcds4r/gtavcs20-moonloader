@@ -193,7 +193,7 @@ end
 
 local function setTime()
     waitForPlayer()
-    pcall(set_time_of_day, state.hour)
+    pcall(set_time_of_day, state.hour, 0)
     return string.format("Time set to %02d:00", state.hour)
 end
 
