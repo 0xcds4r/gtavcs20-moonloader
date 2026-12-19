@@ -38,8 +38,9 @@ int MoonLoaderPlugin::Initialize(const VCSPLUGIN_Context* context, const void* p
         logger_.Info("SCM scripting runtime is ready");
     }
 
+    imgui_ = std::make_unique<ImGuiLayer>(logger_);
     auto frameHook = std::make_unique<D3D9FrameHook>(logger_, context->base);
-    engine_ = std::make_unique<ScriptEngine>(logger_, paths_, game_, std::move(frameHook));
+    engine_ = std::make_unique<ScriptEngine>(logger_, paths_, game_, std::move(frameHook), imgui_.get());
     if (!engine_->Initialize(context->base)) {
         logger_.Error("failed to initialize script engine");
         engine_.reset();

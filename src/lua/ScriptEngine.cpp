@@ -2,10 +2,12 @@
 
 #include "LuaBinder.hpp"
 #include "LuaScript.hpp"
+#include "ui/ImGuiLayer.hpp"
 
 extern "C" {
 #include "lua.h"
 #include "lauxlib.h"
+#include "luajit.h"
 }
 
 #include <windows.h>
@@ -16,14 +18,17 @@ extern "C" {
 namespace moonloader {
 
 ScriptEngine::ScriptEngine(Logger& logger, GamePaths& paths, GameMemory& game,
-                           std::unique_ptr<IFrameHook> frameHook)
-    : logger_(logger), paths_(paths), game_(game), frameHook_(std::move(frameHook))
+                           std::unique_ptr<IFrameHook> frameHook, ImGuiLayer* imgui)
+    : logger_(logger), paths_(paths), game_(game), frameHook_(std::move(frameHook)),
+      imgui_(imgui)
 {
+    InitializeCriticalSection(&luaLock_);
 }
 
 ScriptEngine::~ScriptEngine()
 {
     if (started_) Shutdown(false);
+    DeleteCriticalSection(&luaLock_);
 }
 
 ScriptEngine::ExecutionContextGuard::ExecutionContextGuard(ScriptEngine& engine, LuaScript* script,
@@ -43,6 +48,7 @@ ScriptEngine::ExecutionContextGuard::~ExecutionContextGuard()
 bool ScriptEngine::Initialize(uintptr_t gameBase)
 {
     gameBase_ = gameBase;
+    logger_.Info(std::string("Lua runtime: ") + LUAJIT_VERSION + " (JIT + FFI enabled)");
     initialized_ = true;
     return true;
 }
@@ -59,7 +65,21 @@ void ScriptEngine::Start()
     stopWorker_.store(false);
     workerThread_ = CreateThread(nullptr, 0, &ScriptEngine::WorkerProc, this, 0, nullptr);
     if (frameHook_) {
-        frameHook_->Install([this]() { NotifyFrame(); });
+        FrameHookEvents events;
+        events.onFrame = [this]() {
+            RenderImGui();
+            NotifyFrame();
+        };
+        events.onDeviceCreated = [this](void* device, void* hwnd) {
+            if (imgui_) imgui_->OnDeviceCreated(device, hwnd);
+        };
+        events.onDevicePreReset = [this]() {
+            if (imgui_) imgui_->OnDevicePreReset();
+        };
+        events.onDevicePostReset = [this]() {
+            if (imgui_) imgui_->OnDevicePostReset();
+        };
+        frameHook_->Install(std::move(events));
     }
 }
 
@@ -78,13 +98,32 @@ void ScriptEngine::WorkerLoop()
             Sleep(16);
         }
         if (stopWorker_.load()) break;
+        EnterCriticalSection(&luaLock_);
         Tick();
+        LeaveCriticalSection(&luaLock_);
     }
 }
 
 void ScriptEngine::NotifyFrame()
 {
     if (frameEvent_) SetEvent(frameEvent_);
+}
+
+void ScriptEngine::RenderImGui()
+{
+    if (!imgui_ || !imgui_->IsReady()) return;
+    if (!TryEnterCriticalSection(&luaLock_)) return;
+    imgui_->RenderFrame([this]() {
+        std::vector<LuaScript*> snapshot;
+        snapshot.reserve(scripts_.size());
+        for (const auto& script : scripts_) {
+            if (script && !script->IsFinished()) snapshot.push_back(script.get());
+        }
+        for (LuaScript* script : snapshot) {
+            if (script && !script->IsFinished()) script->RenderImGui();
+        }
+    });
+    LeaveCriticalSection(&luaLock_);
 }
 
 void ScriptEngine::Shutdown(bool quitGame)
@@ -104,10 +143,12 @@ void ScriptEngine::Shutdown(bool quitGame)
     }
     if (frameHook_) frameHook_->Uninstall();
 
+    EnterCriticalSection(&luaLock_);
     for (auto& script : scripts_) {
         if (script) script->Shutdown(quitGame);
     }
     scripts_.clear();
+    LeaveCriticalSection(&luaLock_);
 }
 
 void ScriptEngine::RequestReload()
@@ -121,21 +162,42 @@ void ScriptEngine::LoadInitialScripts()
     logger_.Info("MoonLoader initialized, scripts loaded: " + std::to_string(scripts_.size()));
 }
 
+namespace {
+
+bool HasScriptExtension(const std::string& name)
+{
+    size_t dot = name.find_last_of('.');
+    if (dot == std::string::npos) return false;
+    std::string ext = name.substr(dot);
+    for (char& c : ext) c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
+    return ext == ".lua" || ext == ".luac";
+}
+
+void CollectScripts(const std::string& directory, std::vector<std::string>& paths)
+{
+    std::string pattern = directory + "\\*";
+    WIN32_FIND_DATAA data{};
+    HANDLE find = FindFirstFileA(pattern.c_str(), &data);
+    if (find == INVALID_HANDLE_VALUE) return;
+    do {
+        if (std::strcmp(data.cFileName, ".") == 0 || std::strcmp(data.cFileName, "..") == 0) continue;
+        std::string fullPath = directory + "\\" + data.cFileName;
+        if (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+            if (data.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) continue;
+            CollectScripts(fullPath, paths);
+        } else if (HasScriptExtension(data.cFileName)) {
+            paths.push_back(fullPath);
+        }
+    } while (FindNextFileA(find, &data));
+    FindClose(find);
+}
+
+} // namespace
+
 void ScriptEngine::LoadScriptsFromDirectory()
 {
     std::vector<std::string> paths;
-    const std::string& directory = paths_.ScriptsDir();
-    for (const char* extension : {"*.lua", "*.luac"}) {
-        std::string pattern = directory + "\\" + extension;
-        WIN32_FIND_DATAA data{};
-        HANDLE find = FindFirstFileA(pattern.c_str(), &data);
-        if (find == INVALID_HANDLE_VALUE) continue;
-        do {
-            if (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
-            paths.push_back(directory + "\\" + data.cFileName);
-        } while (FindNextFileA(find, &data));
-        FindClose(find);
-    }
+    CollectScripts(paths_.ScriptsDir(), paths);
     std::sort(paths.begin(), paths.end());
     for (const auto& path : paths) {
         LoadScript(path);
@@ -277,6 +339,7 @@ void ScriptEngine::BroadcastEvent(const std::string& eventName,
                                   const std::function<void(lua_State*)>& pushArguments,
                                   int argumentCount)
 {
+    EnterCriticalSection(&luaLock_);
     std::vector<LuaScript*> snapshot;
     snapshot.reserve(scripts_.size());
     for (const auto& script : scripts_) {
@@ -286,6 +349,7 @@ void ScriptEngine::BroadcastEvent(const std::string& eventName,
         if (!script || script->IsFinished()) continue;
         script->DispatchEvent(eventName, pushArguments, argumentCount);
     }
+    LeaveCriticalSection(&luaLock_);
 }
 
 } // namespace moonloader

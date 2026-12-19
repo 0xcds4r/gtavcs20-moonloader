@@ -1,30 +1,49 @@
 CXX := x86_64-w64-mingw32-g++
 CC := x86_64-w64-mingw32-gcc
+HOST_CC ?= gcc
 GAME_DIR ?= $(HOME)/.wine/drive_c/Games/GTAVCS20
 BUILD_DIR := build
 
-CXXFLAGS := -std=c++17 -O2 -Wall -Wextra -Iinclude -Isrc -Ithird_party/lua
-CFLAGS := -O2 -Wall -Wextra -Ithird_party/lua
-LDFLAGS := -shared -Wl,--kill-at -static -luser32
+LUAJIT_DIR := third_party/luajit
+LUAJIT_LIB := $(LUAJIT_DIR)/src/libluajit.a
+LUAJIT_XCFLAGS := -DLUAJIT_ENABLE_FFI=1 -DLUAJIT_ENABLE_LUA52COMPAT
 
-LUA_C := $(filter-out lua.c luac.c print.c,$(notdir $(wildcard third_party/lua/*.c)))
-LUA_OBJS := $(patsubst %.c,$(BUILD_DIR)/lua/%.o,$(LUA_C))
+IMGUI_DIR := third_party/imgui
+IMGUI_SOURCES := \
+	$(IMGUI_DIR)/imgui.cpp \
+	$(IMGUI_DIR)/imgui_draw.cpp \
+	$(IMGUI_DIR)/imgui_tables.cpp \
+	$(IMGUI_DIR)/imgui_widgets.cpp \
+	$(IMGUI_DIR)/backends/imgui_impl_dx9.cpp \
+	$(IMGUI_DIR)/backends/imgui_impl_win32.cpp
+IMGUI_OBJS := $(patsubst $(IMGUI_DIR)/%.cpp,$(BUILD_DIR)/imgui/%.o,$(IMGUI_SOURCES))
 
-CPP_SOURCES := $(wildcard src/*.cpp src/core/*.cpp src/game/*.cpp src/lua/*.cpp src/scm/*.cpp)
+CXXFLAGS := -std=c++17 -O2 -Wall -Wextra -Iinclude -Isrc -I$(LUAJIT_DIR)/src \
+	-I$(IMGUI_DIR) -I$(IMGUI_DIR)/backends -DIMGUI_IMPL_WIN32_DISABLE_GAMEPAD
+LDFLAGS := -shared -Wl,--kill-at -static
+LDLIBS := -ld3d9 -lgdi32 -luser32 -limm32 -ldwmapi
+
+CPP_SOURCES := $(wildcard src/*.cpp src/core/*.cpp src/game/*.cpp src/lua/*.cpp src/scm/*.cpp src/ui/*.cpp)
 CPP_OBJS := $(patsubst src/%.cpp,$(BUILD_DIR)/%.o,$(CPP_SOURCES))
 
 all: moonloader.dll
 
-$(BUILD_DIR)/lua/%.o: third_party/lua/%.c
-	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) -c $< -o $@
+$(LUAJIT_LIB): FORCE
+	$(MAKE) -C $(LUAJIT_DIR) HOST_CC=$(HOST_CC) CROSS=x86_64-w64-mingw32- TARGET_SYS=Windows \
+		BUILDMODE=static XCFLAGS="$(LUAJIT_XCFLAGS)"
+
+$(CPP_OBJS): | $(LUAJIT_LIB)
 
 $(BUILD_DIR)/%.o: src/%.cpp
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-moonloader.dll: $(LUA_OBJS) $(CPP_OBJS)
-	$(CXX) $(LDFLAGS) -o $@ $^
+$(BUILD_DIR)/imgui/%.o: $(IMGUI_DIR)/%.cpp
+	@mkdir -p $(dir $@)
+	$(CXX) $(CXXFLAGS) -c $< -o $@
+
+moonloader.dll: $(LUAJIT_LIB) $(IMGUI_OBJS) $(CPP_OBJS)
+	$(CXX) $(LDFLAGS) -o $@ $(IMGUI_OBJS) $(CPP_OBJS) $(LUAJIT_LIB) $(LDLIBS)
 
 install: all
 	@mkdir -p "$(GAME_DIR)/plugins" "$(GAME_DIR)/scripts"
@@ -33,4 +52,4 @@ install: all
 clean:
 	rm -rf $(BUILD_DIR) moonloader.dll
 
-.PHONY: all install clean
+.PHONY: all install clean FORCE

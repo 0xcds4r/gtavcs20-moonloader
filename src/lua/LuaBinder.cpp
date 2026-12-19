@@ -4,6 +4,7 @@
 #include "LuaThread.hpp"
 #include "ScriptEngine.hpp"
 #include "scm/ScmBridge.hpp"
+#include "ui/ImGuiBinder.hpp"
 
 #include "vcsplugin.h"
 
@@ -293,6 +294,7 @@ void LuaBinder::Bind(ScriptEngine& engine, LuaScript& script)
     RegisterGlobal(state, "getTickCount", &LuaBinder::GetTickCount, script);
     RegisterGlobal(state, "isPlayerPlaying", &LuaBinder::IsPlayerPlaying, script);
     RegisterGlobal(state, "getPlayerPos", &LuaBinder::GetPlayerPosition, script);
+    RegisterGlobal(state, "getPlayerPed", &LuaBinder::GetPlayerPed, script);
 
     RegisterScriptObject(state, script);
     RegisterScriptLibrary(state, script);
@@ -301,6 +303,7 @@ void LuaBinder::Bind(ScriptEngine& engine, LuaScript& script)
     RegisterIniLibrary(state, script);
     RegisterGameLibrary(state, script);
     ScmBridge::BindLua(state, script);
+    ImGuiBinder::Bind(state, script);
 
     (void)engine;
 }
@@ -380,6 +383,7 @@ void LuaBinder::RegisterGameLibrary(lua_State* state, LuaScript& script)
     int table = lua_gettop(state);
     RegisterTableFunction(state, table, "isPlayerPlaying", &LuaBinder::GameIsPlayerPlaying, script);
     RegisterTableFunction(state, table, "getPlayerPos", &LuaBinder::GameGetPlayerPos, script);
+    RegisterTableFunction(state, table, "getPlayerPed", &LuaBinder::GameGetPlayerPed, script);
     RegisterTableFunction(state, table, "print", &LuaBinder::GamePrint, script);
     lua_setglobal(state, "game");
 }
@@ -569,6 +573,18 @@ int LuaBinder::GetPlayerPosition(lua_State* state)
     lua_pushnumber(state, y);
     lua_pushnumber(state, z);
     return 3;
+}
+
+int LuaBinder::GetPlayerPed(lua_State* state)
+{
+    LuaScript* script = UpvalueScript(state);
+    uintptr_t ped = script ? script->Engine().Game().GetPlayerPed() : 0;
+    if (!ped) {
+        lua_pushnil(state);
+        return 1;
+    }
+    lua_pushnumber(state, static_cast<lua_Number>(ped));
+    return 1;
 }
 
 int LuaBinder::ScriptObjectIndex(lua_State* state)
@@ -947,6 +963,11 @@ int LuaBinder::GameIsPlayerPlaying(lua_State* state)
 int LuaBinder::GameGetPlayerPos(lua_State* state)
 {
     return GetPlayerPosition(state);
+}
+
+int LuaBinder::GameGetPlayerPed(lua_State* state)
+{
+    return GetPlayerPed(state);
 }
 
 int LuaBinder::GamePrint(lua_State* state)

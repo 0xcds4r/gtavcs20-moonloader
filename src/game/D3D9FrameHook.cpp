@@ -10,6 +10,7 @@ D3D9FrameHook* D3D9FrameHook::instance_ = nullptr;
 D3D9FrameHook::Direct3DCreate9Fn D3D9FrameHook::originalCreate9_ = nullptr;
 D3D9FrameHook::CreateDeviceFn D3D9FrameHook::originalCreateDevice_ = nullptr;
 D3D9FrameHook::EndSceneFn D3D9FrameHook::originalEndScene_ = nullptr;
+D3D9FrameHook::ResetFn D3D9FrameHook::originalReset_ = nullptr;
 bool D3D9FrameHook::create9VTablePatched_ = false;
 bool D3D9FrameHook::deviceVTablePatched_ = false;
 
@@ -23,10 +24,10 @@ D3D9FrameHook::~D3D9FrameHook()
     Uninstall();
 }
 
-bool D3D9FrameHook::Install(std::function<void()> callback)
+bool D3D9FrameHook::Install(FrameHookEvents events)
 {
     if (started_.exchange(true)) return true;
-    callback_ = std::move(callback);
+    events_ = std::move(events);
     instance_ = this;
     stop_.store(false);
     worker_ = CreateThread(nullptr, 0, &D3D9FrameHook::WorkerProc, this, 0, nullptr);
@@ -39,7 +40,7 @@ bool D3D9FrameHook::Install(std::function<void()> callback)
 void D3D9FrameHook::Uninstall()
 {
     stop_.store(true);
-    callback_ = nullptr;
+    events_ = {};
 }
 
 void D3D9FrameHook::Log(const std::string& message)
@@ -179,9 +180,18 @@ HRESULT WINAPI D3D9FrameHook::HookCreateDevice(void* self, UINT adapter, D3DDEVT
         if (vtable) {
             PatchVTableSlot(vtable, 42, reinterpret_cast<void*>(&D3D9FrameHook::HookEndScene),
                             reinterpret_cast<void**>(&originalEndScene_));
+            PatchVTableSlot(vtable, 16, reinterpret_cast<void*>(&D3D9FrameHook::HookReset),
+                            reinterpret_cast<void**>(&originalReset_));
             deviceVTablePatched_ = true;
             instance_->deviceHooked_.store(true);
-            instance_->Log("EndScene hooked on D3D9 device");
+            instance_->Log("EndScene and Reset hooked on D3D9 device");
+            if (instance_->events_.onDeviceCreated) {
+                try {
+                    instance_->events_.onDeviceCreated(*device, hwnd);
+                } catch (...) {
+                    instance_->Log("exception in device-created callback");
+                }
+            }
         }
     }
     return hr;
@@ -189,15 +199,35 @@ HRESULT WINAPI D3D9FrameHook::HookCreateDevice(void* self, UINT adapter, D3DDEVT
 
 HRESULT WINAPI D3D9FrameHook::HookEndScene(void* self)
 {
-    if (instance_ && instance_->callback_) {
+    if (instance_ && instance_->events_.onFrame) {
         try {
-            instance_->callback_();
+            instance_->events_.onFrame();
         } catch (...) {
             if (instance_) instance_->Log("exception in frame callback");
         }
     }
     if (originalEndScene_) return originalEndScene_(self);
     return D3DERR_INVALIDCALL;
+}
+
+HRESULT WINAPI D3D9FrameHook::HookReset(void* self, D3DPRESENT_PARAMETERS* params)
+{
+    if (instance_ && instance_->events_.onDevicePreReset) {
+        try {
+            instance_->events_.onDevicePreReset();
+        } catch (...) {
+            if (instance_) instance_->Log("exception in pre-reset callback");
+        }
+    }
+    HRESULT hr = originalReset_ ? originalReset_(self, params) : D3DERR_INVALIDCALL;
+    if (SUCCEEDED(hr) && instance_ && instance_->events_.onDevicePostReset) {
+        try {
+            instance_->events_.onDevicePostReset();
+        } catch (...) {
+            if (instance_) instance_->Log("exception in post-reset callback");
+        }
+    }
+    return hr;
 }
 
 } // namespace moonloader

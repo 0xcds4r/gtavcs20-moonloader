@@ -17,7 +17,7 @@ public:
     D3D9FrameHook(Logger& logger, uintptr_t gameBase);
     ~D3D9FrameHook() override;
 
-    bool Install(std::function<void()> callback) override;
+    bool Install(FrameHookEvents events) override;
     void Uninstall() override;
     bool IsDeviceHooked() const { return deviceHooked_.load(); }
 
@@ -26,6 +26,7 @@ private:
     using CreateDeviceFn = HRESULT (WINAPI*)(void*, UINT, D3DDEVTYPE, HWND, DWORD,
                                              D3DPRESENT_PARAMETERS*, void**);
     using EndSceneFn = HRESULT (WINAPI*)(void*);
+    using ResetFn = HRESULT (WINAPI*)(void*, D3DPRESENT_PARAMETERS*);
 
     static DWORD WINAPI WorkerProc(LPVOID param);
     static void* WINAPI HookDirect3DCreate9(UINT sdkVersion);
@@ -33,6 +34,7 @@ private:
                                            HWND hwnd, DWORD flags, D3DPRESENT_PARAMETERS* params,
                                            void** device);
     static HRESULT WINAPI HookEndScene(void* self);
+    static HRESULT WINAPI HookReset(void* self, D3DPRESENT_PARAMETERS* params);
 
     void Worker();
     bool TryHookIat();
@@ -43,7 +45,7 @@ private:
 
     Logger& logger_;
     uintptr_t gameBase_;
-    std::function<void()> callback_;
+    FrameHookEvents events_;
     std::atomic<bool> started_{false};
     std::atomic<bool> stop_{false};
     std::atomic<bool> iatHooked_{false};
@@ -55,6 +57,7 @@ private:
     static Direct3DCreate9Fn originalCreate9_;
     static CreateDeviceFn originalCreateDevice_;
     static EndSceneFn originalEndScene_;
+    static ResetFn originalReset_;
     static bool create9VTablePatched_;
     static bool deviceVTablePatched_;
 };

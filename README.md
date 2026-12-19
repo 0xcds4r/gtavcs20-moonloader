@@ -2,27 +2,28 @@
 
 A C++ MoonLoader-style Lua scripting plugin for **GTA Vice City Stories 20th Anniversary Edition** (PC, x64), built on top of the [gtavcs20-plugin-loader](https://github.com/0xcds4r/gtavcs20-plugin-loader) API v3.
 
-Lua scripts are loaded automatically from the game's `scripts/` directory and can run coroutine-based game loops with `wait()`, metadata directives, script events, config files, basic memory/player helpers and all VCS SCM script commands.
+Lua scripts are loaded automatically from `<game>/scripts/` (including subdirectories) and can run coroutine-based game loops with `wait()`, metadata directives, script events, config files, memory/player helpers, all VCS SCM script commands, LuaJIT FFI and an ImGui overlay API.
 
 The `include/` directory is a git submodule pointing to the `include` branch of [gtavcs20-plugin-loader](https://github.com/0xcds4r/gtavcs20-plugin-loader), which contains only the loader's `include/` headers (initialize submodules when cloning). The loader repository auto-syncs that branch from `main/include/`, and the `Update include submodule` workflow here updates the pinned submodule commit hourly and on every push to `main`.
 
 ## Features
 
 - Native x64 C++17 plugin (`moonloader.dll`, export `VCSPLUGIN_Init`, loader API v3).
-- Embedded **Lua 5.1.5** (vendored in `third_party/lua`), one isolated `lua_State` per script.
-- Scripts loaded from `<game>/scripts/*.lua` and `*.luac` (top-level files, no subdirectories).
+- Embedded **LuaJIT 2.1** (vendored in `third_party/luajit`), one isolated `lua_State` per script. JIT compiler, FFI (`ffi`), `jit`, `bit` and Lua 5.2 compatibility extensions are enabled (`goto`, `__len`, etc.).
+- Scripts loaded from `<game>/scripts/` recursively: `*.lua` and `*.luac` in any subdirectory.
 - Coroutine-based `main()` with `wait(ms)`, `wait(0)` for one frame, `wait(-1)` to park.
-- Additional script threads via `lua_thread.create(fn, ...)`.
+- Additional script threads via `lua_thread.create(fn, ...)`; event callbacks also run as coroutines and may call `wait()`.
 - MoonLoader-style metadata directives (`script_name`, `script_author`, `script_authors`, `script_version`, `script_version_number`, `script_description`, `script_dependencies`, `script_moonloader`, `script_url`, `script_properties`).
 - Script events: `onScriptLoad`, `onScriptTerminate`, `onSystemInitialized`, `onScriptMessage`, `onSystemMessage`, `onExitScript`, `onQuitGame`, plus `addEventHandler(name, fn)`.
 - Script management library: `script.load`, `script.find`, `script.list`, `script.get`, `script.this`; script objects expose properties and `pause` / `resume` / `unload` / `reload` / `isValid` methods.
 - `inicfg.load` / `inicfg.save` INI configs stored in `<game>/scripts/config/`.
 - `memory.read` / `memory.write` and typed `getint8/16/32`, `setint8/16/32`, `getfloat`, `setfloat`.
 - `isKeyDown(vk)`, `getTickCount()`.
-- VCS player helpers: `isPlayerPlaying()`, `getPlayerPos()` (also `game.isPlayerPlaying`, `game.getPlayerPos`).
-- All 1314 VCS SCM commands are exposed as Lua functions (`create_object`, `create_car`, `get_car_coordinates`, `set_car_heading`, `delete_car`, ...), generated from `include/vcsscripting.h`. Commands whose names collide with Lua/core functions are available in the `scm` table (`scm.print`, `scm.wait`). The 3 variable-length commands (`start_new_script`, `call`, `call_not`) raise an error from Lua.
-- Lua scripts run on a dedicated worker thread; SCM command wrappers block until the game script thread completes them and return output parameters as Lua results.
-- Frame ticking via a minimal `Direct3DCreate9` / `IDirect3DDevice9::EndScene` hook.
+- VCS player helpers: `isPlayerPlaying()`, `getPlayerPos()`, `getPlayerPed()` (also in the `game` table).
+- All 1314 VCS SCM commands are exposed as Lua functions (`create_object`, `create_car`, `get_car_coordinates`, `set_car_heading`, `delete_car`, ...), generated from `include/vcsscripting.h`. Commands whose names collide with Lua/core functions are available in the `scm` table (`scm.print`, `scm.wait`).
+- **ImGui 1.92** overlay (`imgui` table): D3D9 `EndScene` rendering, `Reset` handling, Win32 mouse/keyboard input with capture, windows, text, buttons, checkboxes, sliders, inputs, combos, tabs, child windows, trees and `imgui.on_draw(fn)` callbacks.
+- Lua scripts run on a dedicated worker thread; SCM wrappers block until the game script thread completes them and return output parameters as Lua results. ImGui draw callbacks run on the render thread under a lock, so script state stays consistent and a busy script never stalls rendering.
+- Frame ticking and overlay rendering via a minimal `Direct3DCreate9` / `IDirect3DDevice9::EndScene` / `Reset` hook.
 - Logs to `<game>/scripts/moonloader.log`.
 
 ## Architecture (C++17, OOP)
@@ -38,28 +39,36 @@ src/
     GamePaths.{hpp,cpp}        discovers game/, plugins/, scripts/, scripts/config/
   game/
     IFrameHook.hpp             abstract frame-source interface
-    D3D9FrameHook.{hpp,cpp}    concrete D3D9 EndScene frame hook
+    D3D9FrameHook.{hpp,cpp}    D3D9 CreateDevice/EndScene/Reset hooks
     GameMemory.{hpp,cpp}       resolves player ped and reads player coordinates
   lua/
     IScript.hpp                abstract script interface + ScriptMetadata
-    ScriptEngine.{hpp,cpp}     owns scripts, loading/reloading, events, ticking
+    ScriptEngine.{hpp,cpp}     owns scripts, loading/reloading, events, ticking, render lock
     LuaState.{hpp,cpp}         RAII wrapper around lua_State, load/pcall/traceback
     LuaThread.{hpp,cpp}        coroutine handle with wait scheduling
-    LuaScript.{hpp,cpp}        IScript implementation: state, threads, metadata, events
+    LuaScript.{hpp,cpp}        IScript implementation: state, threads, metadata, events, ImGui callbacks
     LuaBinder.{hpp,cpp}        builds the Lua API (globals, libraries, metatables, userdata)
+  scm/
+    ScmBridge.{hpp,cpp}        queues SCM commands into shared script runtime and converts results
+    ScmCommands.inc            generated descriptors for all 1314 VCS SCM commands
+  ui/
+    ImGuiLayer.{hpp,cpp}       ImGui context, D3D9 backend, WndProc hook, render frame
+    ImGuiBinder.{hpp,cpp}      Lua `imgui` API
+tools/
+  generate_scm_commands.py     regenerates src/scm/ScmCommands.inc from Sanny metadata
 ```
 
 Design principles used:
 
-- **Encapsulation:** each class hides its own resources (`LuaState` owns `lua_State*`, `LuaScript` owns coroutines and event refs, `Logger` owns its `CRITICAL_SECTION`).
+- **Encapsulation:** each class hides its own resources (`LuaState` owns `lua_State*`, `LuaScript` owns coroutines and event/ImGui refs, `Logger` owns its lock, `ImGuiLayer` owns D3D9/WndProc state).
 - **Abstraction / polymorphism:** `IScript` is implemented by `LuaScript`; `IFrameHook` is implemented by `D3D9FrameHook`; `ScriptEngine` depends only on the interfaces.
-- **Composition:** `MoonLoaderPlugin` composes `GamePaths`, `Logger`, `GameMemory`, `D3D9FrameHook` and `ScriptEngine`.
+- **Composition:** `MoonLoaderPlugin` composes `GamePaths`, `Logger`, `GameMemory`, `ImGuiLayer`, `D3D9FrameHook` and `ScriptEngine`.
 - **RAII:** Lua states, script objects, threads and logger locks are cleaned up automatically; `ScriptEngine::ExecutionContextGuard` restores current script/thread context.
-- **Single responsibility:** path discovery, logging, Lua binding, coroutine scheduling, event dispatch and frame hooking are separate classes.
+- **Single responsibility:** path discovery, logging, Lua binding, coroutine scheduling, event dispatch, SCM bridging, ImGui binding and frame hooking are separate classes.
 
 ## Build
 
-Requirements: `x86_64-w64-mingw32-g++`, `x86_64-w64-mingw32-gcc`, `make`.
+Requirements: `x86_64-w64-mingw32-g++`, `x86_64-w64-mingw32-gcc`, host `gcc`, GNU `make`.
 
 ```sh
 git clone --recursive https://github.com/0xcds4r/gtavcs20-moonloader.git
@@ -71,13 +80,19 @@ make -j8
 make install GAME_DIR=/path/to/GTAVCS20
 ```
 
-`make install` copies `moonloader.dll` to `<game>/plugins/` and creates `<game>/scripts/`.
+The Makefile builds a static LuaJIT library from `third_party/luajit` with `LUAJIT_ENABLE_FFI=1` and `LUAJIT_ENABLE_LUA52COMPAT`, compiles ImGui from `third_party/imgui`, and links everything into `moonloader.dll`. `make install` copies `moonloader.dll` to `<game>/plugins/` and creates `<game>/scripts/`.
+
+GitHub Actions workflows:
+
+- `build.yml` — builds `moonloader.dll` on pushes/PRs and publishes releases with `plugins/moonloader.dll` and `scripts/*.lua` on version tags `v*`.
+- `update-include.yml` — hourly updates the `include` submodule to the latest loader `include` branch.
+- In `gtavcs20-plugin-loader`, `sync-include.yml` mirrors `main/include/` into the `include` branch.
 
 ## Installation
 
 1. Install the plugin loader `libmpg123-0.dll` (API v3, loader v0.5.17 or newer) into the game folder.
 2. Copy `moonloader.dll` into `<game>/plugins/`.
-3. Put `.lua` / `.luac` scripts into `<game>/scripts/`.
+3. Put `.lua` / `.luac` scripts into `<game>/scripts/` (subdirectories are supported).
 4. Start the game. Check `<game>/scripts/moonloader.log`.
 
 ## Minimal script
@@ -88,7 +103,7 @@ script_author("Me")
 script_version("1.0")
 
 function main()
-    print("Hello from VCS MoonLoader!")
+    print("Hello from VCS MoonLoader! " .. jit.version)
     while true do
         wait(1000)
         local x, y, z = getPlayerPos()
@@ -99,13 +114,15 @@ function main()
 end
 ```
 
-See `examples/hello.lua` for a slightly larger example.
+See `examples/hello.lua`, `examples/scm.lua`, `examples/imgui.lua` and `examples/ffi.lua`.
 
 ## Supported Lua API
 
 Metadata: `script_name`, `script_author`, `script_authors`, `script_version`, `script_version_number`, `script_description`, `script_dependencies`, `script_moonloader`, `script_url`, `script_properties`.
 
-Core: `print(...)`, `wait(ms)`, `thisScript()`, `reloadScripts()`, `addEventHandler(event, fn)`, `getTickCount()`, `isKeyDown(vk)`.
+Core: `print(...)`, `wait(ms)`, `thisScript()`, `reloadScripts()`, `addEventHandler(event, fn)`, `getTickCount()`, `isKeyDown(vk)`, `isPlayerPlaying()`, `getPlayerPos()`, `getPlayerPed()`.
+
+LuaJIT: standard `jit`, `bit`, `ffi` modules are loaded and ready; `require("ffi")` works for calling Win32/game functions and defining structs.
 
 Libraries:
 
@@ -113,19 +130,40 @@ Libraries:
 - `lua_thread.create(fn, ...)` (thread object has `status()` and `terminate()`)
 - `inicfg.load([defaultTable], [file])`, `inicfg.save(table, [file])` — files live in `scripts/config/`
 - `memory.read(address, size)`, `memory.write(address, value, size, [unprotect])`, typed `getint8/16/32`, `setint8/16/32`, `getfloat`, `setfloat`
-- `game.isPlayerPlaying()`, `game.getPlayerPos()`, `game.print(...)`
+- `game.isPlayerPlaying()`, `game.getPlayerPos()`, `game.getPlayerPed()`, `game.print(...)`
+- All SCM commands globally and in `scm.*` (e.g. `create_car(...)`, `scm.wait(...)`).
 
-Player status check: `isPlayerPlaying()` / `getPlayerPos()` return available data only during actual gameplay (in the main menu the player ped may not exist yet).
+### ImGui API
+
+Register a render callback once; it is called every frame during D3D9 `EndScene`:
+
+```lua
+imgui.on_draw(function()
+    if imgui.begin_window("Demo", imgui.window_flags.always_auto_resize) then
+        imgui.text("Hello from ImGui")
+        local value, changed = imgui.slider_float("Value", value or 0.0, 0.0, 10.0)
+        if imgui.button("Click") then
+            print("clicked")
+        end
+        imgui.end_window()
+    end
+end)
+```
+
+Available functions: `imgui.on_draw(fn)`, `imgui.clear_draw()`, `imgui.is_ready()`, `imgui.begin_window(title, [flags])`, `imgui.end_window()`, `imgui.text(text)`, `imgui.text_colored(text, r, g, b, [a])`, `imgui.text_wrapped(text)`, `imgui.bullet()`, `imgui.bullet_text(text)`, `imgui.separator()`, `imgui.spacing()`, `imgui.new_line()`, `imgui.same_line([offset])`, `imgui.button(label)`, `imgui.small_button(label)`, `imgui.checkbox(label, value)`, `imgui.slider_float(label, value, min, max, [format])`, `imgui.slider_int(label, value, min, max)`, `imgui.drag_float(label, value, speed, [min], [max])`, `imgui.drag_int(label, value, speed, [min], [max])`, `imgui.input_text(label, value, [maxLen])`, `imgui.input_multiline(label, value, [maxLen], [w], [h])`, `imgui.input_int(label, value)`, `imgui.input_float(label, value)`, `imgui.combo(label, currentIndex, items)`, `imgui.progress_bar(fraction, [w], [h], [overlay])`, `imgui.collapsing_header(label)`, `imgui.tree_node(label)`, `imgui.tree_pop()`, `imgui.begin_child(id, [w], [h], [border])`, `imgui.end_child()`, `imgui.begin_tab_bar(id)`, `imgui.end_tab_bar()`, `imgui.begin_tab_item(label)`, `imgui.end_tab_item()`, `imgui.begin_group()`, `imgui.end_group()`, `imgui.set_next_window_pos(x, y, [cond])`, `imgui.set_next_window_size(w, h, [cond])`, `imgui.set_next_window_collapsed(bool, [cond])`, `imgui.get_window_pos()`, `imgui.get_window_size()`, `imgui.calc_text_size(text)`, `imgui.is_item_hovered()`, `imgui.is_item_clicked([button])`, `imgui.color_edit3(label, r, g, b)`, `imgui.push_item_width(width)`, `imgui.pop_item_width()`, `imgui.get_io()`. Tables `imgui.window_flags` and `imgui.cond` contain common constants.
+
+ImGui functions (except `on_draw`, `clear_draw`, `is_ready`) may only be called from inside an `on_draw` callback. `on_draw` callbacks run on the render thread; don't call `wait()` there.
 
 ## Notes and limitations
 
-- This is an initial MoonLoader implementation for VCS, not a full port of SA-MP/GTA San Andreas MoonLoader API. GTA SA-specific functions (SA-MP, CLEO opcodes, D3D drawing helpers, rendering, game opcode wrappers) are not implemented yet.
-- Since VCS has no SA-style ped handles, `getPlayerPos()` is a VCS-specific convenience helper returning the player object's position.
-- Scripts ending without any `main()` loop and without any event handler(s) are removed automatically.
-- Event callbacks cannot call `wait()` directly (same as MoonLoader); use `lua_thread.create()` or keep a main loop instead.
+- SCM commands `start_new_script`, `call` and `call_not` are script-space control-flow opcodes that require SCM bytecode labels/arguments internal to a script; they raise an explicit Lua error. All other 1311 VCS SCM commands are available.
+- `onExitScript` / `onQuitGame` callbacks should not yield via `wait()`, since the script state is being torn down. Other event callbacks and `main()` can use `wait()`.
+- `getPlayerPos()` / `getPlayerPed()` return available data only during actual gameplay (in the main menu the player ped may not exist yet).
+- ImGui is rendered as an overlay in `EndScene`; mouse and keyboard messages are consumed only while an ImGui window wants capture. The game's own input still works otherwise.
 - Runtime script errors are logged to `scripts/moonloader.log` and do not terminate the game.
 
 ## Third-party
 
-- Lua 5.1.5 (MIT license) is vendored in `third_party/lua/`.
+- LuaJIT 2.1 (MIT license) is vendored in `third_party/luajit/`.
+- Dear ImGui 1.92 (MIT license) is vendored in `third_party/imgui/`.
 - Loader headers in `include/` come from the `include` branch of the gtavcs20-plugin-loader submodule (only that folder is checked out; API v3).

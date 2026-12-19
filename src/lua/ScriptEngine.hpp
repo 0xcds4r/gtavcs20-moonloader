@@ -19,13 +19,14 @@ struct lua_State;
 
 namespace moonloader {
 
+class ImGuiLayer;
 class LuaScript;
 class LuaThread;
 
 class ScriptEngine {
 public:
     ScriptEngine(Logger& logger, GamePaths& paths, GameMemory& game,
-                 std::unique_ptr<IFrameHook> frameHook);
+                 std::unique_ptr<IFrameHook> frameHook, ImGuiLayer* imgui);
     ~ScriptEngine();
 
     ScriptEngine(const ScriptEngine&) = delete;
@@ -36,6 +37,7 @@ public:
     void Shutdown(bool quitGame);
     void Tick();
     void NotifyFrame();
+    void RenderImGui();
 
     void RequestReload();
     void ReloadAll();
@@ -82,6 +84,8 @@ private:
     GamePaths& paths_;
     GameMemory& game_;
     std::unique_ptr<IFrameHook> frameHook_;
+    ImGuiLayer* imgui_ = nullptr;
+    mutable CRITICAL_SECTION luaLock_;
     std::vector<std::unique_ptr<LuaScript>> scripts_;
     uintptr_t gameBase_ = 0;
     uint32_t nextScriptId_ = 1;

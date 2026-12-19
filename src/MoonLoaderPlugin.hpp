@@ -4,6 +4,7 @@
 #include "core/Logger.hpp"
 #include "game/GameMemory.hpp"
 #include "lua/ScriptEngine.hpp"
+#include "ui/ImGuiLayer.hpp"
 
 #include <memory>
 
@@ -26,6 +27,7 @@ private:
     Logger logger_;
     GamePaths paths_;
     GameMemory game_;
+    std::unique_ptr<ImGuiLayer> imgui_;
     std::unique_ptr<ScriptEngine> engine_;
     bool initialized_ = false;
 };

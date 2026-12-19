@@ -1,0 +1,159 @@
+#include "ImGuiLayer.hpp"
+
+#include "imgui.h"
+#include "backends/imgui_impl_dx9.h"
+#include "backends/imgui_impl_win32.h"
+
+#include <d3d9.h>
+
+extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
+
+namespace moonloader {
+
+ImGuiLayer* ImGuiLayer::active_ = nullptr;
+bool ImGuiLayer::inFrame_ = false;
+DWORD ImGuiLayer::renderThreadId_ = 0;
+
+ImGuiLayer::ImGuiLayer(Logger& logger) : logger_(logger)
+{
+}
+
+ImGuiLayer::~ImGuiLayer()
+{
+    if (active_ == this) active_ = nullptr;
+}
+
+void ImGuiLayer::OnDeviceCreated(void* device, void* hwnd)
+{
+    if (ready_) return;
+    if (!device) return;
+
+    device_ = device;
+    hwnd_ = static_cast<HWND>(hwnd);
+    if (!hwnd_) {
+        auto* d3dDevice = static_cast<IDirect3DDevice9*>(device);
+        D3DDEVICE_CREATION_PARAMETERS params{};
+        if (SUCCEEDED(d3dDevice->GetCreationParameters(&params)))
+            hwnd_ = params.hFocusWindow;
+    }
+
+    IMGUI_CHECKVERSION();
+    ImGui::CreateContext();
+    ImGuiIO& io = ImGui::GetIO();
+    io.IniFilename = nullptr;
+    io.LogFilename = nullptr;
+    io.MouseDrawCursor = false;
+    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+    io.ConfigFlags |= ImGuiConfigFlags_NoMouseCursorChange;
+    ImGui::StyleColorsDark();
+    ImGuiStyle& style = ImGui::GetStyle();
+    style.WindowRounding = 6.0f;
+    style.FrameRounding = 4.0f;
+    style.WindowPadding = ImVec2(10.0f, 8.0f);
+
+    if (hwnd_) {
+        ImGui_ImplWin32_Init(hwnd_);
+        originalWndProc_ = reinterpret_cast<WNDPROC>(
+            SetWindowLongPtrW(hwnd_, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(&ImGuiLayer::HookedWndProc)));
+    }
+    ImGui_ImplDX9_Init(static_cast<IDirect3DDevice9*>(device_));
+    active_ = this;
+    ready_ = true;
+    logger_.Info("ImGui initialized (D3D9)");
+}
+
+void ImGuiLayer::OnDevicePreReset()
+{
+    if (ready_) ImGui_ImplDX9_InvalidateDeviceObjects();
+}
+
+void ImGuiLayer::OnDevicePostReset()
+{
+    if (ready_) ImGui_ImplDX9_CreateDeviceObjects();
+}
+
+void ImGuiLayer::RenderFrame(const std::function<void()>& drawCallback)
+{
+    if (!ready_ || !device_) return;
+
+    ImGui_ImplDX9_NewFrame();
+    ImGui_ImplWin32_NewFrame();
+    ImGui::NewFrame();
+
+    renderThreadId_ = GetCurrentThreadId();
+    inFrame_ = true;
+    if (drawCallback) {
+        try {
+            drawCallback();
+        } catch (...) {
+            logger_.Error("ImGui: exception in draw callback");
+        }
+    }
+    inFrame_ = false;
+
+    ImGuiIO& io = ImGui::GetIO();
+    wantCaptureMouse_ = io.WantCaptureMouse;
+    wantCaptureKeyboard_ = io.WantCaptureKeyboard || io.WantTextInput;
+    io.MouseDrawCursor = wantCaptureMouse_;
+    if (wantCaptureMouse_) SetCursor(nullptr);
+
+    ImGui::Render();
+    ImGui_ImplDX9_RenderDrawData(ImGui::GetDrawData());
+}
+
+bool ImGuiLayer::IsInFrame()
+{
+    return inFrame_ && renderThreadId_ == GetCurrentThreadId();
+}
+
+bool ImGuiLayer::IsRendering()
+{
+    return inFrame_;
+}
+
+bool ImGuiLayer::IsAvailable()
+{
+    return active_ && active_->ready_;
+}
+
+LRESULT CALLBACK ImGuiLayer::HookedWndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
+{
+    ImGuiLayer* layer = active_;
+    if (layer && layer->ready_) {
+        bool isMouseMessage = false;
+        switch (message) {
+        case WM_MOUSEMOVE:
+        case WM_LBUTTONDOWN: case WM_LBUTTONUP: case WM_LBUTTONDBLCLK:
+        case WM_RBUTTONDOWN: case WM_RBUTTONUP: case WM_RBUTTONDBLCLK:
+        case WM_MBUTTONDOWN: case WM_MBUTTONUP: case WM_MBUTTONDBLCLK:
+        case WM_MOUSEWHEEL: case WM_MOUSEHWHEEL:
+            isMouseMessage = true;
+            break;
+        default:
+            break;
+        }
+        bool isKeyMessage = false;
+        switch (message) {
+        case WM_KEYDOWN: case WM_KEYUP:
+        case WM_SYSKEYDOWN: case WM_SYSKEYUP:
+        case WM_CHAR:
+            isKeyMessage = true;
+            break;
+        default:
+            break;
+        }
+        if (isMouseMessage || isKeyMessage) {
+            ImGui_ImplWin32_WndProcHandler(hwnd, message, wParam, lParam);
+            if (isMouseMessage && layer->wantCaptureMouse_) return 1;
+            if (isKeyMessage && layer->wantCaptureKeyboard_) return 1;
+        } else if (message == WM_SETCURSOR && layer->wantCaptureMouse_) {
+            SetCursor(nullptr);
+            return TRUE;
+        }
+    }
+    if (layer && layer->originalWndProc_)
+        return CallWindowProcW(layer->originalWndProc_, hwnd, message, wParam, lParam);
+    return DefWindowProcW(hwnd, message, wParam, lParam);
+}
+
+} // namespace moonloader

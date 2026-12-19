@@ -9,6 +9,7 @@ public:
     bool Resolve(uintptr_t base);
 
     bool IsPlayerAvailable() const;
+    uintptr_t GetPlayerPed() const;
     bool GetPlayerPosition(float& x, float& y, float& z) const;
 
 private:

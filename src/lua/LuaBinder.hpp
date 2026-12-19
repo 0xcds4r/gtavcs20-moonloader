@@ -52,6 +52,7 @@ private:
     static int GetTickCount(lua_State* state);
     static int IsPlayerPlaying(lua_State* state);
     static int GetPlayerPosition(lua_State* state);
+    static int GetPlayerPed(lua_State* state);
     static int ScriptObjectIndex(lua_State* state);
     static int ScriptObjectToString(lua_State* state);
     static int ScriptMethodPause(lua_State* state);
@@ -84,6 +85,7 @@ private:
     static int IniSave(lua_State* state);
     static int GameIsPlayerPlaying(lua_State* state);
     static int GameGetPlayerPos(lua_State* state);
+    static int GameGetPlayerPed(lua_State* state);
     static int GamePrint(lua_State* state);
 };
 

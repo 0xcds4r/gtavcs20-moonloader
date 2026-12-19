@@ -165,36 +165,78 @@ void LuaScript::DispatchEvent(const std::string& eventName,
     ScriptEngine::ExecutionContextGuard guard(engine_, this, nullptr);
     int top = lua_gettop(state);
 
-    lua_getglobal(state, eventName.c_str());
-    if (lua_isfunction(state, -1)) {
-        if (pushArguments) pushArguments(state);
-        std::string error;
-        if (!state_.PCall(argumentCount, 0, error)) {
-            engine_.Log().Error("[" + name_ + "] event " + eventName + ": " + error);
+    auto invoke = [&](bool fromRegistry, int registryRef) {
+        if (fromRegistry) {
+            lua_rawgeti(state, LUA_REGISTRYINDEX, registryRef);
+        } else {
+            lua_getglobal(state, eventName.c_str());
         }
-    } else {
-        lua_pop(state, 1);
-    }
-    lua_settop(state, top);
+        if (!lua_isfunction(state, -1)) {
+            lua_pop(state, 1);
+            return;
+        }
+        if (pushArguments) pushArguments(state);
+        // Event handlers run as coroutines so they can call wait().
+        lua_State* co = lua_newthread(state);
+        int ref = luaL_ref(state, LUA_REGISTRYINDEX);
+        lua_xmove(state, co, argumentCount + 1);
+        auto thread = std::make_unique<LuaThread>(*this, co, ref, false, eventName, argumentCount);
+        LuaThread* raw = thread.get();
+        threads_.push_back(std::move(thread));
+        raw->Resume();
+        lua_settop(state, top);
+    };
+
+    invoke(false, 0);
 
     auto handlerIt = eventHandlers_.find(eventName);
     if (handlerIt != eventHandlers_.end()) {
         std::vector<int> handlers = handlerIt->second;
         for (int ref : handlers) {
-            lua_rawgeti(state, LUA_REGISTRYINDEX, ref);
-            if (!lua_isfunction(state, -1)) {
-                lua_pop(state, 1);
-                continue;
-            }
-            if (pushArguments) pushArguments(state);
-            std::string error;
-            if (!state_.PCall(argumentCount, 0, error)) {
-                engine_.Log().Error("[" + name_ + "] handler " + eventName + ": " + error);
-            }
-            lua_settop(state, top);
+            invoke(true, ref);
         }
     }
     lua_settop(state, top);
+}
+
+void LuaScript::AddImGuiCallback(int functionIndex)
+{
+    lua_State* state = state_.Raw();
+    if (!state) return;
+    lua_pushvalue(state, functionIndex);
+    int ref = luaL_ref(state, LUA_REGISTRYINDEX);
+    imguiCallbacks_.push_back(ref);
+}
+
+void LuaScript::ClearImGuiCallbacks()
+{
+    lua_State* state = state_.Raw();
+    if (state) {
+        for (int ref : imguiCallbacks_) luaL_unref(state, LUA_REGISTRYINDEX, ref);
+    }
+    imguiCallbacks_.clear();
+}
+
+void LuaScript::RenderImGui()
+{
+    if (!loaded_ || finished_ || paused_ || imguiCallbacks_.empty()) return;
+    lua_State* state = state_.Raw();
+    if (!state) return;
+    ScriptEngine::ExecutionContextGuard guard(engine_, this, nullptr);
+    std::vector<int> callbacks = imguiCallbacks_;
+    for (int ref : callbacks) {
+        int top = lua_gettop(state);
+        lua_rawgeti(state, LUA_REGISTRYINDEX, ref);
+        if (!lua_isfunction(state, -1)) {
+            lua_settop(state, top);
+            continue;
+        }
+        std::string error;
+        if (!state_.PCall(0, 0, error)) {
+            engine_.Log().Error("[" + name_ + "] imgui draw callback: " + error);
+        }
+        lua_settop(state, top);
+    }
 }
 
 void LuaScript::Update(uint64_t now)
@@ -253,6 +295,7 @@ void LuaScript::Finish(bool quitGame)
     finished_ = true;
     loaded_ = false;
     threads_.clear();
+    imguiCallbacks_.clear();
     state_.Close();
 }
 
@@ -270,6 +313,7 @@ void LuaScript::Shutdown(bool quitGame)
     finished_ = true;
     loaded_ = false;
     threads_.clear();
+    imguiCallbacks_.clear();
     state_.Close();
 }
 

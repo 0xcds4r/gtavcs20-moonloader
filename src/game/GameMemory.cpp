@@ -30,6 +30,12 @@ bool GameMemory::IsPlayerAvailable() const
     return getPlayerPed_() != nullptr;
 }
 
+uintptr_t GameMemory::GetPlayerPed() const
+{
+    if (!getPlayerPed_) return 0;
+    return reinterpret_cast<uintptr_t>(getPlayerPed_());
+}
+
 bool GameMemory::GetPlayerPosition(float& x, float& y, float& z) const
 {
     if (!getPlayerPed_) return false;

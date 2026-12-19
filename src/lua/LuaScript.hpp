@@ -53,6 +53,9 @@ public:
                        const std::function<void(lua_State*)>& pushArguments,
                        int argumentCount);
     bool HasEventBinding() const;
+    void AddImGuiCallback(int functionIndex);
+    void ClearImGuiCallbacks();
+    void RenderImGui();
 
     LuaThread* SpawnThread(lua_State* callerState, int argumentCount);
     void NotifyThreadFinished(LuaThread& thread);
@@ -71,6 +74,7 @@ private:
     LuaState state_;
     std::vector<std::unique_ptr<LuaThread>> threads_;
     std::unordered_map<std::string, std::vector<int>> eventHandlers_;
+    std::vector<int> imguiCallbacks_;
     bool loaded_ = false;
     bool finished_ = false;
     bool paused_ = false;
