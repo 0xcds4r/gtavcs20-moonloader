@@ -2208,8 +2208,9 @@ void Console::RenderEditorTab()
     if (AccentButton("Save & Reload")) SaveEditor(true);
     ImGui::SameLine(0.0f, 8.0f);
     if (DangerButton("Reload from disk")) RequestReloadFromDisk(activeEditor_);
+    int deferredEditorClose = -1;
     ImGui::SameLine(0.0f, 8.0f);
-    if (DangerButton("Close")) RequestCloseEditorTab(activeEditor_);
+    if (DangerButton("Close")) deferredEditorClose = activeEditor_;
 
     if (findVisible_) {
         ImGui::Dummy(ImVec2(0.0f, 2.0f));
@@ -2234,6 +2235,8 @@ void Console::RenderEditorTab()
     ImGui::PushStyleColor(ImGuiCol_Text, Col(editor->HasError() ? kColRed : kColTeal));
     ImGui::TextUnformatted(syntaxText);
     ImGui::PopStyleColor();
+
+    if (deferredEditorClose >= 0) RequestCloseEditorTab(deferredEditorClose);
 }
 
 void Console::RenderStatusBar()
