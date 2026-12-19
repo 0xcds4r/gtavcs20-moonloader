@@ -164,8 +164,6 @@ LuaJIT: модули `jit`, `bit`, `ffi` уже загружены; `require("ff
 - **Lua CJSON 2.1** — `cjson`, `cjson.safe` (`encode`, `decode`);
 - **LPeg 1.0.2** — `lpeg` (`match`, `P`, `R`, `S`, `C`, `Ct`, `Cc`, `V`, `Grammar`);
 - **LuaFileSystem 1.9** — `lfs` (`currentdir`, `chdir`, `attributes`, `mkdir`, `rmdir`, `dir`, `touch`, `lock_dir`);
-- **LuaSec 1.3.2** — `ssl`, `ssl.https` (`https.request`), `ssl.core`, `ssl.context`, `ssl.x509`, `ssl.config`.
-
 - **LuaSec 1.3.2 + OpenSSL 3.0.16** — `ssl`, `ssl.https` (`https.request`), `ssl.core`, `ssl.context`, `ssl.x509`, `ssl.config`; TLS/HTTPS работает «из коробки».
 
 Пример HTTPS:

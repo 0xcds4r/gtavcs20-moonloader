@@ -242,10 +242,9 @@ local ok, output = console.exec("player")
   - **Lua CJSON 2.1** (`cjson`, `cjson.safe`): `cjson.encode(value)`, `cjson.decode(str)`;
   - **LPeg 1.0.2** (`lpeg`): `lpeg.match(pattern, subject)`, `lpeg.P/R/S/C/Ct/Cc/V/Grammar` — парсеры и RE-подобные грамматики;
   - **LuaFileSystem 1.9** (`lfs`): `lfs.currentdir`, `lfs.chdir`, `lfs.attributes`, `lfs.symlinkattributes`, `lfs.mkdir`, `lfs.rmdir`, `lfs.dir`, `lfs.touch`, `lfs.lock_dir`;
-  - **LuaSec 1.3.2 + OpenSSL 3.0.16** (`ssl`, `ssl.https`, `ssl.core`, `ssl.context`, `ssl.x509`, `ssl.config`): TLS/HTTPS, `https.request(url)`;
   - **LuaSec 1.3.2 + OpenSSL 3.0.16** (`ssl`, `ssl.https`, `ssl.core`, `ssl.context`, `ssl.x509`, `ssl.config`): TLS/HTTPS, `https.request(url)`.
 - **Lua 5.2 compat**: `goto`, `__len` и часть стандартных функций 5.2.
-- **Встроенные библиотеки доступны только из Lua-скриптов**; для TLS/HTTPS через `socket.http` нужен внешний TLS-прокси или FFI к WinHTTP/WinINet (LuaSec не включён).
+- **Встроенные библиотеки доступны из Lua-скриптов**; `ssl.https` по умолчанию использует `verify = "none"` — для проверки сертификата передайте `verify = "peer"` и `cafile` через `ssl.wrap`/`ssl.newcontext` (CA-бандл не встроен).
 
 Пример работы с сетью и JSON:
 
