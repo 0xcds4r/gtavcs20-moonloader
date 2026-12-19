@@ -1,5 +1,6 @@
 #include "LuaScript.hpp"
 #include "core/SafePatch.hpp"
+#include "core/NativeHook.hpp"
 
 #include "LuaBinder.hpp"
 #include "LuaThread.hpp"
@@ -41,6 +42,7 @@ LuaScript::LuaScript(ScriptEngine& engine, uint32_t id, std::string path)
 
 LuaScript::~LuaScript()
 {
+    NativeHook::RemoveForScript(id_);
     if (!finished_) {
         finished_ = true;
         state_.Close();
@@ -297,6 +299,7 @@ void LuaScript::Update(uint64_t now)
 void LuaScript::Finish(bool quitGame)
 {
     if (finished_) return;
+    NativeHook::RemoveForScript(id_);
     if (loaded_) {
         DispatchEvent("onExitScript", [quitGame](lua_State* state) {
             lua_pushboolean(state, quitGame ? 1 : 0);
@@ -312,6 +315,7 @@ void LuaScript::Finish(bool quitGame)
 void LuaScript::Shutdown(bool quitGame)
 {
     if (finished_) return;
+    NativeHook::RemoveForScript(id_);
     if (loaded_) {
         if (quitGame) {
             DispatchEvent("onQuitGame", nullptr, 0);

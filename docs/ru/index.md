@@ -227,7 +227,8 @@ local ok, output = console.exec("player")
 
 - **`script`**: `script.load(file)`, `script.find(name)`, `script.list()`, `script.get(id)`, `script.this`; у скрипта есть свойства и методы `pause`, `resume`, `unload`, `reload`, `isValid`.
 - **`inicfg`**: `inicfg.load([defaultTable], [file])`, `inicfg.save(table, [file])`. Файлы хранятся в `scripts/config/`.
-- **`memory`**: `memory.read(address, size)`, `memory.write(address, value, size, [unprotect])`, `getint8/16/32`, `setint8/16/32`, `getfloat`, `setfloat`.
+- **`memory`**: `read(address, size)`, `write(address, value, size, [unprotect])`, `getint8/16/32/64`, `setint8/16/32/64`, `getpointer/setpointer`, `getfloat/setfloat`, `getdouble/setdouble`, `readString/writeString`, `readBytes/writeBytes`, `valid(address, [size])`, `base([module])`, `module([module])`, `scan(pattern, [start], [end], [limit])`, `find(pattern, [start], [end])`, `protect(address, size, protection)`, `alloc(size)`, `free(address)`, `call(address, ...)`.
+- **Хуки (`memory.hook`)**: `memory.hook(address, function(original, a, b, c, d, e, f) ... end)` → `id`; `memory.unhook(id)`, `memory.unhookAll()`, `memory.callOriginal(id, ...)`, `memory.hookEnabled(id, bool)`, `memory.hookStats(id)` (`calls`, `skipped`, `errors`, `enabled`, `active`, `target`). Работает через MinHook (x64, до 64 хуков); до 6 целочисленных/указательных аргументов, возврат числа; `nil` — вызвать оригинал автоматически. Хуки снимаются при выгрузке скрипта.
 - **Утилиты**: `print(...)`, `wait(ms)`, `thisScript()`, `reloadScripts()`, `addEventHandler(event, fn)`, `getTickCount()`, `isKeyDown(vk)`, `isKeyPressed(vk)`, `isMouseButtonDown(btn)`, `isMouseButtonPressed(btn)`, `getMousePos()`, `setMousePos(x, y)`, `setCursorVisible(bool)`, `isCursorVisible()`.
 - **LuaJIT**: `require("ffi")`, `jit`, `bit` доступны сразу.
 

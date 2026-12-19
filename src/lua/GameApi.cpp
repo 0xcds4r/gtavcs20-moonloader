@@ -4,6 +4,7 @@
 #include "ScriptEngine.hpp"
 #include "game/GameMemory.hpp"
 #include "scm/ScmBridge.hpp"
+#include "common.h"
 
 extern "C" {
 #include "lua.h"
@@ -216,6 +217,19 @@ int LuaGetPlayerChar(lua_State* state)
     uint32_t handle = 0;
     if (!GetPlayerHandle(engine, handle)) { lua_pushnil(state); return 1; }
     lua_pushnumber(state, static_cast<lua_Number>(handle));
+    return 1;
+}
+
+int LuaGetCharPointer(lua_State* state)
+{
+    ScriptEngine* engine = UpvalueEngine(state);
+    uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    uintptr_t pointer = 0;
+    if (!engine || !engine->Game().GetCharPointer(handle, pointer) || !pointer) {
+        lua_pushnil(state);
+        return 1;
+    }
+    lua_pushnumber(state, static_cast<lua_Number>(pointer));
     return 1;
 }
 
@@ -627,6 +641,7 @@ void GameApi::Bind(lua_State* state, LuaScript& script)
     bind("addPlayerMoney", &LuaAddPlayerMoney, playerTable);
     bind("setPlayerMoney", &LuaSetPlayerMoney, playerTable);
 
+    bind("getCharPointer", &LuaGetCharPointer, charTable);
     bind("getCharPos", &LuaGetCharPos, charTable);
     bind("getCharCoordinates", &LuaGetCharPos, charTable);
     bind("setCharPos", &LuaSetCharPos, charTable);
@@ -665,6 +680,20 @@ void GameApi::Bind(lua_State* state, LuaScript& script)
     lua_setglobal(state, "char");
     lua_pushvalue(state, carTable);
     lua_setglobal(state, "car");
+
+    lua_newtable(state);
+    int offsetsTable = lua_gettop(state);
+    auto off = [&](const char* name, double value) {
+        lua_pushnumber(state, value);
+        lua_setfield(state, offsetsTable, name);
+    };
+    off("positionX", static_cast<double>(common::PlayerMemoryOffsets::PositionX));
+    off("positionY", static_cast<double>(common::PlayerMemoryOffsets::PositionY));
+    off("positionZ", static_cast<double>(common::PlayerMemoryOffsets::PositionZ));
+    off("pedInVehicleFlag", static_cast<double>(common::PlayerMemoryOffsets::PedInVehicleFlag));
+    off("pedVehiclePointer", static_cast<double>(common::PlayerMemoryOffsets::PedVehiclePointer));
+    off("poolEntityStride", static_cast<double>(common::PlayerMemoryOffsets::PoolEntityStride));
+    lua_setfield(state, gameTable, "offsets");
 
     lua_pushvalue(state, playerTable);
     lua_setfield(state, gameTable, "player");

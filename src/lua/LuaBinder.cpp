@@ -1,6 +1,7 @@
 #include "LuaBinder.hpp"
 
 #include "core/SafePatch.hpp"
+#include "core/NativeHook.hpp"
 
 #include "LuaScript.hpp"
 #include "LuaThread.hpp"
@@ -379,6 +380,31 @@ void LuaBinder::RegisterMemoryLibrary(lua_State* state, LuaScript& script)
     RegisterTableFunction(state, table, "setint32", &LuaBinder::MemorySetInt32, script);
     RegisterTableFunction(state, table, "getfloat", &LuaBinder::MemoryGetFloat, script);
     RegisterTableFunction(state, table, "setfloat", &LuaBinder::MemorySetFloat, script);
+    RegisterTableFunction(state, table, "getdouble", &LuaBinder::MemoryGetDouble, script);
+    RegisterTableFunction(state, table, "setdouble", &LuaBinder::MemorySetDouble, script);
+    RegisterTableFunction(state, table, "getint64", &LuaBinder::MemoryGetInt64, script);
+    RegisterTableFunction(state, table, "setint64", &LuaBinder::MemorySetInt64, script);
+    RegisterTableFunction(state, table, "getpointer", &LuaBinder::MemoryGetPointer, script);
+    RegisterTableFunction(state, table, "setpointer", &LuaBinder::MemorySetPointer, script);
+    RegisterTableFunction(state, table, "valid", &LuaBinder::MemoryValid, script);
+    RegisterTableFunction(state, table, "readString", &LuaBinder::MemoryReadString, script);
+    RegisterTableFunction(state, table, "writeString", &LuaBinder::MemoryWriteString, script);
+    RegisterTableFunction(state, table, "readBytes", &LuaBinder::MemoryReadBytes, script);
+    RegisterTableFunction(state, table, "writeBytes", &LuaBinder::MemoryWriteBytes, script);
+    RegisterTableFunction(state, table, "base", &LuaBinder::MemoryBase, script);
+    RegisterTableFunction(state, table, "module", &LuaBinder::MemoryModule, script);
+    RegisterTableFunction(state, table, "scan", &LuaBinder::MemoryScan, script);
+    RegisterTableFunction(state, table, "find", &LuaBinder::MemoryFind, script);
+    RegisterTableFunction(state, table, "protect", &LuaBinder::MemoryProtect, script);
+    RegisterTableFunction(state, table, "alloc", &LuaBinder::MemoryAlloc, script);
+    RegisterTableFunction(state, table, "free", &LuaBinder::MemoryFree, script);
+    RegisterTableFunction(state, table, "call", &LuaBinder::MemoryCall, script);
+    RegisterTableFunction(state, table, "hook", &LuaBinder::MemoryHook, script);
+    RegisterTableFunction(state, table, "unhook", &LuaBinder::MemoryUnhook, script);
+    RegisterTableFunction(state, table, "unhookAll", &LuaBinder::MemoryUnhookAll, script);
+    RegisterTableFunction(state, table, "callOriginal", &LuaBinder::MemoryCallOriginal, script);
+    RegisterTableFunction(state, table, "hookEnabled", &LuaBinder::MemoryHookEnabled, script);
+    RegisterTableFunction(state, table, "hookStats", &LuaBinder::MemoryHookStats, script);
     lua_setglobal(state, "memory");
 }
 
@@ -1030,6 +1056,462 @@ int LuaBinder::MemorySetFloat(lua_State* state)
     float value = static_cast<float>(luaL_checknumber(state, 2));
     bool unprotect = lua_toboolean(state, 3) != 0;
     lua_pushboolean(state, SafeWrite(address, &value, sizeof(value), unprotect));
+    return 1;
+}
+
+
+namespace {
+
+bool CoerceNumber(lua_State* state, int index, double& out)
+{
+    if (lua_isnumber(state, index)) {
+        out = lua_tonumber(state, index);
+        return true;
+    }
+    if (lua_isnoneornil(state, index)) {
+        out = 0.0;
+        return true;
+    }
+    if (lua_isboolean(state, index)) {
+        out = lua_toboolean(state, index) ? 1.0 : 0.0;
+        return true;
+    }
+    // Accept LuaJIT FFI cdata (e.g. ffi.cast("uintptr_t", ptr)) through tonumber().
+    lua_getglobal(state, "tonumber");
+    if (!lua_isfunction(state, -1)) {
+        lua_pop(state, 1);
+        return false;
+    }
+    lua_pushvalue(state, index);
+    if (lua_pcall(state, 1, 1, 0) != 0) {
+        lua_pop(state, 1);
+        return false;
+    }
+    bool ok = lua_isnumber(state, -1) != 0;
+    if (ok) out = lua_tonumber(state, -1);
+    lua_pop(state, 1);
+    return ok;
+}
+
+uintptr_t LuaAddress(lua_State* state, int index)
+{
+    double value = 0.0;
+    if (!CoerceNumber(state, index, value)) {
+        luaL_argerror(state, index, "address number or pointer expected");
+        return 0;
+    }
+    if (!std::isfinite(value)) return 0;
+    return static_cast<uintptr_t>(static_cast<uint64_t>(static_cast<int64_t>(value)));
+}
+
+uint64_t LuaU64(lua_State* state, int index)
+{
+    double value = 0.0;
+    if (!CoerceNumber(state, index, value)) {
+        luaL_argerror(state, index, "number or pointer expected");
+        return 0;
+    }
+    if (!std::isfinite(value)) return 0;
+    return static_cast<uint64_t>(static_cast<int64_t>(value));
+}
+
+bool GetModuleRange(const char* name, uintptr_t& base, size_t& size)
+{
+    HMODULE module = GetModuleHandleA(name && *name ? name : nullptr);
+    if (!module) return false;
+    base = reinterpret_cast<uintptr_t>(module);
+    size = 0;
+    auto* dos = reinterpret_cast<IMAGE_DOS_HEADER*>(base);
+    if (dos && dos->e_magic == IMAGE_DOS_SIGNATURE) {
+        auto* nt = reinterpret_cast<IMAGE_NT_HEADERS64*>(base + static_cast<uintptr_t>(dos->e_lfanew));
+        if (nt && nt->Signature == IMAGE_NT_SIGNATURE)
+            size = nt->OptionalHeader.SizeOfImage;
+    }
+    return true;
+}
+
+bool ParsePattern(const char* text, std::vector<int>& out)
+{
+    out.clear();
+    if (!text) return false;
+    const char* p = text;
+    while (*p) {
+        while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n' || *p == ',') ++p;
+        if (!*p) break;
+        if (*p == '?' || *p == '*') {
+            out.push_back(-1);
+            while (*p == '?' || *p == '*') ++p;
+            continue;
+        }
+        int hi = 0;
+        auto hex = [](char c) -> int {
+            if (c >= '0' && c <= '9') return c - '0';
+            if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+            if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+            return -1;
+        };
+        hi = hex(*p++);
+        if (hi < 0) return false;
+        if (*p == '?' || *p == '*') {
+            out.push_back(-2); // high nibble only
+            ++p;
+            continue;
+        }
+        int lo2 = hex(*p);
+        if (lo2 < 0) return false;
+        ++p;
+        if (*p && *p != ' ' && *p != '\t' && *p != '\r' && *p != '\n' && *p != ',') return false;
+        out.push_back((hi << 4) | lo2);
+    }
+    return !out.empty();
+}
+
+std::vector<uintptr_t> ScanPattern(const std::vector<int>& pattern, uintptr_t start, uintptr_t end, size_t limit)
+{
+    std::vector<uintptr_t> results;
+    if (pattern.empty() || end <= start || limit == 0) return results;
+    const size_t plen = pattern.size();
+    uintptr_t cursor = start;
+    std::vector<uint8_t> buffer;
+    while (cursor < end && results.size() < limit) {
+        MEMORY_BASIC_INFORMATION mbi{};
+        if (!VirtualQuery(reinterpret_cast<void*>(cursor), &mbi, sizeof(mbi))) break;
+        uintptr_t regionBase = reinterpret_cast<uintptr_t>(mbi.BaseAddress);
+        uintptr_t regionEnd = regionBase + mbi.RegionSize;
+        if (regionEnd <= cursor) break;
+        if (mbi.State == MEM_COMMIT &&
+            (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) == 0 &&
+            (mbi.Protect & 0xFF) != PAGE_NOACCESS) {
+            uintptr_t from = std::max(cursor, start);
+            uintptr_t to = std::min(regionEnd, end);
+            if (to > from && to - from >= plen) {
+                size_t len = static_cast<size_t>(to - from);
+                buffer.resize(len);
+                SIZE_T read = 0;
+                bool readOk = false;
+                SafePatch::Run([&]() {
+                    readOk = ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(from),
+                                               buffer.data(), len, &read) && read == len;
+                });
+                if (readOk && read == len) {
+                    for (size_t i = 0; i + plen <= len && results.size() < limit; ++i) {
+                        bool match = true;
+                        for (size_t j = 0; j < plen; ++j) {
+                            int v = pattern[j];
+                            if (v >= 0) {
+                                if (buffer[i + j] != static_cast<uint8_t>(v)) { match = false; break; }
+                            } else if (v == -2) {
+                                // not used with parser currently
+                            }
+                        }
+                        if (match) results.push_back(from + i);
+                    }
+                }
+            }
+        }
+        if (regionEnd <= cursor) break;
+        cursor = regionEnd;
+    }
+    return results;
+}
+
+DWORD ParseProtection(lua_State* state, int index)
+{
+    if (lua_isnumber(state, index)) return static_cast<DWORD>(lua_tointeger(state, index));
+    const char* text = luaL_checkstring(state, index);
+    if (!text) return PAGE_READWRITE;
+    if (_stricmp(text, "rwx") == 0 || _stricmp(text, "rwxc") == 0 || _stricmp(text, "all") == 0) return PAGE_EXECUTE_READWRITE;
+    if (_stricmp(text, "rw") == 0) return PAGE_READWRITE;
+    if (_stricmp(text, "rx") == 0 || _stricmp(text, "r-x") == 0) return PAGE_EXECUTE_READ;
+    if (_stricmp(text, "r") == 0) return PAGE_READONLY;
+    if (_stricmp(text, "x") == 0) return PAGE_EXECUTE;
+    if (_stricmp(text, "noaccess") == 0 || _stricmp(text, "none") == 0) return PAGE_NOACCESS;
+    return PAGE_EXECUTE_READWRITE;
+}
+
+} // namespace
+
+int LuaBinder::MemoryGetInt64(lua_State* state) { return MemoryGetInt(state, 8); }
+int LuaBinder::MemorySetInt64(lua_State* state) { return MemorySetInt(state, 8); }
+int LuaBinder::MemoryGetPointer(lua_State* state) { return MemoryGetInt(state, 8); }
+int LuaBinder::MemorySetPointer(lua_State* state) { return MemorySetInt(state, 8); }
+
+int LuaBinder::MemoryGetDouble(lua_State* state)
+{
+    uintptr_t address = LuaAddress(state, 1);
+    double value = 0.0;
+    if (!SafeRead(address, &value, sizeof(value))) { lua_pushnil(state); return 1; }
+    lua_pushnumber(state, value);
+    return 1;
+}
+
+int LuaBinder::MemorySetDouble(lua_State* state)
+{
+    uintptr_t address = LuaAddress(state, 1);
+    double value = luaL_checknumber(state, 2);
+    bool unprotect = lua_toboolean(state, 3) != 0;
+    lua_pushboolean(state, SafeWrite(address, &value, sizeof(value), unprotect));
+    return 1;
+}
+
+int LuaBinder::MemoryValid(lua_State* state)
+{
+    uintptr_t address = LuaAddress(state, 1);
+    size_t size = static_cast<size_t>(luaL_optinteger(state, 2, 1));
+    if (!address || !size) { lua_pushboolean(state, 0); return 1; }
+    lua_pushboolean(state, vcs_memory_readable(address, size) ? 1 : 0);
+    return 1;
+}
+
+int LuaBinder::MemoryReadString(lua_State* state)
+{
+    uintptr_t address = LuaAddress(state, 1);
+    size_t maxLen = static_cast<size_t>(luaL_optinteger(state, 2, 256));
+    if (maxLen > 65536) maxLen = 65536;
+    std::string text;
+    text.reserve(maxLen);
+    if (!address) { lua_pushnil(state); return 1; }
+    for (size_t i = 0; i < maxLen; ++i) {
+        uint8_t c = 0;
+        if (!SafeRead(address + i, &c, 1)) { lua_pushnil(state); return 1; }
+        if (c == 0) break;
+        text.push_back(static_cast<char>(c));
+    }
+    lua_pushlstring(state, text.data(), text.size());
+    return 1;
+}
+
+int LuaBinder::MemoryWriteString(lua_State* state)
+{
+    uintptr_t address = LuaAddress(state, 1);
+    size_t len = 0;
+    const char* text = luaL_checklstring(state, 2, &len);
+    bool nullTerminate = lua_isnoneornil(state, 3) ? true : (lua_toboolean(state, 3) != 0);
+    if (!text) { lua_pushboolean(state, 0); return 1; }
+    bool ok = SafeWrite(address, text, len, false);
+    if (ok && nullTerminate) {
+        char zero = 0;
+        ok = SafeWrite(address + len, &zero, 1, false);
+    }
+    lua_pushboolean(state, ok);
+    return 1;
+}
+
+int LuaBinder::MemoryReadBytes(lua_State* state)
+{
+    uintptr_t address = LuaAddress(state, 1);
+    size_t size = static_cast<size_t>(luaL_optinteger(state, 2, 0));
+    if (!address || !size || size > 1024 * 1024) { lua_pushnil(state); return 1; }
+    std::string data(size, '\0');
+    if (!SafeRead(address, data.data(), size)) { lua_pushnil(state); return 1; }
+    lua_pushlstring(state, data.data(), data.size());
+    return 1;
+}
+
+int LuaBinder::MemoryWriteBytes(lua_State* state)
+{
+    uintptr_t address = LuaAddress(state, 1);
+    size_t len = 0;
+    const char* data = luaL_checklstring(state, 2, &len);
+    bool unprotect = lua_toboolean(state, 3) != 0;
+    lua_pushboolean(state, data && SafeWrite(address, data, len, unprotect));
+    return 1;
+}
+
+int LuaBinder::MemoryBase(lua_State* state)
+{
+    LuaScript* script = UpvalueScript(state);
+    const char* name = luaL_optstring(state, 1, nullptr);
+    if (!name && script) {
+        uintptr_t base = script->Engine().Game().Base();
+        if (base) { lua_pushnumber(state, static_cast<lua_Number>(base)); return 1; }
+    }
+    uintptr_t base = 0;
+    size_t size = 0;
+    if (!GetModuleRange(name, base, size)) { lua_pushnil(state); return 1; }
+    lua_pushnumber(state, static_cast<lua_Number>(base));
+    return 1;
+}
+
+int LuaBinder::MemoryModule(lua_State* state)
+{
+    const char* name = luaL_optstring(state, 1, nullptr);
+    uintptr_t base = 0;
+    size_t size = 0;
+    if (!GetModuleRange(name, base, size)) { lua_pushnil(state); return 1; }
+    lua_pushnumber(state, static_cast<lua_Number>(base));
+    lua_pushnumber(state, static_cast<lua_Number>(size));
+    return 2;
+}
+
+int LuaBinder::MemoryScan(lua_State* state)
+{
+    const char* text = luaL_checkstring(state, 1);
+    std::vector<int> pattern;
+    if (!ParsePattern(text, pattern)) { lua_pushnil(state); return 1; }
+    uintptr_t start = LuaAddress(state, 2);
+    uintptr_t end = LuaAddress(state, 3);
+    size_t limit = static_cast<size_t>(luaL_optinteger(state, 4, 64));
+    if (limit > 1024) limit = 1024;
+    if (!start || !end) {
+        LuaScript* script = UpvalueScript(state);
+        uintptr_t base = script ? script->Engine().Game().Base() : 0;
+        size_t size = 0;
+        if (!base || !GetModuleRange(nullptr, base, size)) { lua_pushnil(state); return 1; }
+        if (!start) start = base;
+        if (!end) end = base + size;
+    }
+    auto results = ScanPattern(pattern, start, end, limit);
+    lua_newtable(state);
+    for (size_t i = 0; i < results.size(); ++i) {
+        lua_pushnumber(state, static_cast<lua_Number>(results[i]));
+        lua_rawseti(state, -2, static_cast<lua_Integer>(i + 1));
+    }
+    return 1;
+}
+
+int LuaBinder::MemoryFind(lua_State* state)
+{
+    const char* text = luaL_checkstring(state, 1);
+    std::vector<int> pattern;
+    if (!ParsePattern(text, pattern)) { lua_pushnil(state); return 1; }
+    uintptr_t start = LuaAddress(state, 2);
+    uintptr_t end = LuaAddress(state, 3);
+    if (!start || !end) {
+        LuaScript* script = UpvalueScript(state);
+        uintptr_t base = script ? script->Engine().Game().Base() : 0;
+        size_t size = 0;
+        if (!base || !GetModuleRange(nullptr, base, size)) { lua_pushnil(state); return 1; }
+        if (!start) start = base;
+        if (!end) end = base + size;
+    }
+    auto results = ScanPattern(pattern, start, end, 1);
+    if (results.empty()) { lua_pushnil(state); return 1; }
+    lua_pushnumber(state, static_cast<lua_Number>(results[0]));
+    return 1;
+}
+
+int LuaBinder::MemoryProtect(lua_State* state)
+{
+    uintptr_t address = LuaAddress(state, 1);
+    size_t size = static_cast<size_t>(luaL_optinteger(state, 2, 0));
+    if (!address || !size) { lua_pushboolean(state, 0); return 1; }
+    DWORD newProtect = ParseProtection(state, 3);
+    DWORD old = 0;
+    BOOL ok = FALSE;
+    SafePatch::Run([&]() {
+        ok = VirtualProtect(reinterpret_cast<void*>(address), size, newProtect, &old);
+    });
+    lua_pushboolean(state, ok ? 1 : 0);
+    lua_pushinteger(state, static_cast<lua_Integer>(old));
+    return 2;
+}
+
+int LuaBinder::MemoryAlloc(lua_State* state)
+{
+    size_t size = static_cast<size_t>(luaL_optinteger(state, 1, 4096));
+    if (!size) size = 4096;
+    void* ptr = VirtualAlloc(nullptr, size, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    if (!ptr) { lua_pushnil(state); return 1; }
+    lua_pushnumber(state, static_cast<lua_Number>(reinterpret_cast<uintptr_t>(ptr)));
+    return 1;
+}
+
+int LuaBinder::MemoryFree(lua_State* state)
+{
+    uintptr_t address = LuaAddress(state, 1);
+    if (!address) { lua_pushboolean(state, 0); return 1; }
+    lua_pushboolean(state, VirtualFree(reinterpret_cast<void*>(address), 0, MEM_RELEASE) ? 1 : 0);
+    return 1;
+}
+
+int LuaBinder::MemoryCall(lua_State* state)
+{
+    uintptr_t address = LuaAddress(state, 1);
+    if (!address) { lua_pushnil(state); return 1; }
+    uint64_t args[6] = {};
+    int top = lua_gettop(state);
+    for (int i = 0; i < 6 && i + 2 <= top; ++i) args[i] = LuaU64(state, i + 2);
+    using Fn = uint64_t (__fastcall*)(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
+    uint64_t result = 0;
+    bool ok = SafePatch::Run([&]() {
+        result = reinterpret_cast<Fn>(address)(args[0], args[1], args[2], args[3], args[4], args[5]);
+    });
+    if (!ok) {
+        SafePatch::Report("memory.call");
+        lua_pushnil(state);
+        return 1;
+    }
+    lua_pushnumber(state, static_cast<lua_Number>(result));
+    return 1;
+}
+
+int LuaBinder::MemoryHook(lua_State* state)
+{
+    LuaScript* script = UpvalueScript(state);
+    uintptr_t address = LuaAddress(state, 1);
+    luaL_checktype(state, 2, LUA_TFUNCTION);
+    if (!script || !address) { lua_pushnil(state); return 1; }
+    lua_pushvalue(state, 2);
+    int ref = luaL_ref(state, LUA_REGISTRYINDEX);
+    int id = 0;
+    std::string error;
+    if (!NativeHook::Add(address, script, ref, id, error)) {
+        luaL_unref(state, LUA_REGISTRYINDEX, ref);
+        lua_pushnil(state);
+        lua_pushstring(state, error.c_str());
+        return 2;
+    }
+    lua_pushinteger(state, id);
+    return 1;
+}
+
+int LuaBinder::MemoryUnhook(lua_State* state)
+{
+    int id = static_cast<int>(luaL_checkinteger(state, 1));
+    lua_pushboolean(state, NativeHook::Remove(id) ? 1 : 0);
+    return 1;
+}
+
+int LuaBinder::MemoryUnhookAll(lua_State* state)
+{
+    LuaScript* script = UpvalueScript(state);
+    if (script) NativeHook::RemoveForScript(script->Id());
+    lua_pushboolean(state, 1);
+    return 1;
+}
+
+int LuaBinder::MemoryCallOriginal(lua_State* state)
+{
+    int id = static_cast<int>(luaL_checkinteger(state, 1));
+    uint64_t args[6] = {};
+    int top = lua_gettop(state);
+    for (int i = 0; i < 6 && i + 2 <= top; ++i) args[i] = LuaU64(state, i + 2);
+    uint64_t result = NativeHook::CallOriginal(id, args, 6);
+    lua_pushnumber(state, static_cast<lua_Number>(result));
+    return 1;
+}
+
+int LuaBinder::MemoryHookEnabled(lua_State* state)
+{
+    int id = static_cast<int>(luaL_checkinteger(state, 1));
+    bool enabled = lua_toboolean(state, 2) != 0;
+    lua_pushboolean(state, NativeHook::SetEnabled(id, enabled) ? 1 : 0);
+    return 1;
+}
+
+int LuaBinder::MemoryHookStats(lua_State* state)
+{
+    int id = static_cast<int>(luaL_checkinteger(state, 1));
+    HookStats stats;
+    if (!NativeHook::GetStats(id, stats)) { lua_pushnil(state); return 1; }
+    lua_newtable(state);
+    lua_pushnumber(state, static_cast<lua_Number>(stats.calls)); lua_setfield(state, -2, "calls");
+    lua_pushnumber(state, static_cast<lua_Number>(stats.skipped)); lua_setfield(state, -2, "skipped");
+    lua_pushnumber(state, static_cast<lua_Number>(stats.errors)); lua_setfield(state, -2, "errors");
+    lua_pushboolean(state, stats.enabled ? 1 : 0); lua_setfield(state, -2, "enabled");
+    lua_pushboolean(state, stats.active ? 1 : 0); lua_setfield(state, -2, "active");
+    lua_pushnumber(state, static_cast<lua_Number>(stats.target)); lua_setfield(state, -2, "target");
     return 1;
 }
 

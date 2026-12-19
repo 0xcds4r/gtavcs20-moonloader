@@ -18,14 +18,24 @@ IMGUI_SOURCES := \
 	$(IMGUI_DIR)/backends/imgui_impl_win32.cpp
 IMGUI_OBJS := $(patsubst $(IMGUI_DIR)/%.cpp,$(BUILD_DIR)/imgui/%.o,$(IMGUI_SOURCES))
 
+MINHOOK_DIR := third_party/minhook
+MINHOOK_SOURCES := \
+	$(MINHOOK_DIR)/src/buffer.c \
+	$(MINHOOK_DIR)/src/hook.c \
+	$(MINHOOK_DIR)/src/trampoline.c \
+	$(MINHOOK_DIR)/src/hde/hde64.c
+MINHOOK_OBJS := $(patsubst $(MINHOOK_DIR)/%.c,$(BUILD_DIR)/minhook/%.o,$(MINHOOK_SOURCES))
+
 CXXFLAGS := -std=c++17 -O2 -Wall -Wextra -MMD -MP -Iinclude -Isrc -I$(LUAJIT_DIR)/src \
-	-I$(IMGUI_DIR) -I$(IMGUI_DIR)/backends -DIMGUI_IMPL_WIN32_DISABLE_GAMEPAD
+	-I$(IMGUI_DIR) -I$(IMGUI_DIR)/backends -I$(MINHOOK_DIR)/include -I$(MINHOOK_DIR)/src \
+	-DIMGUI_IMPL_WIN32_DISABLE_GAMEPAD
+CFLAGS := -O2 -Wall -Wextra -MMD -MP -I$(MINHOOK_DIR)/include -I$(MINHOOK_DIR)/src
 LDFLAGS := -shared -Wl,--kill-at -static
 LDLIBS := -ld3d9 -lgdi32 -luser32 -limm32 -ldwmapi -lws2_32 -lwinmm
 
 CPP_SOURCES := $(wildcard src/*.cpp src/core/*.cpp src/game/*.cpp src/lua/*.cpp src/scm/*.cpp src/ui/*.cpp src/console/*.cpp src/input/*.cpp src/ai/*.cpp)
 CPP_OBJS := $(patsubst src/%.cpp,$(BUILD_DIR)/%.o,$(CPP_SOURCES))
-DEPS := $(CPP_OBJS:.o=.d) $(IMGUI_OBJS:.o=.d)
+DEPS := $(CPP_OBJS:.o=.d) $(IMGUI_OBJS:.o=.d) $(MINHOOK_OBJS:.o=.d)
 
 all: moonloader.dll
 
@@ -43,8 +53,12 @@ $(BUILD_DIR)/imgui/%.o: $(IMGUI_DIR)/%.cpp
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-moonloader.dll: $(LUAJIT_LIB) $(IMGUI_OBJS) $(CPP_OBJS)
-	$(CXX) $(LDFLAGS) -o $@ $(IMGUI_OBJS) $(CPP_OBJS) $(LUAJIT_LIB) $(LDLIBS)
+$(BUILD_DIR)/minhook/%.o: $(MINHOOK_DIR)/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+moonloader.dll: $(LUAJIT_LIB) $(IMGUI_OBJS) $(MINHOOK_OBJS) $(CPP_OBJS)
+	$(CXX) $(LDFLAGS) -o $@ $(IMGUI_OBJS) $(MINHOOK_OBJS) $(CPP_OBJS) $(LUAJIT_LIB) $(LDLIBS)
 
 install: all
 	@mkdir -p "$(GAME_DIR)/plugins" "$(GAME_DIR)/scripts"

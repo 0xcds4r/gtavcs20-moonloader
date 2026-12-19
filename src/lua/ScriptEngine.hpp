@@ -56,6 +56,7 @@ public:
     void SetAfterFrameCallback(std::function<void(void*)> callback) { afterFrameCallback_ = std::move(callback); }
     void LockLua() { EnterCriticalSection(&luaLock_); }
     void UnlockLua() { LeaveCriticalSection(&luaLock_); }
+    bool TryLockLua() { return TryEnterCriticalSection(&luaLock_) != 0; }
 
     void OnLuaPrint(LuaScript& source, const std::string& message);
     void SystemMessage(const std::string& message, int type = 0);
