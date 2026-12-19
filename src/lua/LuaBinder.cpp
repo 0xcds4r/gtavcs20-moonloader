@@ -3,6 +3,7 @@
 #include "LuaScript.hpp"
 #include "LuaThread.hpp"
 #include "ScriptEngine.hpp"
+#include "console/Console.hpp"
 #include "scm/ScmBridge.hpp"
 #include "ui/ImGuiBinder.hpp"
 
@@ -302,6 +303,7 @@ void LuaBinder::Bind(ScriptEngine& engine, LuaScript& script)
     RegisterMemoryLibrary(state, script);
     RegisterIniLibrary(state, script);
     RegisterGameLibrary(state, script);
+    RegisterConsoleLibrary(state, script);
     ScmBridge::BindLua(state, script);
     ImGuiBinder::Bind(state, script);
 
@@ -973,6 +975,114 @@ int LuaBinder::GameGetPlayerPed(lua_State* state)
 int LuaBinder::GamePrint(lua_State* state)
 {
     return Print(state);
+}
+
+namespace {
+
+Console* UpvalueConsole(lua_State* state)
+{
+    auto* engine = static_cast<ScriptEngine*>(lua_touserdata(state, lua_upvalueindex(1)));
+    return engine ? engine->GetConsole() : nullptr;
+}
+
+} // namespace
+
+void LuaBinder::RegisterConsoleLibrary(lua_State* state, LuaScript& script)
+{
+    lua_newtable(state);
+    int table = lua_gettop(state);
+    lua_pushstring(state, "exec");
+    lua_pushlightuserdata(state, &script.Engine());
+    lua_pushcclosure(state, &LuaBinder::ConsoleExec, 1);
+    lua_settable(state, table);
+    lua_pushstring(state, "open");
+    lua_pushlightuserdata(state, &script.Engine());
+    lua_pushcclosure(state, &LuaBinder::ConsoleOpen, 1);
+    lua_settable(state, table);
+    lua_pushstring(state, "close");
+    lua_pushlightuserdata(state, &script.Engine());
+    lua_pushcclosure(state, &LuaBinder::ConsoleClose, 1);
+    lua_settable(state, table);
+    lua_pushstring(state, "is_open");
+    lua_pushlightuserdata(state, &script.Engine());
+    lua_pushcclosure(state, &LuaBinder::ConsoleIsOpen, 1);
+    lua_settable(state, table);
+    lua_pushstring(state, "clear");
+    lua_pushlightuserdata(state, &script.Engine());
+    lua_pushcclosure(state, &LuaBinder::ConsoleClear, 1);
+    lua_settable(state, table);
+    lua_pushstring(state, "print");
+    lua_pushlightuserdata(state, &script.Engine());
+    lua_pushcclosure(state, &LuaBinder::ConsolePrint, 1);
+    lua_settable(state, table);
+    lua_setglobal(state, "console");
+}
+
+int LuaBinder::ConsoleExec(lua_State* state)
+{
+    Console* console = UpvalueConsole(state);
+    if (!console) {
+        lua_pushboolean(state, 0);
+        lua_pushstring(state, "console unavailable");
+        return 2;
+    }
+    const char* line = luaL_checkstring(state, 1);
+    bool ok = false;
+    std::string output = console->ExecuteAndCapture(line, ok);
+    lua_pushboolean(state, ok ? 1 : 0);
+    lua_pushlstring(state, output.data(), output.size());
+    return 2;
+}
+
+int LuaBinder::ConsoleOpen(lua_State* state)
+{
+    if (Console* console = UpvalueConsole(state)) console->Open();
+    return 0;
+}
+
+int LuaBinder::ConsoleClose(lua_State* state)
+{
+    if (Console* console = UpvalueConsole(state)) console->Close();
+    return 0;
+}
+
+int LuaBinder::ConsoleIsOpen(lua_State* state)
+{
+    Console* console = UpvalueConsole(state);
+    lua_pushboolean(state, console && console->IsOpen() ? 1 : 0);
+    return 1;
+}
+
+int LuaBinder::ConsoleClear(lua_State* state)
+{
+    if (Console* console = UpvalueConsole(state)) console->Clear();
+    return 0;
+}
+
+int LuaBinder::ConsolePrint(lua_State* state)
+{
+    Console* console = UpvalueConsole(state);
+    if (!console) return 0;
+    int count = lua_gettop(state);
+    std::string message;
+    for (int i = 1; i <= count; ++i) {
+        if (i > 1) message += "\t";
+        if (lua_isstring(state, i) || lua_isnumber(state, i)) {
+            const char* text = lua_tostring(state, i);
+            if (text) message += text;
+        } else if (lua_isboolean(state, i)) {
+            message += lua_toboolean(state, i) ? "true" : "false";
+        } else if (lua_isnil(state, i)) {
+            message += "nil";
+        } else {
+            char buffer[64];
+            std::snprintf(buffer, sizeof(buffer), "%s: %p",
+                          lua_typename(state, lua_type(state, i)), lua_topointer(state, i));
+            message += buffer;
+        }
+    }
+    console->Print(message, ConsoleLevel::Output);
+    return 0;
 }
 
 } // namespace moonloader

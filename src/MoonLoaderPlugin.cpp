@@ -46,6 +46,9 @@ int MoonLoaderPlugin::Initialize(const VCSPLUGIN_Context* context, const void* p
         engine_.reset();
         return 0;
     }
+    console_ = std::make_unique<Console>(logger_, *engine_, paths_, game_);
+    console_->Initialize();
+    engine_->SetConsole(console_.get());
     engine_->Start();
     initialized_ = true;
     return 1;

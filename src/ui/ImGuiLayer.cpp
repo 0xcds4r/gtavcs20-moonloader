@@ -13,6 +13,7 @@ namespace moonloader {
 ImGuiLayer* ImGuiLayer::active_ = nullptr;
 bool ImGuiLayer::inFrame_ = false;
 DWORD ImGuiLayer::renderThreadId_ = 0;
+bool ImGuiLayer::overlayCapture_ = false;
 
 ImGuiLayer::ImGuiLayer(Logger& logger) : logger_(logger)
 {
@@ -47,9 +48,15 @@ void ImGuiLayer::OnDeviceCreated(void* device, void* hwnd)
     io.ConfigFlags |= ImGuiConfigFlags_NoMouseCursorChange;
     ImGui::StyleColorsDark();
     ImGuiStyle& style = ImGui::GetStyle();
-    style.WindowRounding = 6.0f;
-    style.FrameRounding = 4.0f;
+    style.WindowRounding = 8.0f;
+    style.FrameRounding = 5.0f;
+    style.GrabRounding = 4.0f;
+    style.TabRounding = 4.0f;
+    style.ScrollbarRounding = 6.0f;
     style.WindowPadding = ImVec2(10.0f, 8.0f);
+    style.FramePadding = ImVec2(8.0f, 4.0f);
+    style.ItemSpacing = ImVec2(8.0f, 6.0f);
+    style.Colors[ImGuiCol_CheckMark] = ImVec4(0.35f, 0.80f, 1.0f, 1.0f);
 
     if (hwnd_) {
         ImGui_ImplWin32_Init(hwnd_);
@@ -92,8 +99,9 @@ void ImGuiLayer::RenderFrame(const std::function<void()>& drawCallback)
     inFrame_ = false;
 
     ImGuiIO& io = ImGui::GetIO();
-    wantCaptureMouse_ = io.WantCaptureMouse;
-    wantCaptureKeyboard_ = io.WantCaptureKeyboard || io.WantTextInput;
+    const bool forceCapture = overlayCapture_;
+    wantCaptureMouse_ = io.WantCaptureMouse || forceCapture;
+    wantCaptureKeyboard_ = io.WantCaptureKeyboard || io.WantTextInput || forceCapture;
     io.MouseDrawCursor = wantCaptureMouse_;
     if (wantCaptureMouse_) SetCursor(nullptr);
 
@@ -114,6 +122,11 @@ bool ImGuiLayer::IsRendering()
 bool ImGuiLayer::IsAvailable()
 {
     return active_ && active_->ready_;
+}
+
+void ImGuiLayer::SetOverlayCapture(bool capture)
+{
+    overlayCapture_ = capture;
 }
 
 LRESULT CALLBACK ImGuiLayer::HookedWndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)

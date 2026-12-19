@@ -25,6 +25,7 @@ public:
     static bool IsInFrame();
     static bool IsRendering();
     static bool IsAvailable();
+    static void SetOverlayCapture(bool capture);
 
 private:
     static LRESULT CALLBACK HookedWndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam);
@@ -40,6 +41,7 @@ private:
     static ImGuiLayer* active_;
     static bool inFrame_;
     static DWORD renderThreadId_;
+    static bool overlayCapture_;
 };
 
 } // namespace moonloader

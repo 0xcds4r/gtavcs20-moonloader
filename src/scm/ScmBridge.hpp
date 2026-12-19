@@ -20,6 +20,9 @@ struct ScmCommandInfo {
 class ScmBridge {
 public:
     static bool Initialize(uintptr_t gameBase);
+    static bool IsAvailable();
+    static uintptr_t ScriptSpaceBase();
+    static uint32_t ScriptSpaceSize();
     static void BindLua(lua_State* state, LuaScript& script);
     static int LuaDispatch(lua_State* state);
     static int LuaMakeInt(lua_State* state);

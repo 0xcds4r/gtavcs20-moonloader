@@ -22,6 +22,7 @@ The `include/` directory is a git submodule pointing to the `include` branch of 
 - VCS player helpers: `isPlayerPlaying()`, `getPlayerPos()`, `getPlayerPed()` (also in the `game` table).
 - All 1314 VCS SCM commands are exposed as Lua functions (`create_object`, `create_car`, `get_car_coordinates`, `set_car_heading`, `delete_car`, `start_new_script`, `call`, `call_not`, ...), generated from `include/vcsscripting.h`. Commands whose names collide with Lua/core functions are available in the `scm` table (`scm.print`, `scm.wait`). Variable-length commands are supported too; see the SCM section below.
 - **ImGui 1.92** overlay (`imgui` table): D3D9 `EndScene` rendering, `Reset` handling, Win32 mouse/keyboard input with capture, windows, text, buttons, checkboxes, sliders, inputs, combos, tabs, child windows, trees and `imgui.on_draw(fn)` callbacks.
+- **Built-in MoonLoader Console** (toggle with **F1**), available in both gameplay and the main menu: tabbed ImGui UI (Console / Scripts / Editor), colored output, command history, Tab completion, script management, memory/player/Lua debug commands and an in-game script editor with Save / Save & Reload. Also exposed to Lua as the `console` table (`console.exec`, `console.open`, `console.close`, `console.is_open`, `console.clear`, `console.print`).
 - Lua scripts run on a dedicated worker thread; SCM wrappers block until the game script thread completes them and return output parameters as Lua results. ImGui draw callbacks run on the render thread under a lock, so script state stays consistent and a busy script never stalls rendering.
 - Frame ticking and overlay rendering via a minimal `Direct3DCreate9` / `IDirect3DDevice9::EndScene` / `Reset` hook.
 - Logs to `<game>/scripts/moonloader.log`.
@@ -37,6 +38,7 @@ src/
   core/
     Logger.{hpp,cpp}           thread-safe file logger with timestamps
     GamePaths.{hpp,cpp}        discovers game/, plugins/, scripts/, scripts/config/
+    FileSystem.{hpp,cpp}       recursive file scanning, text read/write, paths
   game/
     IFrameHook.hpp             abstract frame-source interface
     D3D9FrameHook.{hpp,cpp}    D3D9 CreateDevice/EndScene/Reset hooks
@@ -54,6 +56,9 @@ src/
   ui/
     ImGuiLayer.{hpp,cpp}       ImGui context, D3D9 backend, WndProc hook, render frame
     ImGuiBinder.{hpp,cpp}      Lua `imgui` API
+  console/
+    Console.{hpp,cpp}          console state, command registry, tabs, script editor, F1 toggle
+    ConsoleCommands.{hpp,cpp}  built-in debug/script/editor commands
 tools/
   generate_scm_commands.py     regenerates src/scm/ScmCommands.inc from Sanny metadata
 ```
@@ -167,6 +172,27 @@ end)
 Available functions: `imgui.on_draw(fn)`, `imgui.clear_draw()`, `imgui.is_ready()`, `imgui.begin_window(title, [flags])`, `imgui.end_window()`, `imgui.text(text)`, `imgui.text_colored(text, r, g, b, [a])`, `imgui.text_wrapped(text)`, `imgui.bullet()`, `imgui.bullet_text(text)`, `imgui.separator()`, `imgui.spacing()`, `imgui.new_line()`, `imgui.same_line([offset])`, `imgui.button(label)`, `imgui.small_button(label)`, `imgui.checkbox(label, value)`, `imgui.slider_float(label, value, min, max, [format])`, `imgui.slider_int(label, value, min, max)`, `imgui.drag_float(label, value, speed, [min], [max])`, `imgui.drag_int(label, value, speed, [min], [max])`, `imgui.input_text(label, value, [maxLen])`, `imgui.input_multiline(label, value, [maxLen], [w], [h])`, `imgui.input_int(label, value)`, `imgui.input_float(label, value)`, `imgui.combo(label, currentIndex, items)`, `imgui.progress_bar(fraction, [w], [h], [overlay])`, `imgui.collapsing_header(label)`, `imgui.tree_node(label)`, `imgui.tree_pop()`, `imgui.begin_child(id, [w], [h], [border])`, `imgui.end_child()`, `imgui.begin_tab_bar(id)`, `imgui.end_tab_bar()`, `imgui.begin_tab_item(label)`, `imgui.end_tab_item()`, `imgui.begin_group()`, `imgui.end_group()`, `imgui.set_next_window_pos(x, y, [cond])`, `imgui.set_next_window_size(w, h, [cond])`, `imgui.set_next_window_collapsed(bool, [cond])`, `imgui.get_window_pos()`, `imgui.get_window_size()`, `imgui.calc_text_size(text)`, `imgui.is_item_hovered()`, `imgui.is_item_clicked([button])`, `imgui.color_edit3(label, r, g, b)`, `imgui.push_item_width(width)`, `imgui.pop_item_width()`, `imgui.get_io()`. Tables `imgui.window_flags` and `imgui.cond` contain common constants.
 
 ImGui functions (except `on_draw`, `clear_draw`, `is_ready`) may only be called from inside an `on_draw` callback. `on_draw` callbacks run on the render thread; don't call `wait()` there.
+
+## Built-in Console (F1)
+
+Press **F1** at any time (in the main menu or during gameplay) to open or close the MoonLoader Console. While open, keyboard and mouse input is captured by the console; closing it returns input to the game.
+
+The console has three tabs:
+
+- **Console** — colored output log with line wrapping, context-menu copy, Clear / Copy output / Help buttons, command input with **Tab** completion and **Up/Down** history.
+- **Scripts** — loaded scripts table (ID, name, status, file) with Pause / Resume / Reload / Unload / Edit buttons, plus a recursive list of script files with Edit and Load / Reload, filter fields, Reload all and a New Script dialog. Double-click a script or file to open it in the editor.
+- **Editor** — built-in text editor for any file under `scripts/`: dirty indicator, **Save** (Ctrl+S), **Save & Reload** (Ctrl+Enter), **Reload from disk**, **Close**. Save & Reload reloads an already loaded script or loads a new one; everything works in the menu too, so scripts can be edited before entering gameplay.
+
+### Console commands
+
+Type `help` in the console or `help <command>` for details. Categories:
+
+- **General:** `help` (alias `?`), `commands [filter]`, `clear` (`cls`), `echo <text...>`, `close`, `version`, `status`, `tab <console|scripts|editor>`, `fps`
+- **Scripts:** `script` (`scripts`) with subcommands `list`, `info <name|id>`, `load <file>`, `reload [name|id|all]`, `unload <name|id>`, `pause <name|id>`, `resume <name|id>`, `edit [file|name]`, `files [filter]`, `new <file>`, `dir`, `save`, `delete <file>`; top-level `reload`, `unload`, `pause`, `resume`
+- **Editor:** `edit [file|name]`, `cat <file>`
+- **Debug:** `player` (ped address + coordinates), `mem` (`memory`) with `read`, `write`, `i8`, `i16`, `i32`, `u32`, `f32`, `f64`; `scm` (runtime/script space status); `lua <code>` (persistent LuaJIT evaluator, `lua =1+2` returns a value, `print` goes to console output); `log` (`tail [n]`, `path`, `clear`)
+
+Scripts can also call the console API: `console.exec(command) -> ok, output`, `console.open()`, `console.close()`, `console.is_open()`, `console.clear()`, `console.print(...)`.
 
 ## Notes and limitations
 

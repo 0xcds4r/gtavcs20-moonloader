@@ -3,6 +3,7 @@
 #include "core/GamePaths.hpp"
 #include "core/Logger.hpp"
 #include "game/GameMemory.hpp"
+#include "console/Console.hpp"
 #include "lua/ScriptEngine.hpp"
 #include "ui/ImGuiLayer.hpp"
 
@@ -29,6 +30,7 @@ private:
     GameMemory game_;
     std::unique_ptr<ImGuiLayer> imgui_;
     std::unique_ptr<ScriptEngine> engine_;
+    std::unique_ptr<Console> console_;
     bool initialized_ = false;
 };
 

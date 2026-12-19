@@ -23,7 +23,7 @@ CXXFLAGS := -std=c++17 -O2 -Wall -Wextra -Iinclude -Isrc -I$(LUAJIT_DIR)/src \
 LDFLAGS := -shared -Wl,--kill-at -static
 LDLIBS := -ld3d9 -lgdi32 -luser32 -limm32 -ldwmapi
 
-CPP_SOURCES := $(wildcard src/*.cpp src/core/*.cpp src/game/*.cpp src/lua/*.cpp src/scm/*.cpp src/ui/*.cpp)
+CPP_SOURCES := $(wildcard src/*.cpp src/core/*.cpp src/game/*.cpp src/lua/*.cpp src/scm/*.cpp src/ui/*.cpp src/console/*.cpp)
 CPP_OBJS := $(patsubst src/%.cpp,$(BUILD_DIR)/%.o,$(CPP_SOURCES))
 
 all: moonloader.dll

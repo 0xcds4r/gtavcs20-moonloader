@@ -2,6 +2,7 @@
 
 #include "LuaBinder.hpp"
 #include "LuaScript.hpp"
+#include "console/Console.hpp"
 #include "ui/ImGuiLayer.hpp"
 
 extern "C" {
@@ -13,6 +14,8 @@ extern "C" {
 #include <windows.h>
 
 #include <algorithm>
+#include <cctype>
+#include <cstdlib>
 #include <cstring>
 
 namespace moonloader {
@@ -122,6 +125,7 @@ void ScriptEngine::RenderImGui()
         for (LuaScript* script : snapshot) {
             if (script && !script->IsFinished()) script->RenderImGui();
         }
+        if (console_) console_->Render();
     });
     LeaveCriticalSection(&luaLock_);
 }
@@ -298,6 +302,86 @@ LuaScript* ScriptEngine::FindScriptByName(const std::string& name) const
         }
     }
     return nullptr;
+}
+
+LuaScript* ScriptEngine::ReloadScript(const std::string& query, std::string& error)
+{
+    EnterCriticalSection(&luaLock_);
+    LuaScript* target = nullptr;
+    bool numeric = !query.empty();
+    for (char c : query) {
+        if (!std::isdigit(static_cast<unsigned char>(c))) { numeric = false; break; }
+    }
+    if (numeric) {
+        target = FindScriptById(static_cast<uint32_t>(std::strtoul(query.c_str(), nullptr, 10)));
+    }
+    if (!target) target = FindScriptByName(query);
+    if (!target) {
+        std::string resolved = paths_.ResolveUnderScripts(query);
+        for (const auto& script : scripts_) {
+            if (!script) continue;
+            if (_stricmp(script->Path().c_str(), query.c_str()) == 0 ||
+                _stricmp(script->Path().c_str(), resolved.c_str()) == 0) {
+                target = script.get();
+                break;
+            }
+        }
+    }
+    if (!target) {
+        error = "script not found: " + query;
+        LeaveCriticalSection(&luaLock_);
+        return nullptr;
+    }
+    std::string path = target->Path();
+    for (auto it = scripts_.begin(); it != scripts_.end(); ++it) {
+        if (it->get() == target) {
+            (*it)->Shutdown(false);
+            scripts_.erase(it);
+            break;
+        }
+    }
+    LuaScript* loaded = LoadScript(path);
+    if (!loaded) error = "failed to load: " + path;
+    LeaveCriticalSection(&luaLock_);
+    return loaded;
+}
+
+bool ScriptEngine::UnloadScript(const std::string& query)
+{
+    EnterCriticalSection(&luaLock_);
+    LuaScript* target = nullptr;
+    bool numeric = !query.empty();
+    for (char c : query) {
+        if (!std::isdigit(static_cast<unsigned char>(c))) { numeric = false; break; }
+    }
+    if (numeric) {
+        target = FindScriptById(static_cast<uint32_t>(std::strtoul(query.c_str(), nullptr, 10)));
+    }
+    if (!target) target = FindScriptByName(query);
+    if (!target) {
+        std::string resolved = paths_.ResolveUnderScripts(query);
+        for (const auto& script : scripts_) {
+            if (!script) continue;
+            if (_stricmp(script->Path().c_str(), query.c_str()) == 0 ||
+                _stricmp(script->Path().c_str(), resolved.c_str()) == 0) {
+                target = script.get();
+                break;
+            }
+        }
+    }
+    if (!target) {
+        LeaveCriticalSection(&luaLock_);
+        return false;
+    }
+    for (auto it = scripts_.begin(); it != scripts_.end(); ++it) {
+        if (it->get() == target) {
+            (*it)->Shutdown(false);
+            scripts_.erase(it);
+            break;
+        }
+    }
+    LeaveCriticalSection(&luaLock_);
+    return true;
 }
 
 std::vector<LuaScript*> ScriptEngine::GetScripts() const

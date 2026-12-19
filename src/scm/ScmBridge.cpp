@@ -178,6 +178,21 @@ bool ScmBridge::Initialize(uintptr_t gameBase)
     return vcs_script_init(gameBase) != 0;
 }
 
+bool ScmBridge::IsAvailable()
+{
+    return vcs_script_is_initialized() != 0;
+}
+
+uintptr_t ScmBridge::ScriptSpaceBase()
+{
+    return reinterpret_cast<uintptr_t>(vcs_script_space());
+}
+
+uint32_t ScmBridge::ScriptSpaceSize()
+{
+    return vcs_script_space_size();
+}
+
 int ScmBridge::InputCount(const ScmCommandInfo& info)
 {
     int count = 0;

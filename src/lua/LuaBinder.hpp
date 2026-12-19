@@ -30,6 +30,7 @@ private:
     static void RegisterMemoryLibrary(lua_State* state, LuaScript& script);
     static void RegisterIniLibrary(lua_State* state, LuaScript& script);
     static void RegisterGameLibrary(lua_State* state, LuaScript& script);
+    static void RegisterConsoleLibrary(lua_State* state, LuaScript& script);
     static std::string ValueToString(lua_State* state, int index);
 
     static int ScriptName(lua_State* state);
@@ -87,6 +88,12 @@ private:
     static int GameGetPlayerPos(lua_State* state);
     static int GameGetPlayerPed(lua_State* state);
     static int GamePrint(lua_State* state);
+    static int ConsoleExec(lua_State* state);
+    static int ConsoleOpen(lua_State* state);
+    static int ConsoleClose(lua_State* state);
+    static int ConsoleIsOpen(lua_State* state);
+    static int ConsoleClear(lua_State* state);
+    static int ConsolePrint(lua_State* state);
 };
 
 } // namespace moonloader

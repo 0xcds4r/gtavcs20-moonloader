@@ -19,6 +19,7 @@ struct lua_State;
 
 namespace moonloader {
 
+class Console;
 class ImGuiLayer;
 class LuaScript;
 class LuaThread;
@@ -46,7 +47,12 @@ public:
     LuaScript* LoadScript(const std::string& path);
     LuaScript* FindScriptById(uint32_t id) const;
     LuaScript* FindScriptByName(const std::string& name) const;
+    LuaScript* ReloadScript(const std::string& query, std::string& error);
+    bool UnloadScript(const std::string& query);
     std::vector<LuaScript*> GetScripts() const;
+
+    void SetConsole(Console* console) { console_ = console; }
+    Console* GetConsole() const { return console_; }
 
     void OnLuaPrint(LuaScript& source, const std::string& message);
     void SystemMessage(const std::string& message, int type = 0);
@@ -85,6 +91,7 @@ private:
     GameMemory& game_;
     std::unique_ptr<IFrameHook> frameHook_;
     ImGuiLayer* imgui_ = nullptr;
+    Console* console_ = nullptr;
     mutable CRITICAL_SECTION luaLock_;
     std::vector<std::unique_ptr<LuaScript>> scripts_;
     uintptr_t gameBase_ = 0;
