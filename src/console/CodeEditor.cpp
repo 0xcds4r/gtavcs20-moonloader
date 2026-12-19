@@ -1512,8 +1512,6 @@ void CodeEditor::Render(ImVec2 size)
 
         // Gutter background.
         dl->AddRectFilled(ImVec2(fixedLeft, contentTop), ImVec2(fixedLeft + gutterWidth, contentBottom), U32(kColPane));
-        dl->AddLine(ImVec2(fixedLeft + gutterWidth, contentTop),
-                    ImVec2(fixedLeft + gutterWidth, contentBottom), U32(kColLine), 1.0f);
 
         int firstLine = std::max(0, static_cast<int>((ImGui::GetScrollY() - padTop) / lineHeight) - 1);
         int lastLine = std::min(LineCount() - 1,
@@ -1564,8 +1562,6 @@ void CodeEditor::Render(ImVec2 size)
         // Text area clipped to the right of the gutter.
         dl->PushClipRect(ImVec2(fixedLeft + gutterWidth + 1.0f, windowPos.y),
                          ImVec2(fixedRight, windowPos.y + windowSize.y), true);
-        dl->AddLine(ImVec2(fixedLeft + gutterWidth, contentTop),
-                    ImVec2(fixedLeft + gutterWidth, contentBottom), U32(kColLine), 1.0f);
 
         for (int line = firstLine; line <= lastLine; ++line) {
             const char* lineBegin = text_.data() + lineStarts_[line];
