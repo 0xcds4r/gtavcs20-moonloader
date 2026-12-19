@@ -28,7 +28,7 @@ namespace moonloader {
 
 namespace {
 
-constexpr const char* kBridgeVersion = "1.5.11";
+constexpr const char* kBridgeVersion = "1.5.12";
 constexpr uint16_t kDefaultPort = 38765;
 constexpr size_t kMaxBodySize = 4 * 1024 * 1024;
 
@@ -484,6 +484,21 @@ std::string ListLoadedScripts(ScriptEngine& engine)
     return out.str();
 }
 
+void UnloadAllByPath(ScriptEngine& engine, const std::string& fullPath)
+{
+    for (int guard = 0; guard < 64; ++guard) {
+        LuaScript* found = nullptr;
+        for (LuaScript* script : engine.GetScripts()) {
+            if (script && fs::EqualsIgnoreCase(script->Path(), fullPath)) {
+                found = script;
+                break;
+            }
+        }
+        if (!found) return;
+        if (!engine.UnloadScript(fullPath)) return;
+    }
+}
+
 } // namespace
 
 AiBridge::AiBridge(Logger& logger, const GamePaths& paths, GameMemory& game,
@@ -770,16 +785,14 @@ void AiBridge::HandleClient(uintptr_t clientRaw)
         std::string reloadError;
         if (reload) {
             LuaLockGuard lock(engine_);
+            bool wasLoaded = false;
             for (LuaScript* script : engine_.GetScripts()) {
-                if (script && fs::EqualsIgnoreCase(script->Path(), full)) {
-                    LuaScript* result = engine_.ReloadScript(script->Path(), reloadError);
-                    reloaded = result != nullptr;
-                    break;
-                }
+                if (script && fs::EqualsIgnoreCase(script->Path(), full)) { wasLoaded = true; break; }
             }
-            if (!reloaded && fs::Exists(full)) {
-                // Not loaded yet: load it now if reload was requested.
-                // Skip directories; LoadScript handles invalid files and logs errors.
+            if (wasLoaded) {
+                UnloadAllByPath(engine_, full);
+                reloaded = engine_.LoadScript(full) != nullptr;
+                if (!reloaded) reloadError = "failed to reload " + rel + " (see log)";
             }
         }
         std::ostringstream out;
@@ -799,7 +812,7 @@ void AiBridge::HandleClient(uintptr_t clientRaw)
         }
         {
             LuaLockGuard lock(engine_);
-            engine_.UnloadScript(full);
+            UnloadAllByPath(engine_, full);
         }
         if (!fs::Exists(full)) {
             SendError(client, 404, "Not Found", "file not found: " + rel);
@@ -826,6 +839,7 @@ void AiBridge::HandleClient(uintptr_t clientRaw)
         LuaScript* loaded = nullptr;
         {
             LuaLockGuard lock(engine_);
+            UnloadAllByPath(engine_, full);
             loaded = engine_.LoadScript(full);
         }
         if (!loaded) {
@@ -856,15 +870,17 @@ void AiBridge::HandleClient(uintptr_t clientRaw)
             SendError(client, 400, "Bad Request", error);
             return;
         }
-        LuaScript* target = nullptr;
         LuaScript* reloaded = nullptr;
         {
             LuaLockGuard lock(engine_);
+            bool wasLoaded = false;
             for (LuaScript* script : engine_.GetScripts()) {
-                if (script && fs::EqualsIgnoreCase(script->Path(), full)) { target = script; break; }
+                if (script && fs::EqualsIgnoreCase(script->Path(), full)) { wasLoaded = true; break; }
             }
-            if (target) {
-                reloaded = engine_.ReloadScript(target->Path(), error);
+            if (wasLoaded) {
+                UnloadAllByPath(engine_, full);
+                if (fs::Exists(full)) reloaded = engine_.LoadScript(full);
+                else error = "script file not found: " + rel;
             } else if (fs::Exists(full)) {
                 reloaded = engine_.LoadScript(full);
             } else {
@@ -891,7 +907,17 @@ void AiBridge::HandleClient(uintptr_t clientRaw)
         if (path == "/api/scripts/unload") {
             LuaLockGuard lock(engine_);
             std::string q = full.empty() ? query : full;
-            ok = !q.empty() && engine_.UnloadScript(q);
+            if (!q.empty()) {
+                if (!full.empty()) {
+                    bool had = false;
+                    for (LuaScript* s : engine_.GetScripts()) {
+                        if (s && fs::EqualsIgnoreCase(s->Path(), full)) { had = true; break; }
+                    }
+                    if (had) { UnloadAllByPath(engine_, full); ok = true; }
+                } else {
+                    ok = engine_.UnloadScript(q);
+                }
+            }
         } else {
             LuaLockGuard lock(engine_);
             LuaScript* target = FindLoadedScript(engine_, query, full);
