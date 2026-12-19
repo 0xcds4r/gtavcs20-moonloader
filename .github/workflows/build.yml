@@ -30,10 +30,10 @@ jobs:
 
       - name: Package
         run: |
-          mkdir -p dist/examples
-          cp moonloader.dll dist/
+          mkdir -p dist/plugins dist/scripts
+          cp moonloader.dll dist/plugins/
           cp README.md dist/
-          cp examples/*.lua dist/examples/
+          cp examples/*.lua dist/scripts/
           cd dist
           zip -r "../moonloader-${GITHUB_REF_NAME}.zip" .
 
