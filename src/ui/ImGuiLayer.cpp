@@ -171,6 +171,9 @@ void ImGuiLayer::RenderFrame(const std::function<void()>& drawCallback, bool cap
                 }
                 ImDrawList* clone = list->CloneOutput();
                 if (!clone) continue;
+                clone->_VtxWritePtr = clone->VtxBuffer.Data + clone->VtxBuffer.Size;
+                clone->_IdxWritePtr = clone->IdxBuffer.Data + clone->IdxBuffer.Size;
+                clone->_VtxCurrentIdx = static_cast<unsigned int>(clone->VtxBuffer.Size);
                 hudCache_->lists[hudCache_->count++] = clone;
                 hudCache_->data.AddDrawList(clone);
             }
