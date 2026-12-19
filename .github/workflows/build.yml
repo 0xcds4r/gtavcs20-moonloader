@@ -44,6 +44,8 @@ jobs:
           cp loader-assets/libmpg123-0.dll loader-assets/libmpg123-0-orig.dll dist/
           cp README.md README.ru.md README.en.md dist/
           cp examples/hello.lua examples/imgui.lua dist/scripts/
+          mkdir -p dist/docs/screenshots
+          cp docs/screenshots/*.png dist/docs/screenshots/
           cp -r assistant/. dist/assistant/
           rm -rf dist/assistant/.venv dist/assistant/models dist/assistant/tools dist/assistant/config.json dist/assistant/__pycache__
           cd dist

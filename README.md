@@ -11,6 +11,14 @@ LuaJIT scripts, all 1314 VCS SCM commands, MoonLoader-style game API, ImGui over
 - GitHub Pages: [English](https://0xcds4r.github.io/gtavcs20-moonloader/en/) · [Русский](https://0xcds4r.github.io/gtavcs20-moonloader/ru/)
 - Sources: [`docs/en/index.md`](docs/en/index.md) · [`docs/ru/index.md`](docs/ru/index.md)
 
+## Screenshots / Скриншоты
+
+| Console (F1) | Scripts |
+| --- | --- |
+| ![Console](docs/screenshots/console.png) | ![Scripts](docs/screenshots/scripts.png) |
+| **Editor** | **Live Edit** |
+| ![Editor](docs/screenshots/editor.png) | ![Live Edit](docs/screenshots/liveedit.png) |
+
 ## Quick start
 
 1. [Install the plugin loader](https://github.com/0xcds4r/gtavcs20-plugin-loader/releases/latest) into the game directory.
