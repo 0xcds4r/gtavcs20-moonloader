@@ -6,6 +6,8 @@
 #include "game/GameMemory.hpp"
 #include "game/IFrameHook.hpp"
 
+#include <windows.h>
+
 #include <atomic>
 #include <cstdint>
 #include <functional>
@@ -33,6 +35,7 @@ public:
     void Start();
     void Shutdown(bool quitGame);
     void Tick();
+    void NotifyFrame();
 
     void RequestReload();
     void ReloadAll();
@@ -70,6 +73,8 @@ public:
     };
 
 private:
+    static DWORD WINAPI WorkerProc(LPVOID param);
+    void WorkerLoop();
     void LoadScriptsFromDirectory();
     void RemoveFinishedScripts();
 
@@ -85,6 +90,9 @@ private:
     bool dispatchingMessage_ = false;
     std::atomic<bool> ticking_{false};
     std::atomic<bool> reloadRequested_{false};
+    std::atomic<bool> stopWorker_{false};
+    HANDLE frameEvent_ = nullptr;
+    HANDLE workerThread_ = nullptr;
     LuaScript* currentScript_ = nullptr;
     LuaThread* currentThread_ = nullptr;
 };

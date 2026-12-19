@@ -55,15 +55,53 @@ void ScriptEngine::Start()
     LoadInitialScripts();
     BroadcastEvent("onSystemInitialized", nullptr, 0);
 
+    frameEvent_ = CreateEventA(nullptr, FALSE, FALSE, nullptr);
+    stopWorker_.store(false);
+    workerThread_ = CreateThread(nullptr, 0, &ScriptEngine::WorkerProc, this, 0, nullptr);
     if (frameHook_) {
-        frameHook_->Install([this]() { Tick(); });
+        frameHook_->Install([this]() { NotifyFrame(); });
     }
+}
+
+DWORD WINAPI ScriptEngine::WorkerProc(LPVOID param)
+{
+    static_cast<ScriptEngine*>(param)->WorkerLoop();
+    return 0;
+}
+
+void ScriptEngine::WorkerLoop()
+{
+    while (!stopWorker_.load()) {
+        if (frameEvent_) {
+            WaitForSingleObject(frameEvent_, 50);
+        } else {
+            Sleep(16);
+        }
+        if (stopWorker_.load()) break;
+        Tick();
+    }
+}
+
+void ScriptEngine::NotifyFrame()
+{
+    if (frameEvent_) SetEvent(frameEvent_);
 }
 
 void ScriptEngine::Shutdown(bool quitGame)
 {
     if (!started_) return;
     started_ = false;
+    stopWorker_.store(true);
+    if (frameEvent_) SetEvent(frameEvent_);
+    if (workerThread_) {
+        WaitForSingleObject(workerThread_, 3000);
+        CloseHandle(workerThread_);
+        workerThread_ = nullptr;
+    }
+    if (frameEvent_) {
+        CloseHandle(frameEvent_);
+        frameEvent_ = nullptr;
+    }
     if (frameHook_) frameHook_->Uninstall();
 
     for (auto& script : scripts_) {

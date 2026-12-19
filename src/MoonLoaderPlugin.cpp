@@ -2,6 +2,7 @@
 
 #include "vcsplugin.h"
 #include "game/D3D9FrameHook.hpp"
+#include "scm/ScmBridge.hpp"
 
 #include <windows.h>
 
@@ -30,6 +31,11 @@ int MoonLoaderPlugin::Initialize(const VCSPLUGIN_Context* context, const void* p
 
     if (!game_.Resolve(context->base)) {
         logger_.Warning("player signature was not resolved; player helpers are unavailable");
+    }
+    if (!ScmBridge::Initialize(context->base)) {
+        logger_.Warning("SCM scripting runtime was not initialized; SCM command bindings will be unavailable");
+    } else {
+        logger_.Info("SCM scripting runtime is ready");
     }
 
     auto frameHook = std::make_unique<D3D9FrameHook>(logger_, context->base);

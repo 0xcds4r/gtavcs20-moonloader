@@ -18,6 +18,8 @@ Lua scripts are loaded automatically from the game's `scripts/` directory and ca
 - `memory.read` / `memory.write` and typed `getint8/16/32`, `setint8/16/32`, `getfloat`, `setfloat`.
 - `isKeyDown(vk)`, `getTickCount()`.
 - VCS player helpers: `isPlayerPlaying()`, `getPlayerPos()` (also `game.isPlayerPlaying`, `game.getPlayerPos`).
+- All 1314 VCS SCM commands are exposed as Lua functions (`create_object`, `create_car`, `get_car_coordinates`, `set_car_heading`, `delete_car`, ...), generated from `include/vcsscripting.h`. Commands whose names collide with Lua/core functions are available in the `scm` table (`scm.print`, `scm.wait`). The 3 variable-length commands (`start_new_script`, `call`, `call_not`) raise an error from Lua.
+- Lua scripts run on a dedicated worker thread; SCM command wrappers block until the game script thread completes them and return output parameters as Lua results.
 - Frame ticking via a minimal `Direct3DCreate9` / `IDirect3DDevice9::EndScene` hook.
 - Logs to `<game>/scripts/moonloader.log`.
 

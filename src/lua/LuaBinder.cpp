@@ -3,6 +3,7 @@
 #include "LuaScript.hpp"
 #include "LuaThread.hpp"
 #include "ScriptEngine.hpp"
+#include "scm/ScmBridge.hpp"
 
 #include "vcsplugin.h"
 
@@ -299,6 +300,7 @@ void LuaBinder::Bind(ScriptEngine& engine, LuaScript& script)
     RegisterMemoryLibrary(state, script);
     RegisterIniLibrary(state, script);
     RegisterGameLibrary(state, script);
+    ScmBridge::BindLua(state, script);
 
     (void)engine;
 }

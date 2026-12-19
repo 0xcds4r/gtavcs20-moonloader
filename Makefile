@@ -10,7 +10,7 @@ LDFLAGS := -shared -Wl,--kill-at -static -luser32
 LUA_C := $(filter-out lua.c luac.c print.c,$(notdir $(wildcard third_party/lua/*.c)))
 LUA_OBJS := $(patsubst %.c,$(BUILD_DIR)/lua/%.o,$(LUA_C))
 
-CPP_SOURCES := $(wildcard src/*.cpp src/core/*.cpp src/game/*.cpp src/lua/*.cpp)
+CPP_SOURCES := $(wildcard src/*.cpp src/core/*.cpp src/game/*.cpp src/lua/*.cpp src/scm/*.cpp)
 CPP_OBJS := $(patsubst src/%.cpp,$(BUILD_DIR)/%.o,$(CPP_SOURCES))
 
 all: moonloader.dll
