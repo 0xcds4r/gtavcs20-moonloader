@@ -3,6 +3,7 @@
 #include "lua/LuaScript.hpp"
 #include "lua/LuaBinder.hpp"
 #include "core/SafePatch.hpp"
+#include "common.h"
 #include "vcsplugin.h"
 
 extern "C" {
@@ -25,9 +26,19 @@ namespace moonloader {
 
 namespace {
 
-constexpr uint16_t kOpcodeSetup = 0x7FFE;
-constexpr uint16_t kOpcodeDone = 0x7FFD;
-constexpr uint16_t kOpcodeTerminate = 0x0023;
+static_assert(VCS_SCRIPT_CALL_BASE == common::ScmOffsets::CallBase, "common.h CallBase mismatch");
+static_assert(VCS_SCRIPT_CALL_SLOT_SIZE == common::ScmOffsets::CallSlotSize, "common.h CallSlotSize mismatch");
+static_assert(VCS_SCRIPT_CALL_SLOTS == common::ScmOffsets::CallSlotCount, "common.h CallSlotCount mismatch");
+static_assert(VCS_SCRIPT_SPACE_SIZE == common::ScmOffsets::ScriptSpaceSize, "common.h ScriptSpaceSize mismatch");
+static_assert(VCS_SCRIPT_MAX_VARIABLES == common::ScmOffsets::MaxCallVariables, "common.h MaxCallVariables mismatch");
+
+constexpr uint16_t kOpcodeSetup = common::ScmBytecode::OpcodeSetup;
+constexpr uint16_t kOpcodeDone = common::ScmBytecode::OpcodeDone;
+constexpr uint16_t kOpcodeTerminate = common::ScmBytecode::OpcodeTerminate;
+constexpr uint8_t kTagImmediate = common::ScmBytecode::TagImmediate;
+constexpr uint8_t kTagString = common::ScmBytecode::TagString;
+constexpr uint8_t kLocalVarBase = common::ScmBytecode::LocalVarBase;
+constexpr uint8_t kTagTerminator = common::ScmBytecode::TagTerminator;
 
 VCS_ProcessOneCommandFn g_originalProcessCmd = nullptr;
 uint32_t g_slotDoneOffset[VCS_SCRIPT_CALL_SLOTS] = {};
@@ -175,7 +186,7 @@ bool EncodeTaggedValue(lua_State* state, int index, uint8_t*& p, uint8_t* end)
                 if (static_cast<size_t>(end - p) < len + 2) {
                     ok = false;
                 } else {
-                    *p++ = 0x0A;
+                    *p++ = kTagString;
                     std::memcpy(p, text, len);
                     p += len;
                     *p++ = '\0';
@@ -210,7 +221,7 @@ bool EncodeTaggedValue(lua_State* state, int index, uint8_t*& p, uint8_t* end)
         size_t len = 0;
         const char* text = lua_tolstring(state, index, &len);
         if (static_cast<size_t>(end - p) < len + 2) return false;
-        *p++ = 0x0A;
+        *p++ = kTagString;
         std::memcpy(p, text, len);
         p += len;
         *p++ = '\0';
@@ -221,11 +232,75 @@ bool EncodeTaggedValue(lua_State* state, int index, uint8_t*& p, uint8_t* end)
 
 } // namespace
 
+namespace {
+
+bool InitializeRuntime(uintptr_t gameBase, bool& installedHook)
+{
+    using namespace common;
+    installedHook = false;
+    VCSScriptRuntime* rt = vcs_script_rt_attach();
+    if (!rt) return false;
+    if (rt->initialized == 1) return true;
+    if (InterlockedCompareExchange((volatile LONG*)&rt->initialized, -1, 0) != 0) {
+        while (rt->initialized == -1) Sleep(0);
+        return rt->initialized == 1;
+    }
+    memset(rt, 0, sizeof(*rt));
+    rt->base = gameBase;
+
+    uintptr_t hit = 0;
+    void* tramp = nullptr;
+    if (!vcs_find_pattern_image(gameBase, ScmSignatures::Block, &hit)) goto fail;
+    rt->scm_block_addr = vcs_resolve_rip32(
+        hit + ScmOffsets::BlockLoadInstructionOffset,
+        ScmOffsets::BlockLoadInstructionLength,
+        ScmOffsets::BlockLoadDispOffset);
+    if (!rt->scm_block_addr || !vcs_memory_readable(rt->scm_block_addr, 8)) goto fail;
+
+    if (!vcs_find_pattern_image(gameBase, ScmSignatures::ProcessBody, &hit)) goto fail;
+    rt->process_cmd_addr = vcs_find_function_start(gameBase, hit);
+    if (!rt->process_cmd_addr) rt->process_cmd_addr = hit;
+
+    if (!vcs_find_pattern_image(gameBase, ScmSignatures::CollectBody, &hit)) goto fail;
+    rt->collect_params_addr = vcs_find_function_start(gameBase, hit);
+    if (!rt->collect_params_addr) goto fail;
+
+    if (!vcs_find_pattern_image(gameBase, ScmSignatures::GetVarBody, &hit)) goto fail;
+    rt->get_var_ptr_addr = vcs_find_function_start(gameBase, hit);
+    if (!rt->get_var_ptr_addr) goto fail;
+
+    if (!vcs_find_pattern_image(gameBase, ScmSignatures::CompareBody, &hit)) goto fail;
+    rt->update_compare_addr = vcs_find_function_start(gameBase, hit);
+    if (!rt->update_compare_addr) goto fail;
+
+    if (!vcs_find_pattern_image(gameBase, ScmSignatures::StartBody, &hit)) goto fail;
+    rt->start_new_addr = vcs_find_function_start(gameBase, hit);
+    if (!rt->start_new_addr) goto fail;
+
+    rt->collect_params = (VCS_CollectParamsFn)rt->collect_params_addr;
+    rt->get_var_ptr = (VCS_GetVarPtrFn)rt->get_var_ptr_addr;
+    rt->update_compare = (VCS_UpdateCompareFlagFn)rt->update_compare_addr;
+    rt->start_new = (VCS_StartNewScriptFn)rt->start_new_addr;
+
+    if (!vcs_install_hook(gameBase, rt->process_cmd_addr, ScmSignatures::ProcessPrologue,
+                          (void*)&vcs_script_hook_process_one, &tramp)) goto fail;
+    rt->orig_process_cmd = (VCS_ProcessOneCommandFn)tramp;
+    rt->initialized = 1;
+    installedHook = true;
+    return true;
+fail:
+    rt->initialized = 0;
+    return false;
+}
+
+} // namespace
+
 bool ScmBridge::Initialize(uintptr_t gameBase)
 {
-    if (vcs_script_init(gameBase) == 0) return false;
+    bool installedHook = false;
+    if (!InitializeRuntime(gameBase, installedHook)) return false;
     VCSScriptRuntime* rt = vcs_script_rt();
-    if (rt && rt->orig_process_cmd) {
+    if (installedHook && rt && rt->orig_process_cmd) {
         g_originalProcessCmd = rt->orig_process_cmd;
         rt->orig_process_cmd = &SafeProcessCommand;
     }
@@ -402,7 +477,8 @@ int ScmBridge::LuaDispatch(lua_State* state)
 
     int inputIndex = 1;
     int outputIndex = 0;
-    if (isVariadic && (info->opcode == 0x037A || info->opcode == 0x037B)) {
+    if (isVariadic && (info->opcode == common::ScmBytecode::OpcodeCallNot ||
+                       info->opcode == common::ScmBytecode::OpcodeCall)) {
         // CALL_NOT / CALL encoding: byte args, byte out, byte locals_base_index, label, args...
         int extra = provided - 4;
         if (!lua_isnumber(state, 1) || !lua_isnumber(state, 2) ||
@@ -440,7 +516,7 @@ int ScmBridge::LuaDispatch(lua_State* state)
                 }
             }
         }
-    } else if (isVariadic && info->opcode == 0x0024) {
+    } else if (isVariadic && info->opcode == common::ScmBytecode::OpcodeStartNewScript) {
         // START_NEW_SCRIPT encoding: label, tagged args..., 0x00 terminator
         if (provided - 1 > 96) {
             ok = false;
@@ -459,7 +535,7 @@ int ScmBridge::LuaDispatch(lua_State* state)
                                   " (use number, boolean, string, scm.int() or scm.float())";
                 }
             }
-            if (ok && !PutByte(p, end, 0x00)) ok = false;
+            if (ok && !PutByte(p, end, kTagTerminator)) ok = false;
         }
     } else if (isVariadic) {
         ok = false;
@@ -473,7 +549,7 @@ int ScmBridge::LuaDispatch(lua_State* state)
                 int var = slot->var_count++;
                 slot->vars[var] = 0;
                 slot->out_ptrs[var] = &outputValues[static_cast<size_t>(outputIndex++)];
-                if (!PutByte(p, end, static_cast<uint8_t>(0x0D + var))) ok = false;
+                if (!PutByte(p, end, static_cast<uint8_t>(kLocalVarBase + var))) ok = false;
             } else if (arg == 'v') {
                 uint32_t bits = ReadIntegerBits(state, inputIndex++, type);
                 p = vcs_script_put_imm32(p, end, bits);
@@ -495,7 +571,7 @@ int ScmBridge::LuaDispatch(lua_State* state)
                     ok = false;
                     break;
                 }
-                *p++ = 0x0A;
+                *p++ = kTagString;
                 std::memcpy(p, text, len);
                 p += len;
                 *p++ = '\0';
@@ -516,8 +592,8 @@ int ScmBridge::LuaDispatch(lua_State* state)
             slot->vars[resultVar] = 0;
             slot->out_ptrs[resultVar] = &conditionResult;
             uint32_t condEnd = ip + static_cast<uint32_t>(p - (space + ip));
-            uint32_t falseLabel = condEnd + 22u;
-            uint32_t endLabel = condEnd + 30u;
+            uint32_t falseLabel = condEnd + common::ScmBytecode::ConditionFalseLabelDelta;
+            uint32_t endLabel = condEnd + common::ScmBytecode::ConditionEndLabelDelta;
             auto emitOp = [&](uint16_t opcode) {
                 if (ok) { p = vcs_script_put_u16(p, end, opcode); if (!p) ok = false; }
             };
@@ -525,18 +601,18 @@ int ScmBridge::LuaDispatch(lua_State* state)
                 if (ok) { p = vcs_script_put_imm32(p, end, value); if (!p) ok = false; }
             };
             // goto_if_false falseLabel
-            emitOp(0x0022);
+            emitOp(common::ScmBytecode::OpcodeGotoIfFalse);
             emitImm(falseLabel);
             // set_var_int resultVar, 1
-            emitOp(0x0004);
-            if (ok && !PutByte(p, end, static_cast<uint8_t>(0x0D + resultVar))) ok = false;
+            emitOp(common::ScmBytecode::OpcodeSetVarInt);
+            if (ok && !PutByte(p, end, static_cast<uint8_t>(kLocalVarBase + resultVar))) ok = false;
             emitImm(1);
             // goto endLabel
-            emitOp(0x0002);
+            emitOp(common::ScmBytecode::OpcodeGoto);
             emitImm(endLabel);
             // falseLabel: set_var_int resultVar, 0
-            emitOp(0x0004);
-            if (ok && !PutByte(p, end, static_cast<uint8_t>(0x0D + resultVar))) ok = false;
+            emitOp(common::ScmBytecode::OpcodeSetVarInt);
+            if (ok && !PutByte(p, end, static_cast<uint8_t>(kLocalVarBase + resultVar))) ok = false;
             emitImm(0);
         }
     }
@@ -660,7 +736,7 @@ bool ScmBridge::Invoke(const char* name, const std::vector<ScmInput>& inputs,
     int outputIndex = 0;
     auto encodeString = [&](const std::string& text) -> bool {
         if (static_cast<size_t>(end - p) < text.size() + 2) return false;
-        *p++ = 0x0A;
+        *p++ = kTagString;
         std::memcpy(p, text.data(), text.size());
         p += text.size();
         *p++ = '\0';
@@ -675,7 +751,7 @@ bool ScmBridge::Invoke(const char* name, const std::vector<ScmInput>& inputs,
             int var = slot->var_count++;
             slot->vars[var] = 0;
             slot->out_ptrs[var] = &outputValues[static_cast<size_t>(outputIndex++)];
-            if (!PutByte(p, end, static_cast<uint8_t>(0x0D + var))) ok = false;
+            if (!PutByte(p, end, static_cast<uint8_t>(kLocalVarBase + var))) ok = false;
             continue;
         }
         const ScmInput& input = inputs[static_cast<size_t>(inputIndex++)];
@@ -723,21 +799,21 @@ bool ScmBridge::Invoke(const char* name, const std::vector<ScmInput>& inputs,
             slot->vars[resultVar] = 0;
             slot->out_ptrs[resultVar] = &conditionBits;
             uint32_t condEnd = ip + static_cast<uint32_t>(p - (space + ip));
-            uint32_t falseLabel = condEnd + 22u;
-            uint32_t endLabel = condEnd + 30u;
+            uint32_t falseLabel = condEnd + common::ScmBytecode::ConditionFalseLabelDelta;
+            uint32_t endLabel = condEnd + common::ScmBytecode::ConditionEndLabelDelta;
             auto emitOp = [&](uint16_t opcode) {
                 if (ok) { p = vcs_script_put_u16(p, end, opcode); if (!p) ok = false; }
             };
             auto emitImm = [&](uint32_t value) {
                 if (ok) { p = vcs_script_put_imm32(p, end, value); if (!p) ok = false; }
             };
-            emitOp(0x0022); emitImm(falseLabel);
-            emitOp(0x0004);
-            if (ok && !PutByte(p, end, static_cast<uint8_t>(0x0D + resultVar))) ok = false;
+            emitOp(common::ScmBytecode::OpcodeGotoIfFalse); emitImm(falseLabel);
+            emitOp(common::ScmBytecode::OpcodeSetVarInt);
+            if (ok && !PutByte(p, end, static_cast<uint8_t>(kLocalVarBase + resultVar))) ok = false;
             emitImm(1);
-            emitOp(0x0002); emitImm(endLabel);
-            emitOp(0x0004);
-            if (ok && !PutByte(p, end, static_cast<uint8_t>(0x0D + resultVar))) ok = false;
+            emitOp(common::ScmBytecode::OpcodeGoto); emitImm(endLabel);
+            emitOp(common::ScmBytecode::OpcodeSetVarInt);
+            if (ok && !PutByte(p, end, static_cast<uint8_t>(kLocalVarBase + resultVar))) ok = false;
             emitImm(0);
         }
     }

@@ -47,6 +47,7 @@ The plugin is split into small single-responsibility classes:
 
 ```
 src/
+  common.h                     game binary signatures, offsets and vtable slots
   main.cpp                     DLL export (VCSPLUGIN_Init)
   MoonLoaderPlugin.{hpp,cpp}   plugin composition root / lifecycle
   core/
@@ -86,6 +87,7 @@ Design principles used:
 - **Composition:** `MoonLoaderPlugin` composes `GamePaths`, `Logger`, `GameMemory`, `ImGuiLayer`, `D3D9FrameHook` and `ScriptEngine`.
 - **RAII:** Lua states, script objects, threads and logger locks are cleaned up automatically; `ScriptEngine::ExecutionContextGuard` restores current script/thread context.
 - **Single responsibility:** path discovery, logging, Lua binding, coroutine scheduling, event dispatch, SCM bridging, ImGui binding and frame hooking are separate classes.
+- **Single source of binary knowledge:** all game signatures, instruction offsets, structure offsets and vtable slots are in `src/common.h`; update it alone when the game binary changes.
 
 ## Build
 

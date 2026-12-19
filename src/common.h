@@ -1,0 +1,152 @@
+#pragma once
+
+#include <cstdint>
+#include <cstddef>
+
+// Central place for everything that depends on the game binary layout:
+// byte signatures, instruction offsets, structure offsets and vtable slots.
+// When a game update changes the executable, update only this file.
+
+namespace moonloader::common {
+
+struct EngineSignatures {
+    // GameMemory: resolves the native player ped getter.
+    static constexpr const char* PlayerResolveNear =
+        "40 55 57 48 81 EC F8 00 00 00 48 8D 6C 24 30 "
+        "48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 85 C0";
+
+    // GameMemory: get_char_coordinates handler used to locate the ped pool manager.
+    static constexpr const char* CharCoordinatesHandler =
+        "E8 ?? ?? ?? ?? 48 8B 8D 70 17 00 00 48 8B 95 68 17 00 00 8B 14 11 48 8B C8 "
+        "E8 ?? ?? ?? ?? 48 89 85 F8 05 00 00 E8 ?? ?? ?? ?? 48 8D 8D 38 06 00 00 "
+        "E8 ?? ?? ?? ?? 48 8B 85 F8 05 00 00 0F B6 80 E0 04 00 00 85 C0 74 ?? "
+        "48 8B 85 F8 05 00 00 48 8B 80 D8 04 00 00";
+
+    static constexpr const char* CallRel32Check = "E8 ?? ?? ?? ??";
+    static constexpr const char* CallRel32Byte = "\xE8";
+    static constexpr const char* MovRaxRipCheck = "\x48\x8B\x05";
+};
+
+struct PlayerMemoryOffsets {
+    // Near function instruction layout (call findVehicle, then call getPed).
+    static constexpr uintptr_t CallCheckOffset = 0x1B;
+    static constexpr uintptr_t CallDispOffset = 0x1C;
+    static constexpr uintptr_t CallNextInstruction = 0x20;
+
+    // get_char_coordinates handler: call getter thunk at offset 0.
+    static constexpr uintptr_t HandlerGetterCallLength = 5;
+    static constexpr uintptr_t HandlerGetterCallDispOffset = 1;
+
+    // Getter body: `48 8B 05 disp32` returns the ped pool manager pointer.
+    static constexpr uintptr_t GetterPoolManagerMovOffset = 0x1B;
+    static constexpr uintptr_t GetterPoolManagerMovLength = 7;
+    static constexpr uintptr_t GetterPoolManagerMovDispOffset = 3;
+
+    // Pool manager structure.
+    static constexpr uintptr_t PoolBaseOffset = 0x00;
+    static constexpr uintptr_t PoolFlagsOffset = 0x08;
+    static constexpr uintptr_t PoolEntityStride = 0x970;
+    static constexpr uint32_t MaxPoolIndex = 0xFFFF;
+
+    // CPed / entity fields.
+    static constexpr uintptr_t PedInVehicleFlag = 0x4E0;
+    static constexpr uintptr_t PedVehiclePointer = 0x4D8;
+    static constexpr uintptr_t PositionX = 0x38;
+    static constexpr uintptr_t PositionY = 0x3C;
+    static constexpr uintptr_t PositionZ = 0x40;
+};
+
+struct ScmSignatures {
+    // VCS SCM runtime discovery (mirrors include/vcsscripting.h).
+    static constexpr const char* Block =
+        "48 8B 85 00 01 00 00 8B 00 48 8B 0D ?? ?? ?? ?? 0F B6 04 01 88 45 04";
+    static constexpr const char* ProcessBody =
+        "81 7D 24 F2 04 00 00 75 17 8B 55 24 48 8B 8D E0 01 00 00";
+    static constexpr const char* ProcessPrologue =
+        "48 89 4C 24 08 55 57 48 81 EC E8 01 00 00 48 8D 6C 24 20";
+    static constexpr const char* CollectBody =
+        "0F B7 85 00 01 00 00 66 89 85 C0 00 00 00 0F B7 85 00 01 00 00 "
+        "66 FF C8 66 89 85 00 01 00 00";
+    static constexpr const char* GetVarBody =
+        "0F B6 45 04 3D E6 00 00 00 0F 8C";
+    static constexpr const char* CompareBody =
+        "0F B6 80 10 02 00 00 85 C0 74 2E 0F B6 85 F8 00 00 00";
+    static constexpr const char* StartBody =
+        "48 8B 05 ?? ?? ?? ?? 48 89 45 08 E8 ?? ?? ?? ?? 48 8D 15 ?? ?? ?? ?? "
+        "48 8B 4D 08 E8 ?? ?? ?? ?? 48 8B 45 08 8B 0D";
+};
+
+struct ScmOffsets {
+    // SIG_SCM_BLOCK: `48 8B 0D disp32` at hit + 9 loads the script-space pointer.
+    static constexpr uintptr_t BlockLoadInstructionOffset = 9;
+    static constexpr uintptr_t BlockLoadInstructionLength = 7;
+    static constexpr uintptr_t BlockLoadDispOffset = 3;
+
+    // Internal script call slots.
+    static constexpr uint32_t CallBase = 0x47000u;
+    static constexpr uint32_t CallSlotSize = 256u;
+    static constexpr uint32_t CallSlotCount = 32u;
+    static constexpr uint32_t ScriptSpaceSize = 300000u;
+    static constexpr uint32_t MaxCallVariables = 16u;
+};
+
+struct ScmBytecode {
+    // Internal plugin opcodes.
+    static constexpr uint16_t OpcodeSetup = 0x7FFE;
+    static constexpr uint16_t OpcodeDone = 0x7FFD;
+
+    // Game SCM opcodes used by the bridge.
+    static constexpr uint16_t OpcodeTerminate = 0x0023;
+    static constexpr uint16_t OpcodeStartNewScript = 0x0024;
+    static constexpr uint16_t OpcodeCall = 0x037B;
+    static constexpr uint16_t OpcodeCallNot = 0x037A;
+    static constexpr uint16_t OpcodeGoto = 0x0002;
+    static constexpr uint16_t OpcodeSetVarInt = 0x0004;
+    static constexpr uint16_t OpcodeGotoIfFalse = 0x0022;
+
+    // Operand tags.
+    static constexpr uint8_t TagImmediate = 0x06;
+    static constexpr uint8_t TagString = 0x0A;
+    static constexpr uint8_t LocalVarBase = 0x0D;
+    static constexpr uint8_t TagTerminator = 0x00;
+
+    // Condition mini-script branch offsets.
+    static constexpr uint32_t ConditionFalseLabelDelta = 22u;
+    static constexpr uint32_t ConditionEndLabelDelta = 30u;
+};
+
+struct D3D9HookOffsets {
+    static constexpr const char* ModuleName = "d3d9.dll";
+    static constexpr const char* CreateFunctionName = "Direct3DCreate9";
+
+    // COM vtable slots.
+    static constexpr int CreateDeviceVTableSlot = 16;
+    static constexpr int EndSceneVTableSlot = 42;
+    static constexpr int ResetVTableSlot = 16;
+
+    // Plausibility checks for the IAT pointer.
+    static constexpr uintptr_t PointerBelowGameBaseMin = 0x10000000ULL;
+    static constexpr uintptr_t PointerAboveGameBaseMax = 0x40000000ULL;
+    static constexpr uintptr_t GameImageSizeBound = 0x3000000ULL;
+};
+
+struct InputHookOffsets {
+    static constexpr const char* DInputModule = "dinput8.dll";
+    static constexpr const char* DInputCreateFunction = "DirectInput8Create";
+
+    static constexpr const char* User32Module = "user32.dll";
+    static constexpr const char* SetCursorPosFunction = "SetCursorPos";
+    static constexpr const char* ClipCursorFunction = "ClipCursor";
+    static constexpr const char* ShowCursorFunction = "ShowCursor";
+    static constexpr const char* SetCursorFunction = "SetCursor";
+
+    // COM vtable slots.
+    static constexpr int DInputCreateDeviceVTableSlot = 3;
+    static constexpr int DeviceGetDeviceStateVTableSlot = 9;
+    static constexpr int DeviceGetDeviceDataVTableSlot = 10;
+
+    static constexpr int MaxDeviceVTables = 16;
+    static constexpr int MinHooksRequired = 2;
+};
+
+} // namespace moonloader::common

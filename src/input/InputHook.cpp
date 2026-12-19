@@ -2,6 +2,8 @@
 
 #include <windows.h>
 
+#include "common.h"
+
 #include <atomic>
 #include <cstring>
 
@@ -31,9 +33,9 @@ ClipCursorFn g_origClipCursor = nullptr;
 ShowCursorFn g_origShowCursor = nullptr;
 SetCursorFn g_origSetCursor = nullptr;
 
-void* g_diVtables[16] = {};
-DirectInputGetDeviceStateFn g_diState[16] = {};
-DirectInputGetDeviceDataFn g_diData[16] = {};
+void* g_diVtables[common::InputHookOffsets::MaxDeviceVTables] = {};
+DirectInputGetDeviceStateFn g_diState[common::InputHookOffsets::MaxDeviceVTables] = {};
+DirectInputGetDeviceDataFn g_diData[common::InputHookOffsets::MaxDeviceVTables] = {};
 int g_diVtableCount = 0;
 
 bool PatchIatSlot(uintptr_t* slot, void* replacement, void** original)
@@ -117,13 +119,13 @@ void PatchDeviceVTable(void* device)
     auto** vtable = *reinterpret_cast<void***>(device);
     if (!vtable) return;
     if (FindVTableIndex(device) >= 0) return;
-    if (g_diVtableCount >= 16) return;
+    if (g_diVtableCount >= common::InputHookOffsets::MaxDeviceVTables) return;
     int index = g_diVtableCount++;
     g_diVtables[index] = vtable;
-    PatchIatSlot(reinterpret_cast<uintptr_t*>(&vtable[9]),
+    PatchIatSlot(reinterpret_cast<uintptr_t*>(&vtable[common::InputHookOffsets::DeviceGetDeviceStateVTableSlot]),
                  reinterpret_cast<void*>(&HookGetDeviceState),
                  reinterpret_cast<void**>(&g_diState[index]));
-    PatchIatSlot(reinterpret_cast<uintptr_t*>(&vtable[10]),
+    PatchIatSlot(reinterpret_cast<uintptr_t*>(&vtable[common::InputHookOffsets::DeviceGetDeviceDataVTableSlot]),
                  reinterpret_cast<void*>(&HookGetDeviceData),
                  reinterpret_cast<void**>(&g_diData[index]));
     if (!g_origGetDeviceState) g_origGetDeviceState = g_diState[index];
@@ -145,7 +147,7 @@ HRESULT WINAPI HookDirectInput8Create(HINSTANCE hinst, DWORD version, const void
     if (SUCCEEDED(hr) && out && *out) {
         auto** vtable = *reinterpret_cast<void***>(*out);
         if (vtable && !g_origCreateDevice) {
-            PatchIatSlot(reinterpret_cast<uintptr_t*>(&vtable[3]),
+            PatchIatSlot(reinterpret_cast<uintptr_t*>(&vtable[common::InputHookOffsets::DInputCreateDeviceVTableSlot]),
                          reinterpret_cast<void*>(&HookCreateDevice),
                          reinterpret_cast<void**>(&g_origCreateDevice));
         }
@@ -184,27 +186,27 @@ bool InputHook::Install(uintptr_t gameBase)
     g_gameBase = gameBase;
     int hooked = 0;
 
-    if (uintptr_t* slot = FindIatSlot(gameBase, "dinput8.dll", "DirectInput8Create")) {
+    if (uintptr_t* slot = FindIatSlot(gameBase, common::InputHookOffsets::DInputModule, common::InputHookOffsets::DInputCreateFunction)) {
         if (PatchIatSlot(slot, reinterpret_cast<void*>(&HookDirectInput8Create),
                          reinterpret_cast<void**>(&g_origDirectInput8Create))) ++hooked;
     }
-    if (uintptr_t* slot = FindIatSlot(gameBase, "user32.dll", "SetCursorPos")) {
+    if (uintptr_t* slot = FindIatSlot(gameBase, common::InputHookOffsets::User32Module, common::InputHookOffsets::SetCursorPosFunction)) {
         if (PatchIatSlot(slot, reinterpret_cast<void*>(&HookSetCursorPos),
                          reinterpret_cast<void**>(&g_origSetCursorPos))) ++hooked;
     }
-    if (uintptr_t* slot = FindIatSlot(gameBase, "user32.dll", "ClipCursor")) {
+    if (uintptr_t* slot = FindIatSlot(gameBase, common::InputHookOffsets::User32Module, common::InputHookOffsets::ClipCursorFunction)) {
         if (PatchIatSlot(slot, reinterpret_cast<void*>(&HookClipCursor),
                          reinterpret_cast<void**>(&g_origClipCursor))) ++hooked;
     }
-    if (uintptr_t* slot = FindIatSlot(gameBase, "user32.dll", "ShowCursor")) {
+    if (uintptr_t* slot = FindIatSlot(gameBase, common::InputHookOffsets::User32Module, common::InputHookOffsets::ShowCursorFunction)) {
         if (PatchIatSlot(slot, reinterpret_cast<void*>(&HookShowCursor),
                          reinterpret_cast<void**>(&g_origShowCursor))) ++hooked;
     }
-    if (uintptr_t* slot = FindIatSlot(gameBase, "user32.dll", "SetCursor")) {
+    if (uintptr_t* slot = FindIatSlot(gameBase, common::InputHookOffsets::User32Module, common::InputHookOffsets::SetCursorFunction)) {
         if (PatchIatSlot(slot, reinterpret_cast<void*>(&HookSetCursor),
                          reinterpret_cast<void**>(&g_origSetCursor))) ++hooked;
     }
-    return hooked >= 2; // at least dinput or user32 hooks installed
+    return hooked >= common::InputHookOffsets::MinHooksRequired; // at least dinput or user32 hooks installed
 }
 
 void InputHook::SetOverlayCapture(bool capture)

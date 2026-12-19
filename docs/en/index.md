@@ -247,6 +247,7 @@ Configs go to `scripts/config/`; editor drafts go to `scripts/config/drafts/`.
 
 ```
 src/
+  common.h                     game binary signatures, offsets and vtable slots
   main.cpp                     DLL export (VCSPLUGIN_Init)
   MoonLoaderPlugin.{hpp,cpp}   plugin composition and lifecycle
   core/                        Logger, GamePaths, FileSystem
@@ -259,6 +260,7 @@ tools/
   generate_scm_commands.py     generates the SCM command list from Sanny metadata
 ```
 
+- All game-binary-dependent signatures, instruction offsets, structure offsets and vtable slots live in `src/common.h`; update that single file when the game executable changes.
 - Lua scripts run on a dedicated worker thread.
 - SCM calls are queued and executed on the game script thread; the caller waits for the result.
 - ImGui renders on the render thread in `EndScene` under separate synchronization; if the Lua lock is busy, the last frame is replayed.

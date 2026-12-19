@@ -1,6 +1,7 @@
 #include "D3D9FrameHook.hpp"
 
 #include "vcsmemory.h"
+#include "common.h"
 
 #include <cstring>
 
@@ -85,7 +86,7 @@ bool D3D9FrameHook::FindIatSlot()
     for (; desc->Name; ++desc) {
         const char* dll = reinterpret_cast<const char*>(gameBase_ + desc->Name);
         if (!vcs_memory_readable(reinterpret_cast<uintptr_t>(dll), 1)) continue;
-        if (_stricmp(dll, "d3d9.dll") != 0) continue;
+        if (_stricmp(dll, common::D3D9HookOffsets::ModuleName) != 0) continue;
         IMAGE_THUNK_DATA64* orig = reinterpret_cast<IMAGE_THUNK_DATA64*>(
             gameBase_ + desc->OriginalFirstThunk);
         IMAGE_THUNK_DATA64* iat = reinterpret_cast<IMAGE_THUNK_DATA64*>(gameBase_ + desc->FirstThunk);
@@ -95,7 +96,7 @@ bool D3D9FrameHook::FindIatSlot()
             auto* ibn = reinterpret_cast<IMAGE_IMPORT_BY_NAME*>(
                 gameBase_ + orig->u1.AddressOfData);
             if (!vcs_memory_readable(reinterpret_cast<uintptr_t>(ibn), sizeof(WORD))) continue;
-            if (std::strcmp(reinterpret_cast<const char*>(ibn->Name), "Direct3DCreate9") == 0) {
+            if (std::strcmp(reinterpret_cast<const char*>(ibn->Name), common::D3D9HookOffsets::CreateFunctionName) == 0) {
                 iatSlot_ = reinterpret_cast<uintptr_t*>(&iat->u1.Function);
                 return true;
             }
@@ -116,15 +117,15 @@ bool D3D9FrameHook::IsPlausibleD3D9Pointer(uintptr_t pointer) const
                 uintptr_t start = reinterpret_cast<uintptr_t>(d3d9);
                 uintptr_t end = start + nt->OptionalHeader.SizeOfImage;
                 if (pointer >= start && pointer < end) return true;
-                if (pointer < reinterpret_cast<uintptr_t>(gameBase_) - 0x10000000ULL ||
-                    pointer > reinterpret_cast<uintptr_t>(gameBase_) + 0x40000000ULL)
+                if (pointer < reinterpret_cast<uintptr_t>(gameBase_) - common::D3D9HookOffsets::PointerBelowGameBaseMin ||
+                    pointer > reinterpret_cast<uintptr_t>(gameBase_) + common::D3D9HookOffsets::PointerAboveGameBaseMax)
                     return true;
                 return false;
             }
         }
     }
     return pointer >= reinterpret_cast<uintptr_t>(gameBase_) &&
-           pointer < reinterpret_cast<uintptr_t>(gameBase_) + 0x3000000ULL;
+           pointer < reinterpret_cast<uintptr_t>(gameBase_) + common::D3D9HookOffsets::GameImageSizeBound;
 }
 
 bool D3D9FrameHook::TryHookIat()
@@ -161,7 +162,8 @@ void* WINAPI D3D9FrameHook::HookDirect3DCreate9(UINT sdkVersion)
     if (d3d && instance_ && !create9VTablePatched_) {
         void** vtable = *reinterpret_cast<void***>(d3d);
         if (vtable) {
-            PatchVTableSlot(vtable, 16, reinterpret_cast<void*>(&D3D9FrameHook::HookCreateDevice),
+            PatchVTableSlot(vtable, common::D3D9HookOffsets::CreateDeviceVTableSlot,
+                            reinterpret_cast<void*>(&D3D9FrameHook::HookCreateDevice),
                             reinterpret_cast<void**>(&originalCreateDevice_));
             create9VTablePatched_ = true;
         }
@@ -178,9 +180,11 @@ HRESULT WINAPI D3D9FrameHook::HookCreateDevice(void* self, UINT adapter, D3DDEVT
     if (SUCCEEDED(hr) && device && *device && instance_ && !deviceVTablePatched_) {
         void** vtable = *reinterpret_cast<void***>(*device);
         if (vtable) {
-            PatchVTableSlot(vtable, 42, reinterpret_cast<void*>(&D3D9FrameHook::HookEndScene),
+            PatchVTableSlot(vtable, common::D3D9HookOffsets::EndSceneVTableSlot,
+                            reinterpret_cast<void*>(&D3D9FrameHook::HookEndScene),
                             reinterpret_cast<void**>(&originalEndScene_));
-            PatchVTableSlot(vtable, 16, reinterpret_cast<void*>(&D3D9FrameHook::HookReset),
+            PatchVTableSlot(vtable, common::D3D9HookOffsets::ResetVTableSlot,
+                            reinterpret_cast<void*>(&D3D9FrameHook::HookReset),
                             reinterpret_cast<void**>(&originalReset_));
             deviceVTablePatched_ = true;
             instance_->deviceHooked_.store(true);
