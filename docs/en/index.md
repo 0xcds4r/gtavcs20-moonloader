@@ -260,6 +260,7 @@ Endpoints:
 - `GET /api/log?lines=200` or `?bytes=65536` — tail `moonloader.log`.
 - `GET /api/screenshot` — current frame as PNG (game + ImGui overlay).
 - `POST /api/console/open`, `POST /api/console/close`.
+- `POST /api/console/print` — append text to the console log.
 - `GET /api/mic/status` — microphone state, level, duration and device.
 - `POST /api/mic/start`, `POST /api/mic/stop`, `POST /api/mic/enable?on=1|0` — control microphone capture.
 - `GET /api/mic/latest.wav?seconds=10` — last N seconds (max 30) as 16 kHz mono 16-bit PCM WAV.

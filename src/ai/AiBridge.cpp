@@ -32,7 +32,7 @@ namespace moonloader {
 
 namespace {
 
-constexpr const char* kBridgeVersion = "1.5.15";
+constexpr const char* kBridgeVersion = "1.5.16";
 constexpr uint16_t kDefaultPort = 38765;
 constexpr size_t kMaxBodySize = 4 * 1024 * 1024;
 
@@ -488,6 +488,12 @@ std::string ListLoadedScripts(ScriptEngine& engine)
     return out.str();
 }
 
+std::string Shorten(const std::string& text, size_t limit)
+{
+    if (text.size() <= limit) return text;
+    return text.substr(0, limit) + "...";
+}
+
 void UnloadAllByPath(ScriptEngine& engine, const std::string& fullPath)
 {
     for (int guard = 0; guard < 64; ++guard) {
@@ -761,6 +767,7 @@ void AiBridge::HandleClient(uintptr_t clientRaw)
             "\"GET /api/log?lines=200\":\"tail moonloader.log\","
             "\"GET /api/screenshot\":\"return current frame as PNG\","
             "\"POST /api/console/open|close\":\"open/close F1 console\","
+            "\"POST /api/console/print\":\"append text to the console log\","
             "\"GET /api/mic/status\":\"microphone listening state, level, duration\","
             "\"POST /api/mic/start|stop\":\"toggle microphone capture\","
             "\"GET /api/mic/latest.wav?seconds=10\":\"last N seconds of 16 kHz mono PCM WAV\","
@@ -856,6 +863,7 @@ void AiBridge::HandleClient(uintptr_t clientRaw)
             SendError(client, 400, "Bad Request", "path is a directory");
             return;
         }
+        console_.Print("[AI] write " + rel + " (" + std::to_string(request.body.size()) + " bytes)", ConsoleLevel::Info);
         if (!fs::WriteTextFile(full, request.body, error)) {
             SendError(client, 500, "Internal Server Error", error);
             return;
@@ -899,6 +907,7 @@ void AiBridge::HandleClient(uintptr_t clientRaw)
             SendError(client, 404, "Not Found", "file not found: " + rel);
             return;
         }
+        console_.Print("[AI] delete script " + rel, ConsoleLevel::Info);
         if (!DeleteFileA(full.c_str())) {
             SendError(client, 500, "Internal Server Error", "cannot delete file: " + rel);
             return;
@@ -917,6 +926,7 @@ void AiBridge::HandleClient(uintptr_t clientRaw)
             SendError(client, 404, "Not Found", "file not found: " + rel);
             return;
         }
+        console_.Print("[AI] load script " + rel, ConsoleLevel::Info);
         LuaScript* loaded = nullptr;
         {
             LuaLockGuard lock(engine_);
@@ -934,6 +944,7 @@ void AiBridge::HandleClient(uintptr_t clientRaw)
     if (request.method == "POST" && path == "/api/scripts/reload") {
         std::string rawPath = QueryParam(request.query, "path");
         if (rawPath.empty()) {
+            console_.Print("[AI] reload all scripts", ConsoleLevel::Info);
             {
                 LuaLockGuard lock(engine_);
                 engine_.ReloadAll();
@@ -951,6 +962,7 @@ void AiBridge::HandleClient(uintptr_t clientRaw)
             SendError(client, 400, "Bad Request", error);
             return;
         }
+        console_.Print("[AI] reload script " + rel, ConsoleLevel::Info);
         LuaScript* reloaded = nullptr;
         {
             LuaLockGuard lock(engine_);
@@ -1022,6 +1034,7 @@ void AiBridge::HandleClient(uintptr_t clientRaw)
             SendError(client, 400, "Bad Request", "command body is empty");
             return;
         }
+        console_.Print("[AI] console: " + Shorten(command, 160), ConsoleLevel::Info);
         bool ok = false;
         std::string output;
         {
@@ -1039,6 +1052,7 @@ void AiBridge::HandleClient(uintptr_t clientRaw)
             SendError(client, 400, "Bad Request", "lua code is empty");
             return;
         }
+        console_.Print("[AI] lua: " + Shorten(Trim(code), 160), ConsoleLevel::Info);
         bool ok = false;
         std::string output;
         {
@@ -1047,6 +1061,24 @@ void AiBridge::HandleClient(uintptr_t clientRaw)
         }
         SendJson(client, 200, "OK", std::string("{\"ok\":") + (ok ? "true" : "false") +
                               ",\"output\":" + JsonString(output) + "}");
+        return;
+    }
+
+    if (request.method == "POST" && path == "/api/console/print") {
+        std::string text = request.body.empty() ? QueryParam(request.query, "text") : request.body;
+        if (text.empty()) {
+            SendError(client, 400, "Bad Request", "text is empty");
+            return;
+        }
+        std::string levelName = Lower(QueryParam(request.query, "level"));
+        ConsoleLevel level = ConsoleLevel::Info;
+        if (levelName == "output" || levelName == "raw") level = ConsoleLevel::Output;
+        else if (levelName == "warn" || levelName == "warning") level = ConsoleLevel::Warning;
+        else if (levelName == "error" || levelName == "err") level = ConsoleLevel::Error;
+        else if (levelName == "debug") level = ConsoleLevel::Debug;
+        else if (levelName == "success") level = ConsoleLevel::Success;
+        console_.Print(text, level);
+        SendJson(client, 200, "OK", "{\"ok\":true}");
         return;
     }
 
@@ -1091,6 +1123,8 @@ void AiBridge::HandleClient(uintptr_t clientRaw)
         }
         std::string error;
         bool ok = SetMicrophoneEnabled(enable, &error);
+        console_.Print(enable ? "[Voice] microphone listening" : "[Voice] microphone stopped",
+                       enable ? ConsoleLevel::Success : ConsoleLevel::Info);
         if (!ok) {
             SendJson(client, 500, "Internal Server Error",
                      std::string("{\"ok\":false,\"error\":") + JsonString(error) + "}");
@@ -1135,6 +1169,7 @@ void AiBridge::HandleClient(uintptr_t clientRaw)
             }, 1);
         }
         logger_.ScriptPrint("AI Voice", text);
+        console_.Print("[Voice] " + text, ConsoleLevel::Success);
         SendJson(client, 200, "OK", std::string("{\"ok\":true,\"text\":") + JsonString(text) + "}");
         return;
     }
@@ -1151,6 +1186,7 @@ void AiBridge::HandleClient(uintptr_t clientRaw)
             return;
         }
         Speaker::Status status = speaker_.GetStatus();
+        console_.Print("[AI] voice reply (" + std::to_string(status.durationMs) + " ms)", ConsoleLevel::Info);
         std::ostringstream out;
         out << "{\"ok\":true,\"bytes\":" << status.bytes
             << ",\"duration_ms\":" << status.durationMs << "}";
