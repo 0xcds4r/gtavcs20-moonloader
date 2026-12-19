@@ -1,0 +1,223 @@
+# GTA Vice City Stories 20th Anniversary Edition — MoonLoader
+
+[English](README.en.md) · **Русский**
+
+C++ MoonLoader-совместимый Lua-плагин для **GTA Vice City Stories 20th Anniversary Edition** (PC, x64), построенный на [gtavcs20-plugin-loader](https://github.com/0xcds4r/gtavcs20-plugin-loader) API v3.
+
+Lua-скрипты автоматически загружаются из `<game>/scripts/` (включая подпапки) и могут использовать корутины с `wait()`, метаданные, события, конфиги, работу с памятью и игроком, все SCM-команды VCS, LuaJIT FFI и ImGui-оверлей.
+
+Каталог `include/` — git submodule, указывающий на ветку `include` репозитория [gtavcs20-plugin-loader](https://github.com/0xcds4r/gtavcs20-plugin-loader), в которой лежат только заголовки загрузчика (при клонировании инициализируйте submodules). Репозиторий загрузчика автоматически синхронизирует эту ветку из `main/include/`, а workflow `Update include submodule` здесь обновляет закреплённый коммит submodule каждый час и при каждом пуше в `main`.
+
+## Документация
+
+- Полная документация на GitHub Pages: [English](https://0xcds4r.github.io/gtavcs20-moonloader/en/) · [Русский](https://0xcds4r.github.io/gtavcs20-moonloader/ru/)
+- Исходники Markdown: [`docs/en/index.md`](docs/en/index.md) · [`docs/ru/index.md`](docs/ru/index.md)
+- [`README.en.md`](README.en.md) — английская версия этого README
+
+## Возможности
+
+- Нативный x64 C++17 плагин (`moonloader.dll`, экспорт `VCSPLUGIN_Init`, loader API v3).
+- Встроенный **LuaJIT 2.1** (`third_party/luajit`), отдельный `lua_State` на каждый скрипт. Включены JIT, FFI (`ffi`), `jit`, `bit` и совместимость с Lua 5.2 (`goto`, `__len` и т.д.).
+- Рекурсивная загрузка скриптов из `<game>/scripts/`: `*.lua` и `*.luac` в любых подпапках.
+- Корутинный `main()` с `wait(ms)`, `wait(0)` (один кадр), `wait(-1)` (приостановить).
+- Дополнительные потоки через `lua_thread.create(fn, ...)`; события также выполняются как корутины и могут вызывать `wait()`.
+- MoonLoader-метаданные: `script_name`, `script_author`, `script_authors`, `script_version`, `script_version_number`, `script_description`, `script_dependencies`, `script_moonloader`, `script_url`, `script_properties`.
+- События: `onScriptLoad`, `onScriptTerminate`, `onSystemInitialized`, `onScriptMessage`, `onSystemMessage`, `onExitScript`, `onQuitGame`, а также `addEventHandler(name, fn)`.
+- Управление скриптами: `script.load`, `script.find`, `script.list`, `script.get`, `script.this`; у объекта скрипта есть свойства и методы `pause` / `resume` / `unload` / `reload` / `isValid`.
+- INI-конфиги `inicfg.load` / `inicfg.save` в `<game>/scripts/config/`.
+- `memory.read` / `memory.write` и типизированные `getint8/16/32`, `setint8/16/32`, `getfloat`, `setfloat`.
+- `isKeyDown(vk)`, `getTickCount()`.
+- MoonLoader-style игровое API (без SA-MP): таблицы `game`, `player`, `char`, `car` и глобальные алиасы:
+  - Игрок: `isPlayerPlaying`, `getPlayerPos`/`setPlayerPos`, `getPlayerCoordinates`/`setPlayerCoordinates`, `getPlayerPed`/`getPlayerPointer`, `getPlayerChar`/`getPlayerHandle`, `getPlayerHealth`/`setPlayerHealth`, `getPlayerArmour`, `getPlayerHeading`/`setPlayerHeading`, `getPlayerCar`, `isPlayerOnFoot`, `isPlayerInAnyCar`, `isPlayerDead`, `isPlayerAlive`, `getPlayerMoney`/`setPlayerMoney`/`addPlayerMoney`
+  - Персонажи: `getCharPos`/`setCharPos`, `getCharCoordinates`/`setCharCoordinates`, `getCharHealth`/`setCharHealth`, `getCharArmour`, `getCharHeading`/`setCharHeading`, `getCharCar`, `isCharOnFoot`, `isCharInAnyCar`, `isCharDead`, `isCharStillAlive`
+  - Машины: `getCarPos`/`setCarPos`, `getCarCoordinates`/`setCarCoordinates`, `getCarHealth`/`setCarHealth`, `getCarHeading`/`setCarHeading`, `getCarModel`, `getCarSpeed`, `deleteCar`, `markCarAsNoLongerNeeded`
+  - Прочее: `getGameTimer`, `getGroundZ`
+  - Координаты игрока и хендлы берутся через SCM-команды `get_char_coordinates`/`set_char_coordinates` (и `get_car_coordinates` для машин) через `ScmBridge::Invoke`; нативный доступ к памяти — только fallback, если SCM-рантайм недоступен. `getPlayerChar()` возвращает SCM-хендл игрока, найденный по педу. `getPlayerCar()`/`getCharCar()` возвращают `nil`, если игрок пешком. Условия SCM возвращают в Lua `boolean`.
+- Все 1314 SCM-команды VCS доступны как Lua-функции (`create_object`, `create_car`, `get_car_coordinates`, `set_car_heading`, `delete_car`, `start_new_script`, `call`, `call_not`, ...), сгенерированные из `include/vcsscripting.h`. Команды с именами, конфликтующими с Lua/ядром, доступны в таблице `scm` (`scm.print`, `scm.wait`). Вариативные команды поддерживаются, см. раздел ниже.
+- **ImGui 1.92** (`imgui`): рендер в D3D9 `EndScene`, обработка `Reset`, ввод Win32 с перехватом, окна, текст, кнопки, чекбоксы, слайдеры, поля ввода, combo, вкладки, дочерние окна, деревья и `imgui.on_draw(fn)`. Если Lua-поток занят в кадре, плагин перерисовывает последний кадр ImGui, поэтому окна не мигают.
+- **Встроенная консоль MoonLoader** (**F1**) в игре и главном меню: тёмно-фиолетовый стеклянный UI с розово-янтарно-бирюзовым акцентом, сайдбар (Console / Scripts / Editor), цветной лог с фильтрами All/Info/Warnings/Errors, история команд, автодополнение по Tab, карточки скриптов, отладочные команды памяти/игрока/Lua и встроенный Lua-редактор с номерами строк, подсветкой синтаксиса, автодополнением, поиском/заменой, переходом к строке, диагностикой и Save / Save & Reload. Доступна из Lua как таблица `console` (`console.exec`, `console.open`, `console.close`, `console.is_open`, `console.clear`, `console.print`).
+- Lua-скрипты выполняются в отдельном worker-потоке; SCM-обёртки ждут выполнения на игровом script-потоке и возвращают выходные параметры в Lua. SCM-вызовы используют ротацию слотов и передают входные операнды как immediates, избегая коллизий слотов и проблем с локальными переменными. ImGui-колбэки выполняются на render-потоке под локом, при занятом локе оверлей не пропадает.
+- Тиканье кадров и оверлей через минимальный хук `Direct3DCreate9` / `IDirect3DDevice9::EndScene` / `Reset`.
+- Лог в `<game>/scripts/moonloader.log`.
+
+## Архитектура (C++17, ООП)
+
+Плагин разделён на небольшие классы с одной ответственностью:
+
+```
+src/
+  main.cpp                     экспорт DLL (VCSPLUGIN_Init)
+  MoonLoaderPlugin.{hpp,cpp}   композиция и жизненный цикл плагина
+  core/
+    Logger.{hpp,cpp}           потокобезопасный файловый логгер с временем
+    GamePaths.{hpp,cpp}        поиск game/, plugins/, scripts/, scripts/config/
+    FileSystem.{hpp,cpp}       рекурсивный обход файлов, чтение/запись, пути
+  game/
+    IFrameHook.hpp             абстрактный интерфейс источника кадров
+    D3D9FrameHook.{hpp,cpp}    хуки D3D9 CreateDevice/EndScene/Reset
+    GameMemory.{hpp,cpp}       пед игрока, координаты и SCM-хендл игрока
+  lua/
+    IScript.hpp                абстрактный интерфейс скрипта + ScriptMetadata
+    ScriptEngine.{hpp,cpp}     скрипты, загрузка/перезагрузка, события, тики, render-лок
+    LuaState.{hpp,cpp}         RAII-обёртка lua_State, load/pcall/traceback
+    LuaThread.{hpp,cpp}        корутина с планированием wait
+    LuaScript.{hpp,cpp}        реализация IScript: состояние, потоки, метаданные, события, ImGui
+    LuaBinder.{hpp,cpp}        строит Lua API (глобалы, библиотеки, метатаблицы, userdata)
+    GameApi.{hpp,cpp}          MoonLoader-style API player/char/car поверх SCM и GameMemory
+  scm/
+    ScmBridge.{hpp,cpp}        очередь SCM-команд в общий script runtime и результаты
+    ScmCommands.inc            сгенерированные дескрипторы всех 1314 SCM-команд VCS
+  ui/
+    ImGuiLayer.{hpp,cpp}       контекст ImGui, D3D9 backend, WndProc, кадр/повтор кадра
+    ImGuiBinder.{hpp,cpp}      Lua API `imgui`
+  console/
+    Console.{hpp,cpp}          состояние консоли, команды, вкладки, редактор, F1
+    ConsoleCommands.{hpp,cpp}  встроенные отладочные/скриптовые/редакторные команды
+    CodeEditor.{hpp,cpp}       кастомный Lua-редактор с подсветкой/диагностикой
+tools/
+  generate_scm_commands.py     перегенерация src/scm/ScmCommands.inc из метаданных Sanny
+```
+
+Принципы:
+
+- **Инкапсуляция:** каждый класс скрывает свои ресурсы (`LuaState` владеет `lua_State*`, `LuaScript` — корутинами и ссылками событий/ImGui, `Logger` — локом, `ImGuiLayer` — D3D9/WndProc).
+- **Абстракция / полиморфизм:** `IScript` реализует `LuaScript`; `IFrameHook` реализует `D3D9FrameHook`; `ScriptEngine` зависит только от интерфейсов.
+- **Композиция:** `MoonLoaderPlugin` собирает `GamePaths`, `Logger`, `GameMemory`, `ImGuiLayer`, `D3D9FrameHook` и `ScriptEngine`.
+- **RAII:** Lua-состояния, скрипты, потоки и локи очищаются автоматически; `ScriptEngine::ExecutionContextGuard` восстанавливает контекст скрипта/потока.
+- **Единая ответственность:** пути, логирование, Lua API, корутины, события, SCM-мост, ImGui и хуки кадров разделены по классам.
+
+## Сборка
+
+Требования: `x86_64-w64-mingw32-g++`, `x86_64-w64-mingw32-gcc`, host `gcc`, GNU `make`.
+
+```sh
+git clone --recursive https://github.com/0xcds4r/gtavcs20-moonloader.git
+cd gtavcs20-moonloader
+# или в существующем клоне:
+git submodule update --init --recursive
+
+make -j8
+make install GAME_DIR=/path/to/GTAVCS20
+```
+
+Makefile собирает статическую LuaJIT из `third_party/luajit` с `LUAJIT_ENABLE_FFI=1` и `LUAJIT_ENABLE_LUA52COMPAT`, компилирует ImGui из `third_party/imgui` и линкует всё в `moonloader.dll`. `make install` копирует `moonloader.dll` в `<game>/plugins/` и создаёт `<game>/scripts/`.
+
+GitHub Actions:
+
+- `build.yml` — сборка `moonloader.dll` на push/PR и публикация релизов с `plugins/moonloader.dll` и `scripts/*.lua` по тегам `v*`.
+- `update-include.yml` — ежечасное обновление submodule `include` до последней ветки `include` загрузчика.
+- В `gtavcs20-plugin-loader` workflow `sync-include.yml` синхронизирует `main/include/` в ветку `include`.
+
+## Установка
+
+1. Установите загрузчик плагинов `libmpg123-0.dll` (API v3, loader v0.5.17 или новее) в папку игры.
+2. Скопируйте `moonloader.dll` в `<game>/plugins/`.
+3. Положите `.lua` / `.luac` скрипты в `<game>/scripts/` (подпапки поддерживаются).
+4. Запустите игру и проверьте `<game>/scripts/moonloader.log`.
+
+## Минимальный скрипт
+
+```lua
+script_name("My Script")
+script_author("Me")
+script_version("1.0")
+
+function main()
+    print("Hello from VCS MoonLoader! " .. jit.version)
+    while true do
+        wait(1000)
+        local x, y, z = getPlayerPos()
+        if x then
+            print(string.format("player: %.1f %.1f %.1f", x, y, z))
+        end
+    end
+end
+```
+
+Примеры: `examples/hello.lua`, `examples/game_api.lua`, `examples/scm.lua`, `examples/imgui.lua`, `examples/ffi.lua`.
+
+## Поддерживаемый Lua API
+
+Метаданные: `script_name`, `script_author`, `script_authors`, `script_version`, `script_version_number`, `script_description`, `script_dependencies`, `script_moonloader`, `script_url`, `script_properties`.
+
+Ядро: `print(...)`, `wait(ms)`, `thisScript()`, `reloadScripts()`, `addEventHandler(event, fn)`, `getTickCount()`, `isKeyDown(vk)`, `isPlayerPlaying()`, `getPlayerPos()`, `getPlayerPed()`.
+
+LuaJIT: модули `jit`, `bit`, `ffi` уже загружены; `require("ffi")` работает для вызова Win32/игровых функций и описания структур.
+
+Библиотеки:
+
+- `script.load(file)`, `script.find(name)`, `script.list()`, `script.get(id)`, `script.this`
+- `lua_thread.create(fn, ...)` (у потока есть `status()` и `terminate()`)
+- `inicfg.load([defaultTable], [file])`, `inicfg.save(table, [file])` — файлы в `scripts/config/`
+- `memory.read(address, size)`, `memory.write(address, value, size, [unprotect])`, `getint8/16/32`, `setint8/16/32`, `getfloat`, `setfloat`
+- `game.isPlayerPlaying()`, `game.getPlayerPos()`, `game.getPlayerPed()`, `game.print(...)`
+- MoonLoader-style игровое API (полный список player/char/car — в разделе возможностей выше)
+- Все SCM-команды глобально и в `scm.*` (`create_car(...)`, `scm.wait(...)`).
+
+### Вариативные SCM-команды
+
+```lua
+-- label — смещение SCM-байткода (например, метка main.scm).
+start_new_script(label, arg1, arg2, ...)       -- 0x0024, терминатор 0x00 добавляется сам
+
+call(argsCount, outCount, localsBaseIndex, label, arg1, arg2, ...)       -- 0x037B
+call_not(argsCount, outCount, localsBaseIndex, label, arg1, arg2, ...)   -- 0x037A
+```
+
+`argsCount` должен совпадать с числом оставшихся аргументов. Lua-числа кодируются как 32-битные целые, если они целые и входят в signed 32-bit, иначе как 32-битные float. `scm.int(value)` и `scm.float(value)` задают тип принудительно (например `scm.float(1.0)`); строки кодируются как SCM-строки, булевы — как 0/1. `scm.script_space()` возвращает `baseAddress, size` области скриптов, пока SCM VM доступна (`nil` в главном меню до загрузки сохранения).
+
+### ImGui API
+
+Колбэк регистрируется один раз и вызывается каждый кадр в D3D9 `EndScene`:
+
+```lua
+imgui.on_draw(function()
+    if imgui.begin_window("Demo", imgui.window_flags.always_auto_resize) then
+        imgui.text("Hello from ImGui")
+        local value, changed = imgui.slider_float("Value", value or 0.0, 0.0, 10.0)
+        if imgui.button("Click") then
+            print("clicked")
+        end
+        imgui.end_window()
+    end
+end)
+```
+
+Функции: `imgui.on_draw(fn)`, `imgui.clear_draw()`, `imgui.is_ready()`, `imgui.begin_window(title, [flags])`, `imgui.end_window()`, `imgui.text(text)`, `imgui.text_colored(text, r, g, b, [a])`, `imgui.text_wrapped(text)`, `imgui.bullet()`, `imgui.bullet_text(text)`, `imgui.separator()`, `imgui.spacing()`, `imgui.new_line()`, `imgui.same_line([offset])`, `imgui.button(label)`, `imgui.small_button(label)`, `imgui.checkbox(label, value)`, `imgui.slider_float(label, value, min, max, [format])`, `imgui.slider_int(label, value, min, max)`, `imgui.drag_float(label, value, speed, [min], [max])`, `imgui.drag_int(label, value, speed, [min], [max])`, `imgui.input_text(label, value, [maxLen])`, `imgui.input_multiline(label, value, [maxLen], [w], [h])`, `imgui.input_int(label, value)`, `imgui.input_float(label, value)`, `imgui.combo(label, currentIndex, items)`, `imgui.progress_bar(fraction, [w], [h], [overlay])`, `imgui.collapsing_header(label)`, `imgui.tree_node(label)`, `imgui.tree_pop()`, `imgui.begin_child(id, [w], [h], [border])`, `imgui.end_child()`, `imgui.begin_tab_bar(id)`, `imgui.end_tab_bar()`, `imgui.begin_tab_item(label)`, `imgui.end_tab_item()`, `imgui.begin_group()`, `imgui.end_group()`, `imgui.set_next_window_pos(x, y, [cond])`, `imgui.set_next_window_size(w, h, [cond])`, `imgui.set_next_window_collapsed(bool, [cond])`, `imgui.get_window_pos()`, `imgui.get_window_size()`, `imgui.calc_text_size(text)`, `imgui.is_item_hovered()`, `imgui.is_item_clicked([button])`, `imgui.color_edit3(label, r, g, b)`, `imgui.push_item_width(width)`, `imgui.pop_item_width()`, `imgui.get_io()`. Константы — в `imgui.window_flags` и `imgui.cond`.
+
+Функции ImGui (кроме `on_draw`, `clear_draw`, `is_ready`) можно вызывать только внутри `on_draw`. Колбэк работает на render-потоке; `wait()` в нём использовать нельзя.
+
+## Встроенная консоль (F1)
+
+Нажмите **F1** в главном меню или в игре. Пока консоль открыта, ввод мыши и клавиатуры перехватывается; DirectInput, недавний возврат курсора и клиппинг курсора нейтрализуются, чтобы курсор двигался свободно. После закрытия ввод возвращается игре.
+
+Три вкладки:
+
+- **Console** — цветной лог с переносами строк, копированием, Clear / Copy output / Help, ввод команд с **Tab** автодополнением и историей **Up/Down**.
+- **Scripts** — таблица загруженных скриптов (ID, имя, статус, файл) с Pause / Resume / Reload / Unload / Edit / Delete, рекурсивный список файлов скриптов с Edit, Load / Reload и Delete, фильтры, Reload all и диалог New Script. Двойной клик открывает файл в редакторе.
+- **Editor** — встроенный Lua-редактор файлов в `scripts/`: вкладки файлов, номера строк, подсветка синтаксиса, текущей/ошибочной строки, направляющие отступов, парные скобки и `end`, автосохранение черновиков с восстановлением, моноширинный шрифт. Панель: **Save** (неактивна без изменений, Ctrl+S), **Save & Reload** (Ctrl+Enter, проверяет синтаксис перед сохранением/перезагрузкой), **Reload from disk** и **Close** (подтверждение при несохранённых изменениях). Редактирование: автоотступ, Tab/Shift+Tab для блока, Ctrl+/ комментарий, автопарные скобки/кавычки, undo/redo (Ctrl+Z/Ctrl+Y), Ctrl+колесо — зум, горизонтальная прокрутка. Навигация: Find (Ctrl+F), Find & Replace (Ctrl+H), Go to line (Ctrl+G), Ln/Col в статус-баре, автодополнение API MoonLoader при вводе или Ctrl+Space. Ошибки синтаксиса показываются красной меткой в gutter, подсветкой строки и панелью диагностики с номером строки; закрытие консоли по F1 с изменениями спрашивает, сохранить или сбросить.
+
+### Команды консоли
+
+`help` или `help <command>` покажет подробности. Категории:
+
+- **Общие:** `help` (`?`), `commands [filter]`, `clear` (`cls`), `echo <text...>`, `close`, `version`, `status`, `tab <console|scripts|editor>`, `fps`
+- **Скрипты:** `script` (`scripts`) с подкомандами `list`, `info <name|id>`, `load <file>`, `reload [name|id|all]`, `unload <name|id>`, `pause <name|id>`, `resume <name|id>`, `edit [file|name]`, `files [filter]`, `new <file>`, `dir`, `save`, `delete <file>`; также `reload`, `unload`, `pause`, `resume`
+- **Редактор:** `edit [file|name]`, `cat <file>`
+- **Отладка:** `player` (адрес педа, script handle и координаты), `mem` (`memory`) с `read`, `write`, `i8`, `i16`, `i32`, `u32`, `f32`, `f64`; `scm` (статус runtime/script space); `lua <code>` (постоянный LuaJIT-интерпретатор, `lua =1+2` возвращает значение, `print` идёт в консоль); `log` (`tail [n]`, `path`, `clear`)
+
+Из скриптов доступно API консоли: `console.exec(command) -> ok, output`, `console.open()`, `console.close()`, `console.is_open()`, `console.clear()`, `console.print(...)`.
+
+## Замечания и ограничения
+
+- `start_new_script`, `call` и `call_not` работают с метками SCM-байткода в script space; используйте `scm.script_space()` или метки из `main.scm`. Все 1314 SCM-команд VCS доступны и кодируют операнды нативно.
+- В `onExitScript` / `onQuitGame` нельзя делать yield через `wait()` — состояние скрипта завершается. В остальных событиях и `main()` `wait()` разрешён.
+- `getPlayerPos()` / `getPlayerPed()` возвращают данные только в игре (в главном меню педа игрока может ещё не быть).
+- ImGui рисуется оверлеем в `EndScene`; сообщения мыши и клавиатуры перехватываются, только пока окно ImGui хочет capture. В остальное время ввод игры работает как обычно.
+- Ошибки скриптов во время выполнения пишутся в `scripts/moonloader.log` и не завершают игру.
+
+## Сторонние компоненты
+
+- LuaJIT 2.1 (MIT) — `third_party/luajit/`.
+- Dear ImGui 1.92 (MIT) — `third_party/imgui/`.
+- Заголовки загрузчика в `include/` — ветка `include` submodule gtavcs20-plugin-loader (включён только этот каталог; API v3).
