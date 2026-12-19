@@ -693,7 +693,7 @@ void RegisterGeneralCommands(Console& console)
     console.RegisterCommand("version", "", "Show MoonLoader, LuaJIT and ImGui versions", "General",
         [](Console& c, const Console::Args&) {
             c.Print("MoonLoader for GTA Vice City Stories 20th Anniversary Edition");
-            c.Print("  MoonLoader: 1.5.28");
+            c.Print("  MoonLoader: 1.5.29");
             c.Print("  LuaJIT: " + std::string(LUAJIT_VERSION) + " (JIT + FFI)");
             c.Print("  Dear ImGui: " + std::string(IMGUI_VERSION));
             c.Print("  Loader API: v3");

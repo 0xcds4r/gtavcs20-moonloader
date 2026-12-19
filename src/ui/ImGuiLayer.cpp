@@ -182,11 +182,11 @@ void ImGuiLayer::RenderFrame(const std::function<void()>& drawCallback, bool cap
         return;
     }
 
-    if (hudCache_ && hudCache_->count > 0) {
-        ImGui_ImplDX9_RenderDrawData(&hudCache_->data);
-    }
     if (current && current->Valid) {
         ImGui_ImplDX9_RenderDrawData(current);
+    }
+    if (hudCache_ && hudCache_->count > 0) {
+        ImGui_ImplDX9_RenderDrawData(&hudCache_->data);
     }
 }
 
