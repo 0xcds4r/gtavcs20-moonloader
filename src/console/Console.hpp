@@ -135,6 +135,8 @@ private:
     void CloseEditorTab(int index);
     void RequestCloseEditorTab(int index);
     void RequestReloadFromDisk(int index);
+    void RequestDeleteFile(const std::string& fullPath);
+    void DeleteScriptFile(const std::string& fullPath);
     void DoReloadFromDisk(int index);
     void RenderFindBar(CodeEditor& editor);
     void RenderEditorDiagnostics(CodeEditor& editor);
@@ -205,9 +207,10 @@ private:
     bool gotoFocus_ = false;
     char gotoInput_[32] = {};
 
-    enum class ConfirmAction { None, CloseConsole, CloseEditorTab, ReloadFromDisk };
+    enum class ConfirmAction { None, CloseConsole, CloseEditorTab, ReloadFromDisk, DeleteScript };
     ConfirmAction confirmAction_ = ConfirmAction::None;
     int confirmEditorIndex_ = -1;
+    std::string confirmFilePath_;
     bool confirmPopupRequested_ = false;
 
     std::string lastRawLine_;

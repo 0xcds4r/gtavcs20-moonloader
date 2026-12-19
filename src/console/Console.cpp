@@ -1496,6 +1496,45 @@ void Console::DoReloadFromDisk(int index)
     filesDirty_ = true;
 }
 
+void Console::RequestDeleteFile(const std::string& fullPath)
+{
+    if (fullPath.empty()) return;
+    confirmAction_ = ConfirmAction::DeleteScript;
+    confirmFilePath_ = fullPath;
+    confirmEditorIndex_ = -1;
+    confirmPopupRequested_ = true;
+}
+
+void Console::DeleteScriptFile(const std::string& fullPath)
+{
+    if (fullPath.empty()) return;
+    std::string relative = RelativePathFor(fullPath);
+    for (LuaScript* script : engine_.GetScripts()) {
+        if (script && fs::EqualsIgnoreCase(script->Path(), fullPath)) {
+            engine_.UnloadScript(fullPath);
+            Print("Unloaded script " + script->Name(), ConsoleLevel::Success);
+            selectedScriptId_ = 0;
+            break;
+        }
+    }
+    for (int i = static_cast<int>(editors_.size()) - 1; i >= 0; --i) {
+        if (editors_[static_cast<size_t>(i)] &&
+            fs::EqualsIgnoreCase(editors_[static_cast<size_t>(i)]->Path(), fullPath)) {
+            CloseEditorTab(i);
+        }
+    }
+    std::string draftPath = DraftPathFor(fullPath);
+    DeleteFileA(draftPath.c_str());
+    if (DeleteFileA(fullPath.c_str())) {
+        Print("Deleted " + relative, ConsoleLevel::Success);
+        filesDirty_ = true;
+        if (fs::EqualsIgnoreCase(selectedFile_, fullPath)) selectedFile_.clear();
+        RefreshFiles();
+    } else {
+        Print("delete failed: " + relative, ConsoleLevel::Error);
+    }
+}
+
 void Console::RenderScriptsTab()
 {
     if (filesDirty_) RefreshFiles();
@@ -1645,7 +1684,8 @@ void Console::RenderScriptsTab()
                         cardW * 0.30f);
             const char* pauseLabel = selected->IsPaused() ? "Resume" : "Pause";
             float total = ButtonTextWidth(pauseLabel) + 6.0f + ButtonTextWidth("Reload") +
-                          6.0f + ButtonTextWidth("Unload") + 6.0f + ButtonTextWidth("Edit");
+                          6.0f + ButtonTextWidth("Unload") + 6.0f + ButtonTextWidth("Edit") +
+                          6.0f + ButtonTextWidth("Delete");
             ImVec2 bp(cardPos.x + cardW - 8.0f - total, footerY + (footerH - ImGui::GetFrameHeight()) * 0.5f);
             ImGui::SetCursorScreenPos(bp);
             if (AccentButton(pauseLabel)) {
@@ -1673,6 +1713,8 @@ void Console::RenderScriptsTab()
             }
             ImGui::SameLine(0.0f, 6.0f);
             if (AccentButton("Edit")) OpenEditorInternal(selected->Path());
+            ImGui::SameLine(0.0f, 6.0f);
+            if (DangerButton("Delete")) RequestDeleteFile(selected->Path());
         } else {
             dl->AddText(ImVec2(cardPos.x + 12.0f, footTextY), U32(kColDim), "No script selected");
         }
@@ -1760,19 +1802,23 @@ void Console::RenderScriptsTab()
         dl->AddLine(ImVec2(cardPos.x, footerY), ImVec2(cardPos.x + cardW, footerY), U32(kColLine), 1.0f);
         bool hasFile = !selectedFile_.empty() && fs::Exists(selectedFile_);
         float footTextY = footerY + (footerH - ImGui::GetTextLineHeight()) * 0.5f;
+        float btnTotal = ButtonTextWidth("Edit") + 6.0f + ButtonTextWidth("Load / Reload") +
+                         6.0f + ButtonTextWidth("Delete");
         if (hasFile) {
             DrawRowText(dl, ImVec2(cardPos.x + 12.0f, footTextY), kColDim,
-                        fs::BaseName(selectedFile_).c_str(), cardW * 0.34f);
+                        fs::BaseName(selectedFile_).c_str(),
+                        std::max(cardW - 20.0f - btnTotal - 12.0f, 40.0f));
         } else {
             dl->AddText(ImVec2(cardPos.x + 12.0f, footTextY), U32(kColDim), "No file selected");
         }
-        float btnTotal = ButtonTextWidth("Edit") + 6.0f + ButtonTextWidth("Load / Reload");
         ImVec2 bp(cardPos.x + cardW - 8.0f - btnTotal, footerY + (footerH - ImGui::GetFrameHeight()) * 0.5f);
         ImGui::SetCursorScreenPos(bp);
         if (!hasFile) ImGui::BeginDisabled();
         if (AccentButton("Edit")) editRequested = true;
         ImGui::SameLine(0.0f, 6.0f);
         if (AccentButton("Load / Reload", true)) loadRequested = true;
+        ImGui::SameLine(0.0f, 6.0f);
+        if (DangerButton("Delete")) RequestDeleteFile(selectedFile_);
         if (!hasFile) ImGui::EndDisabled();
 
         if (editRequested && hasFile) OpenEditorInternal(selectedFile_);
@@ -2132,6 +2178,26 @@ void Console::RenderConfirmModal()
                 confirmEditorIndex_ = -1;
                 ImGui::CloseCurrentPopup();
                 DoReloadFromDisk(index);
+            }
+        } else if (confirmAction_ == ConfirmAction::DeleteScript && !confirmFilePath_.empty()) {
+            ImGui::TextWrapped("Delete %s? This cannot be undone.", RelativePathFor(confirmFilePath_).c_str());
+            ImGui::Dummy(ImVec2(0.0f, 10.0f));
+            float w1 = ButtonTextWidth("Delete");
+            float w2 = ButtonTextWidth("Cancel");
+            ImGui::SameLine(std::max(ImGui::GetCursorPosX(),
+                                     ImGui::GetWindowWidth() - 18.0f - w2 - 8.0f - w1));
+            if (AccentButton("Cancel")) {
+                confirmFilePath_.clear();
+                cancel();
+            }
+            ImGui::SameLine(0.0f, 8.0f);
+            if (DangerButton("Delete")) {
+                std::string path = confirmFilePath_;
+                confirmFilePath_.clear();
+                confirmAction_ = ConfirmAction::None;
+                confirmEditorIndex_ = -1;
+                ImGui::CloseCurrentPopup();
+                DeleteScriptFile(path);
             }
         } else {
             cancel();
