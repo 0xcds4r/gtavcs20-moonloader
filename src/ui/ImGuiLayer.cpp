@@ -224,6 +224,29 @@ void ImGuiLayer::SetOverlayCapture(bool capture)
 
 namespace {
 
+wchar_t RussianCharFromScancode(UINT scancode, bool upper)
+{
+    struct KeyMap { UINT sc; wchar_t lower; };
+    static const KeyMap kMap[] = {
+        { 0x10, L'й' }, { 0x11, L'ц' }, { 0x12, L'у' }, { 0x13, L'к' }, { 0x14, L'е' },
+        { 0x15, L'н' }, { 0x16, L'г' }, { 0x17, L'ш' }, { 0x18, L'о' }, { 0x19, L'п' },
+        { 0x1A, L'х' }, { 0x1B, L'ъ' },
+        { 0x1E, L'ф' }, { 0x1F, L'ы' }, { 0x20, L'в' }, { 0x21, L'а' }, { 0x22, L'п' },
+        { 0x23, L'р' }, { 0x24, L'о' }, { 0x25, L'л' }, { 0x26, L'д' }, { 0x27, L'ж' },
+        { 0x28, L'э' }, { 0x29, L'ё' },
+        { 0x2C, L'я' }, { 0x2D, L'ч' }, { 0x2E, L'с' }, { 0x2F, L'м' }, { 0x30, L'и' },
+        { 0x31, L'т' }, { 0x32, L'ь' }, { 0x33, L'б' }, { 0x34, L'ю' }
+    };
+    for (const auto& key : kMap) {
+        if (key.sc == scancode) {
+            wchar_t ch = key.lower;
+            if (upper) ch = static_cast<wchar_t>(ch - L'а' + L'А');
+            return ch;
+        }
+    }
+    return 0;
+}
+
 void AddInputCharFromWin32(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
 {
     ImGuiIO& io = ImGui::GetIO();
@@ -232,22 +255,30 @@ void AddInputCharFromWin32(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam
             io.AddInputCharacter(static_cast<unsigned int>(wParam));
         return;
     }
+
+    // Wine converts Cyrillic letters to '?' when translating ANSI/Unicode messages
+    // (the game window uses a code page without Cyrillic). Recover the letter from
+    // the physical scancode using the standard Windows Russian layout.
+    const UINT scancode = static_cast<UINT>((lParam >> 16) & 0xFF);
+    wchar_t ch = (wParam > 0 && wParam <= 0xFFFF) ? static_cast<wchar_t>(wParam) : 0;
+    if (wParam == '?' && scancode) {
+        bool shift = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
+        bool caps = (GetKeyState(VK_CAPITAL) & 0x0001) != 0;
+        wchar_t ru = RussianCharFromScancode(scancode, shift != caps);
+        if (ru) ch = ru;
+    }
+
     if (IsWindowUnicode(hwnd)) {
-        if (wParam > 0 && wParam < 0x10000)
-            io.AddInputCharacterUTF16(static_cast<unsigned short>(wParam));
+        if (ch > 0)
+            io.AddInputCharacterUTF16(static_cast<unsigned short>(ch));
         return;
     }
 
-    // Non-Unicode (ANSI) game window: Wine may deliver UTF-16 directly, a byte in
-    // the ANSI code page, or a character from the active keyboard layout. Prefer
-    // translating the scancode with the current layout (handles Russian keyboard
-    // layouts even when the ANSI code page cannot represent Cyrillic).
-    if (wParam > 0xFF && wParam <= 0xFFFF) {
-        io.AddInputCharacterUTF16(static_cast<unsigned short>(wParam));
+    if (ch > 0x7F) {
+        io.AddInputCharacter(static_cast<unsigned int>(ch));
         return;
     }
 
-    UINT scancode = static_cast<UINT>((lParam >> 16) & 0xFF);
     HKL layout = GetKeyboardLayout(0);
     UINT vk = static_cast<UINT>(wParam);
     if (scancode) {
@@ -282,10 +313,8 @@ void AddInputCharFromWin32(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam
         io.AddInputCharacter(static_cast<unsigned int>(wch));
         return;
     }
-    if (wParam > 0 && wParam <= 0x10FFFF)
-        io.AddInputCharacter(static_cast<unsigned int>(wParam));
-}
-
+    if (ch > 0)
+        io.AddInputCharacter(static_cast<unsigned int>(ch));
 }
 
 LRESULT CALLBACK ImGuiLayer::HookedWndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
