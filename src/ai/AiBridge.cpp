@@ -32,7 +32,7 @@ namespace moonloader {
 
 namespace {
 
-constexpr const char* kBridgeVersion = "1.5.19";
+constexpr const char* kBridgeVersion = "1.5.20";
 constexpr uint16_t kDefaultPort = 38765;
 constexpr size_t kMaxBodySize = 4 * 1024 * 1024;
 
@@ -686,6 +686,31 @@ std::string AiBridge::LastVoiceText() const
     return result;
 }
 
+bool AiBridge::SubmitTextMessage(const std::string& text)
+{
+    std::string trimmed = Trim(text);
+    if (trimmed.empty()) return false;
+    EnterCriticalSection(&logLock_);
+    textQueue_.push_back(trimmed);
+    while (textQueue_.size() > 64) textQueue_.pop_front();
+    LeaveCriticalSection(&logLock_);
+    console_.Print("[Text] " + trimmed, ConsoleLevel::Output);
+    return true;
+}
+
+bool AiBridge::PopTextMessage(std::string& out)
+{
+    EnterCriticalSection(&logLock_);
+    if (textQueue_.empty()) {
+        LeaveCriticalSection(&logLock_);
+        return false;
+    }
+    out = textQueue_.front();
+    textQueue_.pop_front();
+    LeaveCriticalSection(&logLock_);
+    return true;
+}
+
 bool AiBridge::RequestScreenshot(std::vector<uint8_t>& png, std::string& error)
 {
     EnterCriticalSection(&shotLock_);
@@ -785,6 +810,8 @@ void AiBridge::HandleClient(uintptr_t clientRaw)
             "\"GET /api/screenshot\":\"return current frame as PNG\","
             "\"POST /api/console/open|close\":\"open/close F1 console\","
             "\"POST /api/console/print\":\"append text to the console log\","
+            "\"POST /api/assistant/text\":\"send a text message to the connected AI (Live Edit input)\","
+            "\"GET /api/assistant/next\":\"pop next queued text message for the voice/text AI bridge\","
             "\"GET /api/mic/status\":\"microphone listening state, level, duration\","
             "\"POST /api/mic/start|stop\":\"toggle microphone capture\","
             "\"GET /api/mic/latest.wav?seconds=10\":\"last N seconds of 16 kHz mono PCM WAV\","
@@ -1078,6 +1105,26 @@ void AiBridge::HandleClient(uintptr_t clientRaw)
         }
         SendJson(client, 200, "OK", std::string("{\"ok\":") + (ok ? "true" : "false") +
                               ",\"output\":" + JsonString(output) + "}");
+        return;
+    }
+
+    if (request.method == "POST" && path == "/api/assistant/text") {
+        std::string text = request.body.empty() ? QueryParam(request.query, "text") : request.body;
+        if (!SubmitTextMessage(text)) {
+            SendError(client, 400, "Bad Request", "text is empty");
+            return;
+        }
+        SendJson(client, 200, "OK", "{\"ok\":true}");
+        return;
+    }
+
+    if (request.method == "GET" && path == "/api/assistant/next") {
+        std::string text;
+        if (PopTextMessage(text)) {
+            SendJson(client, 200, "OK", std::string("{\"ok\":true,\"text\":") + JsonString(text) + "}");
+        } else {
+            SendJson(client, 200, "OK", "{\"ok\":true,\"text\":null}");
+        }
         return;
     }
 

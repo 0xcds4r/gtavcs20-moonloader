@@ -1647,6 +1647,25 @@ void Console::RenderScriptsTab()
 
     ImGui::Dummy(ImVec2(0.0f, 10.0f));
 
+    {
+        float sendWidth = ButtonTextWidth("Send");
+        float inputWidth = std::max(80.0f, ImGui::GetContentRegionAvail().x - sendWidth - 8.0f);
+        ImGui::SetNextItemWidth(inputWidth);
+        bool submit = ImGui::InputTextWithHint("##live_text_prompt", "Write to AI by text...",
+                                                livePrompt_, sizeof(livePrompt_),
+                                                ImGuiInputTextFlags_EnterReturnsTrue);
+        ImGui::SameLine(0.0f, 8.0f);
+        if (AccentButton("Send", true)) submit = true;
+        if (submit) {
+            std::string text = TrimText(livePrompt_);
+            if (!text.empty()) {
+                if (!ai_->SubmitTextMessage(text)) Print("Text message is empty", ConsoleLevel::Warning);
+            }
+            livePrompt_[0] = '\0';
+        }
+    }
+    ImGui::Dummy(ImVec2(0.0f, 10.0f));
+
     float totalWidth = ImGui::GetContentRegionAvail().x;
     float cardHeight = ImGui::GetContentRegionAvail().y;
     if (cardHeight < 120.0f) cardHeight = 120.0f;

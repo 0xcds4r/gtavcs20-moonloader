@@ -262,6 +262,7 @@ curl http://127.0.0.1:38765/api/screenshot -o screenshot.png
 - `GET /api/screenshot` — текущий кадр в PNG (игра + ImGui-оверлей).
 - `POST /api/console/open`, `POST /api/console/close`.
 - `POST /api/console/print` — добавить текст в лог консоли.
+- `POST /api/assistant/text` — отправить текст ИИ (поле ввода в Live Edit); `GET /api/assistant/next` — получить следующее сообщение.
 - `GET /api/mic/status` — состояние микрофона, уровень, длительность и устройство.
 - `POST /api/mic/start`, `POST /api/mic/stop`, `POST /api/mic/enable?on=1|0` — управление захватом микрофона.
 - `GET /api/mic/latest.wav?seconds=10` — последние N секунд (до 30) в WAV 16 кГц моно 16-bit PCM.

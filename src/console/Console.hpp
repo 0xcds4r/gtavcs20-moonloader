@@ -223,6 +223,7 @@ private:
     std::string lastRawLine_;
     AiBridge* ai_ = nullptr;
     uint64_t bridgeUrlCopiedAt_ = 0;
+    char livePrompt_[512] = {};
 
     float lastFps_ = 0.0f;
 };

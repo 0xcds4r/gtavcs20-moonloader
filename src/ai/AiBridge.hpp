@@ -49,6 +49,8 @@ public:
     Microphone::Status GetMicrophoneStatus() const { return mic_.GetStatus(); }
     std::string LastVoiceText() const;
     bool IsSpeakerPlaying() const { return speaker_.IsPlaying(); }
+    bool SubmitTextMessage(const std::string& text);
+    bool PopTextMessage(std::string& out);
 
 private:
     static DWORD WINAPI WorkerProc(LPVOID param);
@@ -78,6 +80,7 @@ private:
     std::deque<RequestLogEntry> requests_;
     uint64_t totalRequests_ = 0;
     std::string lastVoiceText_;
+    std::deque<std::string> textQueue_;
     Microphone mic_;
     Speaker speaker_;
 };
