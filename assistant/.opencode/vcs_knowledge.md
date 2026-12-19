@@ -176,7 +176,8 @@ end
 - `isMouseButtonDown(btn)` / `isMouseButtonPressed(btn)`: btn = 0/"left", 1/"right", 2/"middle".
 - `getMousePos()` -> x, y в координатах клиентской области окна игры; `setMousePos(x, y)` -> bool.
 - `setCursorVisible(true/false)`, `isCursorVisible()` -> bool.
-- Внутри `imgui.on_draw` дополнительно: `local io = imgui.get_io()` -> `io.mouse_pos {x,y}`, `io.mouse_down {left,right,middle}`, `io.mouse_wheel`, `io.display_size {w,h}`, `io.want_capture_mouse`, `io.want_capture_keyboard`.
+- Внутри `imgui.on_draw` дополнительно: `local io = imgui.get_io()` -> `io.mouse_pos {x,y}`, `io.mouse_down {left,right,middle}`, `io.mouse_clicked {left,right,middle}`, `io.mouse_released {left,right,middle}`, `io.mouse_wheel`, `io.display_size {w,h}`, `io.want_capture_mouse`, `io.want_capture_keyboard`.
+- Отрисовка поверх экрана: `imgui.draw_line/rect/rect_filled/rect_filled_gradient/circle/circle_filled/ellipse/ellipse_filled/arc/triangle/triangle_filled/quad_filled/polyline/convex_poly_filled/ngon/ngon_filled/bezier_cubic/bezier_quadratic/text/text_centered`, `imgui.push_clip_rect/pop_clip_rect`, `imgui.measure_text`.
 - Управление персонажем: `set_player_control(playerChar, 0/1)`.
 
 ## Расширенный memory API (v1.6.1+)

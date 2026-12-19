@@ -12,6 +12,7 @@ extern "C" {
 #include "imgui.h"
 
 #include <algorithm>
+#include <cfloat>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -97,6 +98,29 @@ void ImGuiBinder::Bind(lua_State* state, LuaScript& script)
     RegisterFunction(state, table, "push_item_width", &ImGuiBinder::PushItemWidth, script);
     RegisterFunction(state, table, "pop_item_width", &ImGuiBinder::PopItemWidth, script);
     RegisterFunction(state, table, "get_io", &ImGuiBinder::GetIO, script);
+    RegisterFunction(state, table, "draw_line", &ImGuiBinder::DrawLine, script);
+    RegisterFunction(state, table, "draw_rect", &ImGuiBinder::DrawRect, script);
+    RegisterFunction(state, table, "draw_rect_filled", &ImGuiBinder::DrawRectFilled, script);
+    RegisterFunction(state, table, "draw_circle", &ImGuiBinder::DrawCircle, script);
+    RegisterFunction(state, table, "draw_circle_filled", &ImGuiBinder::DrawCircleFilled, script);
+    RegisterFunction(state, table, "draw_text", &ImGuiBinder::DrawLabel, script);
+    RegisterFunction(state, table, "draw_text_centered", &ImGuiBinder::DrawLabelCentered, script);
+    RegisterFunction(state, table, "draw_triangle", &ImGuiBinder::DrawTriangle, script);
+    RegisterFunction(state, table, "draw_triangle_filled", &ImGuiBinder::DrawTriangleFilled, script);
+    RegisterFunction(state, table, "draw_quad_filled", &ImGuiBinder::DrawQuadFilled, script);
+    RegisterFunction(state, table, "draw_rect_filled_gradient", &ImGuiBinder::DrawRectFilledGradient, script);
+    RegisterFunction(state, table, "draw_polyline", &ImGuiBinder::DrawPolyline, script);
+    RegisterFunction(state, table, "draw_convex_poly_filled", &ImGuiBinder::DrawConvexPolyFilled, script);
+    RegisterFunction(state, table, "draw_ngon", &ImGuiBinder::DrawNgon, script);
+    RegisterFunction(state, table, "draw_ngon_filled", &ImGuiBinder::DrawNgonFilled, script);
+    RegisterFunction(state, table, "draw_ellipse", &ImGuiBinder::DrawEllipse, script);
+    RegisterFunction(state, table, "draw_ellipse_filled", &ImGuiBinder::DrawEllipseFilled, script);
+    RegisterFunction(state, table, "draw_arc", &ImGuiBinder::DrawArc, script);
+    RegisterFunction(state, table, "draw_bezier_cubic", &ImGuiBinder::DrawBezierCubic, script);
+    RegisterFunction(state, table, "draw_bezier_quadratic", &ImGuiBinder::DrawBezierQuadratic, script);
+    RegisterFunction(state, table, "push_clip_rect", &ImGuiBinder::PushClipRect, script);
+    RegisterFunction(state, table, "pop_clip_rect", &ImGuiBinder::PopClipRect, script);
+    RegisterFunction(state, table, "measure_text", &ImGuiBinder::MeasureText, script);
 
     // Window flags and condition constants.
     lua_newtable(state);
@@ -589,6 +613,18 @@ int ImGuiBinder::GetIO(lua_State* state)
     lua_pushboolean(state, io.MouseDown[2] ? 1 : 0); lua_setfield(state, -2, "middle");
     lua_setfield(state, table, "mouse_down");
 
+    lua_newtable(state);
+    lua_pushboolean(state, ImGui::IsMouseClicked(ImGuiMouseButton_Left) ? 1 : 0); lua_setfield(state, -2, "left");
+    lua_pushboolean(state, ImGui::IsMouseClicked(ImGuiMouseButton_Right) ? 1 : 0); lua_setfield(state, -2, "right");
+    lua_pushboolean(state, ImGui::IsMouseClicked(ImGuiMouseButton_Middle) ? 1 : 0); lua_setfield(state, -2, "middle");
+    lua_setfield(state, table, "mouse_clicked");
+
+    lua_newtable(state);
+    lua_pushboolean(state, ImGui::IsMouseReleased(ImGuiMouseButton_Left) ? 1 : 0); lua_setfield(state, -2, "left");
+    lua_pushboolean(state, ImGui::IsMouseReleased(ImGuiMouseButton_Right) ? 1 : 0); lua_setfield(state, -2, "right");
+    lua_pushboolean(state, ImGui::IsMouseReleased(ImGuiMouseButton_Middle) ? 1 : 0); lua_setfield(state, -2, "middle");
+    lua_setfield(state, table, "mouse_released");
+
     lua_pushnumber(state, io.MouseWheel); lua_setfield(state, table, "mouse_wheel");
     lua_pushnumber(state, io.DeltaTime); lua_setfield(state, table, "delta_time");
     lua_pushboolean(state, io.WantCaptureMouse ? 1 : 0); lua_setfield(state, table, "want_capture_mouse");
@@ -600,6 +636,365 @@ int ImGuiBinder::GetIO(lua_State* state)
     lua_setfield(state, table, "display_size");
 
     return 1;
+}
+
+
+namespace {
+ImU32 ReadDrawColor(lua_State* state, int index)
+{
+    float r = static_cast<float>(luaL_optnumber(state, index, 1.0));
+    float g = static_cast<float>(luaL_optnumber(state, index + 1, 1.0));
+    float b = static_cast<float>(luaL_optnumber(state, index + 2, 1.0));
+    float a = static_cast<float>(luaL_optnumber(state, index + 3, 1.0));
+    return ImGui::ColorConvertFloat4ToU32(ImVec4(r, g, b, a));
+}
+}
+
+int ImGuiBinder::DrawLine(lua_State* state)
+{
+    RequireFrame(state);
+    float x1 = static_cast<float>(luaL_checknumber(state, 1));
+    float y1 = static_cast<float>(luaL_checknumber(state, 2));
+    float x2 = static_cast<float>(luaL_checknumber(state, 3));
+    float y2 = static_cast<float>(luaL_checknumber(state, 4));
+    ImU32 col = ReadDrawColor(state, 5);
+    float thickness = static_cast<float>(luaL_optnumber(state, 9, 1.0));
+    ImGui::GetForegroundDrawList()->AddLine(ImVec2(x1, y1), ImVec2(x2, y2), col, thickness);
+    return 0;
+}
+
+int ImGuiBinder::DrawRect(lua_State* state)
+{
+    RequireFrame(state);
+    float x = static_cast<float>(luaL_checknumber(state, 1));
+    float y = static_cast<float>(luaL_checknumber(state, 2));
+    float w = static_cast<float>(luaL_checknumber(state, 3));
+    float h = static_cast<float>(luaL_checknumber(state, 4));
+    ImU32 col = ReadDrawColor(state, 5);
+    float thickness = static_cast<float>(luaL_optnumber(state, 9, 1.0));
+    float rounding = static_cast<float>(luaL_optnumber(state, 10, 0.0));
+    ImGui::GetForegroundDrawList()->AddRect(ImVec2(x, y), ImVec2(x + w, y + h), col, rounding, 0, thickness);
+    return 0;
+}
+
+int ImGuiBinder::DrawRectFilled(lua_State* state)
+{
+    RequireFrame(state);
+    float x = static_cast<float>(luaL_checknumber(state, 1));
+    float y = static_cast<float>(luaL_checknumber(state, 2));
+    float w = static_cast<float>(luaL_checknumber(state, 3));
+    float h = static_cast<float>(luaL_checknumber(state, 4));
+    ImU32 col = ReadDrawColor(state, 5);
+    float rounding = static_cast<float>(luaL_optnumber(state, 9, 0.0));
+    ImGui::GetForegroundDrawList()->AddRectFilled(ImVec2(x, y), ImVec2(x + w, y + h), col, rounding);
+    return 0;
+}
+
+int ImGuiBinder::DrawCircle(lua_State* state)
+{
+    RequireFrame(state);
+    float x = static_cast<float>(luaL_checknumber(state, 1));
+    float y = static_cast<float>(luaL_checknumber(state, 2));
+    float radius = static_cast<float>(luaL_checknumber(state, 3));
+    ImU32 col = ReadDrawColor(state, 4);
+    float thickness = static_cast<float>(luaL_optnumber(state, 8, 1.0));
+    ImGui::GetForegroundDrawList()->AddCircle(ImVec2(x, y), radius, col, 0, thickness);
+    return 0;
+}
+
+int ImGuiBinder::DrawCircleFilled(lua_State* state)
+{
+    RequireFrame(state);
+    float x = static_cast<float>(luaL_checknumber(state, 1));
+    float y = static_cast<float>(luaL_checknumber(state, 2));
+    float radius = static_cast<float>(luaL_checknumber(state, 3));
+    ImU32 col = ReadDrawColor(state, 4);
+    ImGui::GetForegroundDrawList()->AddCircleFilled(ImVec2(x, y), radius, col, 0);
+    return 0;
+}
+
+int ImGuiBinder::DrawLabel(lua_State* state)
+{
+    RequireFrame(state);
+    float x = static_cast<float>(luaL_checknumber(state, 1));
+    float y = static_cast<float>(luaL_checknumber(state, 2));
+    const char* text = luaL_checkstring(state, 3);
+    ImU32 col = ReadDrawColor(state, 4);
+    float size = static_cast<float>(luaL_optnumber(state, 8, ImGui::GetFontSize()));
+    ImGui::GetForegroundDrawList()->AddText(ImGui::GetFont(), size, ImVec2(x, y), col, text);
+    return 0;
+}
+
+int ImGuiBinder::DrawLabelCentered(lua_State* state)
+{
+    RequireFrame(state);
+    float cx = static_cast<float>(luaL_checknumber(state, 1));
+    float cy = static_cast<float>(luaL_checknumber(state, 2));
+    const char* text = luaL_checkstring(state, 3);
+    ImU32 col = ReadDrawColor(state, 4);
+    float size = static_cast<float>(luaL_optnumber(state, 8, ImGui::GetFontSize()));
+    ImFont* font = ImGui::GetFont();
+    ImVec2 ts = font ? font->CalcTextSizeA(size, FLT_MAX, 0.0f, text) : ImVec2(0, 0);
+    ImGui::GetForegroundDrawList()->AddText(font, size, ImVec2(cx - ts.x * 0.5f, cy - ts.y * 0.5f), col, text);
+    return 0;
+}
+
+int ImGuiBinder::DrawTriangleFilled(lua_State* state)
+{
+    RequireFrame(state);
+    float x1 = static_cast<float>(luaL_checknumber(state, 1));
+    float y1 = static_cast<float>(luaL_checknumber(state, 2));
+    float x2 = static_cast<float>(luaL_checknumber(state, 3));
+    float y2 = static_cast<float>(luaL_checknumber(state, 4));
+    float x3 = static_cast<float>(luaL_checknumber(state, 5));
+    float y3 = static_cast<float>(luaL_checknumber(state, 6));
+    ImU32 col = ReadDrawColor(state, 7);
+    ImGui::GetForegroundDrawList()->AddTriangleFilled(ImVec2(x1, y1), ImVec2(x2, y2), ImVec2(x3, y3), col);
+    return 0;
+}
+
+
+namespace {
+std::vector<ImVec2> ReadPointList(lua_State* state, int index, int& outColorIndex)
+{
+    std::vector<ImVec2> pts;
+    if (!lua_istable(state, index)) {
+        outColorIndex = index + 1;
+        return pts;
+    }
+    int n = static_cast<int>(lua_objlen(state, index));
+    pts.reserve(static_cast<size_t>(n));
+    for (int i = 1; i <= n; ++i) {
+        lua_rawgeti(state, index, i);
+        float x = 0.0f, y = 0.0f;
+        if (lua_istable(state, -1)) {
+            lua_rawgeti(state, -1, 1);
+            x = static_cast<float>(lua_tonumber(state, -1));
+            lua_pop(state, 1);
+            lua_rawgeti(state, -1, 2);
+            y = static_cast<float>(lua_tonumber(state, -1));
+            lua_pop(state, 1);
+        }
+        lua_pop(state, 1);
+        pts.emplace_back(x, y);
+    }
+    outColorIndex = index + 1;
+    return pts;
+}
+}
+
+int ImGuiBinder::DrawTriangle(lua_State* state)
+{
+    RequireFrame(state);
+    float x1 = static_cast<float>(luaL_checknumber(state, 1));
+    float y1 = static_cast<float>(luaL_checknumber(state, 2));
+    float x2 = static_cast<float>(luaL_checknumber(state, 3));
+    float y2 = static_cast<float>(luaL_checknumber(state, 4));
+    float x3 = static_cast<float>(luaL_checknumber(state, 5));
+    float y3 = static_cast<float>(luaL_checknumber(state, 6));
+    ImU32 col = ReadDrawColor(state, 7);
+    float thickness = static_cast<float>(luaL_optnumber(state, 11, 1.0));
+    ImGui::GetForegroundDrawList()->AddTriangle(ImVec2(x1, y1), ImVec2(x2, y2), ImVec2(x3, y3), col, thickness);
+    return 0;
+}
+
+int ImGuiBinder::DrawQuadFilled(lua_State* state)
+{
+    RequireFrame(state);
+    float x1 = static_cast<float>(luaL_checknumber(state, 1));
+    float y1 = static_cast<float>(luaL_checknumber(state, 2));
+    float x2 = static_cast<float>(luaL_checknumber(state, 3));
+    float y2 = static_cast<float>(luaL_checknumber(state, 4));
+    float x3 = static_cast<float>(luaL_checknumber(state, 5));
+    float y3 = static_cast<float>(luaL_checknumber(state, 6));
+    float x4 = static_cast<float>(luaL_checknumber(state, 7));
+    float y4 = static_cast<float>(luaL_checknumber(state, 8));
+    ImU32 col = ReadDrawColor(state, 9);
+    ImGui::GetForegroundDrawList()->AddQuadFilled(ImVec2(x1, y1), ImVec2(x2, y2), ImVec2(x3, y3), ImVec2(x4, y4), col);
+    return 0;
+}
+
+int ImGuiBinder::DrawRectFilledGradient(lua_State* state)
+{
+    RequireFrame(state);
+    float x = static_cast<float>(luaL_checknumber(state, 1));
+    float y = static_cast<float>(luaL_checknumber(state, 2));
+    float w = static_cast<float>(luaL_checknumber(state, 3));
+    float h = static_cast<float>(luaL_checknumber(state, 4));
+    ImU32 c1 = ReadDrawColor(state, 5);
+    ImU32 c2 = ReadDrawColor(state, 9);
+    bool vertical = lua_isnoneornil(state, 13) ? true : (lua_toboolean(state, 13) != 0);
+    ImDrawList* dl = ImGui::GetForegroundDrawList();
+    if (vertical) {
+        dl->AddRectFilledMultiColor(ImVec2(x, y), ImVec2(x + w, y + h), c1, c1, c2, c2);
+    } else {
+        dl->AddRectFilledMultiColor(ImVec2(x, y), ImVec2(x + w, y + h), c1, c2, c2, c1);
+    }
+    return 0;
+}
+
+int ImGuiBinder::DrawPolyline(lua_State* state)
+{
+    RequireFrame(state);
+    int colorIndex = 2;
+    std::vector<ImVec2> pts = ReadPointList(state, 1, colorIndex);
+    if (pts.size() < 2) return 0;
+    ImU32 col = ReadDrawColor(state, colorIndex);
+    float thickness = static_cast<float>(luaL_optnumber(state, colorIndex + 4, 1.0));
+    bool closed = lua_toboolean(state, colorIndex + 5) != 0;
+    ImGui::GetForegroundDrawList()->AddPolyline(pts.data(), static_cast<int>(pts.size()), col,
+        closed ? ImDrawFlags_Closed : ImDrawFlags_None, thickness);
+    return 0;
+}
+
+int ImGuiBinder::DrawConvexPolyFilled(lua_State* state)
+{
+    RequireFrame(state);
+    int colorIndex = 2;
+    std::vector<ImVec2> pts = ReadPointList(state, 1, colorIndex);
+    if (pts.size() < 3) return 0;
+    ImU32 col = ReadDrawColor(state, colorIndex);
+    ImGui::GetForegroundDrawList()->AddConvexPolyFilled(pts.data(), static_cast<int>(pts.size()), col);
+    return 0;
+}
+
+int ImGuiBinder::DrawNgon(lua_State* state)
+{
+    RequireFrame(state);
+    float cx = static_cast<float>(luaL_checknumber(state, 1));
+    float cy = static_cast<float>(luaL_checknumber(state, 2));
+    float radius = static_cast<float>(luaL_checknumber(state, 3));
+    int sides = static_cast<int>(luaL_checknumber(state, 4));
+    if (sides < 3) sides = 3;
+    ImU32 col = ReadDrawColor(state, 5);
+    float thickness = static_cast<float>(luaL_optnumber(state, 9, 1.0));
+    ImGui::GetForegroundDrawList()->AddNgon(ImVec2(cx, cy), radius, col, sides, thickness);
+    return 0;
+}
+
+int ImGuiBinder::DrawNgonFilled(lua_State* state)
+{
+    RequireFrame(state);
+    float cx = static_cast<float>(luaL_checknumber(state, 1));
+    float cy = static_cast<float>(luaL_checknumber(state, 2));
+    float radius = static_cast<float>(luaL_checknumber(state, 3));
+    int sides = static_cast<int>(luaL_checknumber(state, 4));
+    if (sides < 3) sides = 3;
+    ImU32 col = ReadDrawColor(state, 5);
+    ImGui::GetForegroundDrawList()->AddNgonFilled(ImVec2(cx, cy), radius, col, sides);
+    return 0;
+}
+
+int ImGuiBinder::DrawEllipse(lua_State* state)
+{
+    RequireFrame(state);
+    float cx = static_cast<float>(luaL_checknumber(state, 1));
+    float cy = static_cast<float>(luaL_checknumber(state, 2));
+    float rx = static_cast<float>(luaL_checknumber(state, 3));
+    float ry = static_cast<float>(luaL_checknumber(state, 4));
+    ImU32 col = ReadDrawColor(state, 5);
+    float thickness = static_cast<float>(luaL_optnumber(state, 9, 1.0));
+    float rotation = static_cast<float>(luaL_optnumber(state, 10, 0.0));
+    int segments = static_cast<int>(luaL_optnumber(state, 11, 0));
+    ImGui::GetForegroundDrawList()->AddEllipse(ImVec2(cx, cy), ImVec2(rx, ry), col, rotation, segments, thickness);
+    return 0;
+}
+
+int ImGuiBinder::DrawEllipseFilled(lua_State* state)
+{
+    RequireFrame(state);
+    float cx = static_cast<float>(luaL_checknumber(state, 1));
+    float cy = static_cast<float>(luaL_checknumber(state, 2));
+    float rx = static_cast<float>(luaL_checknumber(state, 3));
+    float ry = static_cast<float>(luaL_checknumber(state, 4));
+    ImU32 col = ReadDrawColor(state, 5);
+    float rotation = static_cast<float>(luaL_optnumber(state, 9, 0.0));
+    int segments = static_cast<int>(luaL_optnumber(state, 10, 0));
+    ImGui::GetForegroundDrawList()->AddEllipseFilled(ImVec2(cx, cy), ImVec2(rx, ry), col, rotation, segments);
+    return 0;
+}
+
+int ImGuiBinder::DrawArc(lua_State* state)
+{
+    RequireFrame(state);
+    float cx = static_cast<float>(luaL_checknumber(state, 1));
+    float cy = static_cast<float>(luaL_checknumber(state, 2));
+    float radius = static_cast<float>(luaL_checknumber(state, 3));
+    float startDeg = static_cast<float>(luaL_checknumber(state, 4));
+    float endDeg = static_cast<float>(luaL_checknumber(state, 5));
+    ImU32 col = ReadDrawColor(state, 6);
+    float thickness = static_cast<float>(luaL_optnumber(state, 10, 2.0));
+    int segments = static_cast<int>(luaL_optnumber(state, 11, 0));
+    const float PI = 3.14159265358979323846f;
+    ImDrawList* dl = ImGui::GetForegroundDrawList();
+    dl->PathArcTo(ImVec2(cx, cy), radius, startDeg * PI / 180.0f, endDeg * PI / 180.0f, segments);
+    dl->PathStroke(col, 0, thickness);
+    return 0;
+}
+
+int ImGuiBinder::DrawBezierCubic(lua_State* state)
+{
+    RequireFrame(state);
+    float x1 = static_cast<float>(luaL_checknumber(state, 1));
+    float y1 = static_cast<float>(luaL_checknumber(state, 2));
+    float cx1 = static_cast<float>(luaL_checknumber(state, 3));
+    float cy1 = static_cast<float>(luaL_checknumber(state, 4));
+    float cx2 = static_cast<float>(luaL_checknumber(state, 5));
+    float cy2 = static_cast<float>(luaL_checknumber(state, 6));
+    float x2 = static_cast<float>(luaL_checknumber(state, 7));
+    float y2 = static_cast<float>(luaL_checknumber(state, 8));
+    ImU32 col = ReadDrawColor(state, 9);
+    float thickness = static_cast<float>(luaL_optnumber(state, 13, 1.0));
+    int segments = static_cast<int>(luaL_optnumber(state, 14, 0));
+    ImGui::GetForegroundDrawList()->AddBezierCubic(ImVec2(x1, y1), ImVec2(cx1, cy1), ImVec2(cx2, cy2), ImVec2(x2, y2), col, thickness, segments);
+    return 0;
+}
+
+int ImGuiBinder::DrawBezierQuadratic(lua_State* state)
+{
+    RequireFrame(state);
+    float x1 = static_cast<float>(luaL_checknumber(state, 1));
+    float y1 = static_cast<float>(luaL_checknumber(state, 2));
+    float cx = static_cast<float>(luaL_checknumber(state, 3));
+    float cy = static_cast<float>(luaL_checknumber(state, 4));
+    float x2 = static_cast<float>(luaL_checknumber(state, 5));
+    float y2 = static_cast<float>(luaL_checknumber(state, 6));
+    ImU32 col = ReadDrawColor(state, 7);
+    float thickness = static_cast<float>(luaL_optnumber(state, 11, 1.0));
+    int segments = static_cast<int>(luaL_optnumber(state, 12, 0));
+    ImGui::GetForegroundDrawList()->AddBezierQuadratic(ImVec2(x1, y1), ImVec2(cx, cy), ImVec2(x2, y2), col, thickness, segments);
+    return 0;
+}
+
+int ImGuiBinder::PushClipRect(lua_State* state)
+{
+    RequireFrame(state);
+    float x = static_cast<float>(luaL_checknumber(state, 1));
+    float y = static_cast<float>(luaL_checknumber(state, 2));
+    float w = static_cast<float>(luaL_checknumber(state, 3));
+    float h = static_cast<float>(luaL_checknumber(state, 4));
+    bool intersect = lua_isnoneornil(state, 5) ? true : (lua_toboolean(state, 5) != 0);
+    ImGui::GetForegroundDrawList()->PushClipRect(ImVec2(x, y), ImVec2(x + w, y + h), intersect);
+    return 0;
+}
+
+int ImGuiBinder::PopClipRect(lua_State* state)
+{
+    RequireFrame(state);
+    ImGui::GetForegroundDrawList()->PopClipRect();
+    return 0;
+}
+
+int ImGuiBinder::MeasureText(lua_State* state)
+{
+    RequireFrame(state);
+    const char* text = luaL_checkstring(state, 1);
+    float size = static_cast<float>(luaL_optnumber(state, 2, ImGui::GetFontSize()));
+    ImFont* font = ImGui::GetFont();
+    ImVec2 ts = font ? font->CalcTextSizeA(size, FLT_MAX, 0.0f, text) : ImVec2(0, 0);
+    lua_pushnumber(state, ts.x);
+    lua_pushnumber(state, ts.y);
+    return 2;
 }
 
 } // namespace moonloader

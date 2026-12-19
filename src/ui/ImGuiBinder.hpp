@@ -67,6 +67,29 @@ private:
     static int PushItemWidth(lua_State* state);
     static int PopItemWidth(lua_State* state);
     static int GetIO(lua_State* state);
+    static int DrawLine(lua_State* state);
+    static int DrawRect(lua_State* state);
+    static int DrawRectFilled(lua_State* state);
+    static int DrawCircle(lua_State* state);
+    static int DrawCircleFilled(lua_State* state);
+    static int DrawLabel(lua_State* state);
+    static int DrawLabelCentered(lua_State* state);
+    static int DrawTriangle(lua_State* state);
+    static int DrawTriangleFilled(lua_State* state);
+    static int DrawQuadFilled(lua_State* state);
+    static int DrawRectFilledGradient(lua_State* state);
+    static int DrawPolyline(lua_State* state);
+    static int DrawConvexPolyFilled(lua_State* state);
+    static int DrawNgon(lua_State* state);
+    static int DrawNgonFilled(lua_State* state);
+    static int DrawEllipse(lua_State* state);
+    static int DrawEllipseFilled(lua_State* state);
+    static int DrawArc(lua_State* state);
+    static int DrawBezierCubic(lua_State* state);
+    static int DrawBezierQuadratic(lua_State* state);
+    static int PushClipRect(lua_State* state);
+    static int PopClipRect(lua_State* state);
+    static int MeasureText(lua_State* state);
 };
 
 } // namespace moonloader
