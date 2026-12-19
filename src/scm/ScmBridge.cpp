@@ -34,6 +34,18 @@ bool PutByte(uint8_t*& p, uint8_t* end, uint8_t v)
     return true;
 }
 
+int AcquireCallSlot(VCSScriptRuntime* rt)
+{
+    static volatile LONG cursor = 0;
+    int start = (InterlockedIncrement(&cursor) - 1) % VCS_SCRIPT_CALL_SLOTS;
+    if (start < 0) start = 0;
+    for (int n = 0; n < VCS_SCRIPT_CALL_SLOTS; ++n) {
+        int i = (start + n) % VCS_SCRIPT_CALL_SLOTS;
+        if (InterlockedCompareExchange(&rt->call_slots[i].busy, 1, 0) == 0) return i;
+    }
+    return -1;
+}
+
 uint32_t ReadIntegerBits(lua_State* state, int index, char type)
 {
     if (type == 'b') {
@@ -310,13 +322,7 @@ int ScmBridge::LuaDispatch(lua_State* state)
         return luaL_error(state, "%s: SCM script runtime is not initialized", info->name);
     }
 
-    int slotId = -1;
-    for (int i = 0; i < VCS_SCRIPT_CALL_SLOTS; ++i) {
-        if (InterlockedCompareExchange(&rt->call_slots[i].busy, 1, 0) == 0) {
-            slotId = i;
-            break;
-        }
-    }
+    int slotId = AcquireCallSlot(rt);
     if (slotId < 0) {
         return luaL_error(state, "%s: no free SCM call slots", info->name);
     }
@@ -574,10 +580,7 @@ bool ScmBridge::Invoke(const char* name, const std::vector<ScmInput>& inputs,
     uint8_t* space = vcs_script_space();
     if (!space) return fail(std::string(name) + ": script space is unavailable");
 
-    int slotId = -1;
-    for (int i = 0; i < VCS_SCRIPT_CALL_SLOTS; ++i) {
-        if (InterlockedCompareExchange(&rt->call_slots[i].busy, 1, 0) == 0) { slotId = i; break; }
-    }
+    int slotId = AcquireCallSlot(rt);
     if (slotId < 0) return fail(std::string(name) + ": no free SCM call slots");
     VCSScriptCallSlot* slot = &rt->call_slots[slotId];
     slot->var_count = 0;
