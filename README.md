@@ -13,7 +13,7 @@ LuaJIT scripts, all 1314 VCS SCM commands, MoonLoader-style game API, ImGui over
 
 ## Quick start
 
-1. [Install the plugin loader](https://github.com/0xcds4r/gtavcs20-plugin-loader/releases/latest/download/libmpg123-0.dll) — downloads `libmpg123-0.dll` (latest release, API v3) into the game directory.
+1. [Install the plugin loader](https://github.com/0xcds4r/gtavcs20-plugin-loader/releases/latest/download/libmpg123-0.dll) into the game directory.
 2. Copy `moonloader.dll` into `<game>/plugins/`.
 3. Put `.lua` scripts into `<game>/scripts/`.
 4. Launch the game; logs are written to `<game>/scripts/moonloader.log`.
