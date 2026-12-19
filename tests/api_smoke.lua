@@ -105,6 +105,12 @@ function main()
     local path = package.path or ""
     check("package.path scripts", path:find("scripts", 1, true) ~= nil, path)
 
+    local queued = game.loadSave(0)
+    local pendingStatus = game.getLoadStatus()
+    game.cancelLoadSave()
+    check("game load queue/cancel", queued == true and pendingStatus == "pending" and
+        game.getLoadStatus() == "idle", tostring(queued) .. "/" .. tostring(pendingStatus) .. "/" .. tostring(game.getLoadStatus()))
+
     local frok = player.setFastReload(true)
     local irok = player.setInfiniteSprint(true)
     local cok = player.setControlEnabled(true)

@@ -20,6 +20,7 @@ public:
     };
 
     explicit GameActions(GameMemory& game);
+    ~GameActions();
 
     bool Initialize(uintptr_t base);
     void Shutdown();

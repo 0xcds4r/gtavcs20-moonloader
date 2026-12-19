@@ -35,6 +35,11 @@ bool WriteU8(uintptr_t address, uint8_t value)
 
 GameActions::GameActions(GameMemory& game) : game_(game) {}
 
+GameActions::~GameActions()
+{
+    Shutdown();
+}
+
 bool GameActions::Initialize(uintptr_t base)
 {
     base_ = base;
@@ -136,7 +141,12 @@ void GameActions::Tick()
 
     DoSettingsFn doSettings = reinterpret_cast<DoSettingsFn>(base_ + common::GameOffsets::DoSettingsRva);
     void* manager = reinterpret_cast<void*>(base_ + common::GameOffsets::FrontEndManager);
-    SafePatch::Run([&]() { doSettings(manager); });
+    bool settingsOk = SafePatch::Run([&]() { doSettings(manager); });
+    if (!settingsOk) {
+        pendingSlot_.store(-1, std::memory_order_release);
+        loadStatus_.store(static_cast<int>(LoadStatus::Failed), std::memory_order_release);
+        return;
+    }
 
     WriteU8(base_ + common::GameOffsets::WantToRestart, 1);
     bool wrote = WriteU8(base_ + common::GameOffsets::WantToLoad, 1);
