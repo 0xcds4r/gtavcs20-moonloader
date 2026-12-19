@@ -68,7 +68,7 @@ function main()
 end
 ```
 
-More examples are in `examples/`: `hello.lua`, `game_api.lua`, `scm.lua`, `imgui.lua`, `ffi.lua`, `input_demo.lua`, `memory_demo.lua`, `vice_sandbox.lua`, `libraries_demo.lua`.
+More examples are in `examples/`: `hello.lua`, `game_api.lua`, `scm.lua`, `imgui.lua`, `ffi.lua`, `input_demo.lua`, `memory_demo.lua`, `vice_sandbox.lua`, `libraries_demo.lua`, `draw_demo.lua`, `tic_tac_toe.lua`, `camhunt.lua` (free camera, F5), `vcs_fix_menu.lua` (fix menu, F6), `vcs_wayland_fix.lua` (Wayland resize crash fix).
 
 ## Script structure
 
@@ -122,6 +122,11 @@ Available globally and through the `game`, `player`, `char` and `car` tables.
 | `isPlayerInAnyCar()` | Player is in a vehicle |
 | `isPlayerDead()`, `isPlayerAlive()` | State checks |
 | `getPlayerMoney()`, `setPlayerMoney(v)`, `addPlayerMoney(v)` | Money |
+| `player.setFrozen(bool)` / `freezePlayer(bool)` | Freeze/unfreeze player position (`freeze_char_position`) |
+| `player.setFastReload(bool)` / `setPlayerFastReload(bool)` | Fast reload |
+| `player.setInfiniteSprint(bool)` / `setPlayerNeverTired(bool)` | Infinite sprint stamina |
+| `player.setControlEnabled(bool)` | Enable/disable player control |
+| `player.addArmour(n)` | Add armour |
 
 ### Characters (`char`)
 
@@ -129,11 +134,25 @@ Available globally and through the `game`, `player`, `char` and `car` tables.
 
 ### Cars (`car`)
 
-`getCarPos(h)` / `setCarPos(h, x, y, z)`, `getCarCoordinates` / `setCarCoordinates`, `getCarHealth(h)` / `setCarHealth(h, v)`, `getCarHeading(h)` / `setCarHeading(h, v)`, `getCarModel(h)`, `getCarSpeed(h)`, `deleteCar(h)`, `markCarAsNoLongerNeeded(h)`.
+`getCarPos(h)` / `setCarPos(h, x, y, z)`, `getCarCoordinates` / `setCarCoordinates`, `getCarHealth(h)` / `setCarHealth(h, v)`, `getCarHeading(h)` / `setCarHeading(h, v)`, `getCarModel(h)`, `getCarSpeed(h)`, `deleteCar(h)`, `markCarAsNoLongerNeeded(h)`. Also: `car.exists(h)`, `car.delete(h)`.
 
 ### Misc
 
-`getGameTimer()`, `getGroundZ(x, y, z)`.
+`getGameTimer()`, `getGroundZ(x, y, z)`, `game.requestModel(id)`, `game.clearArea(x, y, z, radius, [flags])`, `game.setTimeOfDay(hour, minute)`, `game.forceWeatherNow(id)`, `game.addExplosion(x, y, z, type)`.
+
+### HUD and blips
+
+- `hud.setVisible(bool)`, `hud.setRadarVisible(bool)`;
+- `blip.addForCar(car) -> blip|nil`, `blip.remove(blip)`, `blip.clearAll()` (also globals `addBlipForCar`, `removeBlip`, `clearAllRadarBlips`).
+
+### Camera
+
+- `camera.set_free(x, y, z, yawDeg, pitchDeg[, rollDeg])` / `camera.set_pose(...)` — set the game fixed camera; both SCM commands (`set_fixed_camera_position` + `point_camera_at_point` with `JUMP_CUT`) are sent in a single game script tick;
+- `camera.disable_free()` / `camera.restore()` — restore the normal camera;
+- `camera.is_free()` — whether free camera is active;
+- all camera functions return `ok, err` without throwing.
+
+`setGameInputBlocked(bool)` blocks the game's DirectInput input without showing an ImGui cursor; `isWindowFocused()` reports whether this game window owns focus (Lua key/mouse helpers already ignore unfocused windows).
 
 The `game.offsets` table exposes known VCS field offsets for native memory: `positionX/Y/Z` (`0x38/0x3C/0x40`), `pedInVehicleFlag` (`0x4E0`), `pedVehiclePointer` (`0x4D8`), `poolEntityStride` (`0x970`).
 
@@ -273,7 +292,9 @@ print("lpeg:", lpeg.match(lpeg.P("48 8B") * lpeg.P(1)^0, "48 8B 05"))
 | `setMousePos(x, y)` → `bool` | Move cursor to client coordinates |
 | `setCursorVisible(visible)`, `isCursorVisible()` | Show/hide system cursor and query visibility |
 
-Inside `imgui.on_draw`, `local io = imgui.get_io()` also provides: `io.mouse_pos {x, y}`, `io.mouse_down {left, right, middle}`, `io.mouse_wheel`, `io.display_size {w, h}`, `io.delta_time`, `io.want_capture_mouse`, `io.want_capture_keyboard`.
+Inside `imgui.on_draw`, `local io = imgui.get_io()` also provides: `io.mouse_pos {x, y}`, `io.mouse_down {left, right, middle}`, `io.mouse_clicked`, `io.mouse_released`, `io.mouse_wheel`, `io.display_size {w, h}`, `io.delta_time`, `io.want_capture_mouse`, `io.want_capture_keyboard`.
+
+Overlay drawing: `imgui.draw_line`, `draw_rect`, `draw_rect_filled`, `draw_rect_filled_gradient`, `draw_circle`, `draw_circle_filled`, `draw_ellipse`, `draw_ellipse_filled`, `draw_arc`, `draw_triangle`, `draw_triangle_filled`, `draw_quad_filled`, `draw_polyline`, `draw_convex_poly_filled`, `draw_ngon`, `draw_ngon_filled`, `draw_bezier_cubic`, `draw_bezier_quadratic`, `draw_text`, `draw_text_centered`, `push_clip_rect`, `pop_clip_rect`, `measure_text` (colors are `r,g,b,a` 0..1; full signatures in README).
 
 SCM player control: `set_player_control(playerChar, 0/1)`. Synthetic input (emulating key presses/clicks) is not part of the API.
 

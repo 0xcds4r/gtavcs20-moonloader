@@ -147,7 +147,7 @@ function main()
 end
 ```
 
-See `examples/hello.lua`, `examples/game_api.lua`, `examples/scm.lua`, `examples/imgui.lua`, `examples/ffi.lua`, `examples/input_demo.lua` and `examples/memory_demo.lua`. Only `hello.lua` and `imgui.lua` are packaged into `scripts/` in the release ZIP; the rest stay in `examples/` of the repository.
+See `examples/hello.lua`, `examples/game_api.lua`, `examples/scm.lua`, `examples/imgui.lua`, `examples/ffi.lua`, `examples/input_demo.lua`, `examples/memory_demo.lua`, `examples/draw_demo.lua`, `examples/tic_tac_toe.lua`, `examples/camhunt.lua`, `examples/vcs_fix_menu.lua` and `examples/vcs_wayland_fix.lua`. Only `hello.lua` and `imgui.lua` are packaged into `scripts/` in the release ZIP; the rest stay in `examples/` of the repository.
 
 ## Supported Lua API
 

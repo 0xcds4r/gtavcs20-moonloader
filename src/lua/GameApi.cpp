@@ -919,6 +919,11 @@ void GameApi::Bind(lua_State* state, LuaScript& script)
     bind("setPlayerInfiniteSprint", &LuaSetPlayerInfiniteSprint, playerTable);
     bind("setPlayerNeverTired", &LuaSetPlayerInfiniteSprint, playerTable);
     bind("setPlayerControlEnabled", &LuaSetPlayerControlEnabled, playerTable);
+    RegisterField(state, playerTable, "setFrozen", &LuaSetPlayerFrozen, engine);
+    RegisterField(state, playerTable, "setFastReload", &LuaSetPlayerFastReload, engine);
+    RegisterField(state, playerTable, "setInfiniteSprint", &LuaSetPlayerInfiniteSprint, engine);
+    RegisterField(state, playerTable, "setNeverTired", &LuaSetPlayerInfiniteSprint, engine);
+    RegisterField(state, playerTable, "setControlEnabled", &LuaSetPlayerControlEnabled, engine);
 
     RegisterField(state, hudTable, "setVisible", &LuaHudSetVisible, engine);
     RegisterField(state, hudTable, "setRadarVisible", &LuaHudSetRadarVisible, engine);

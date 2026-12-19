@@ -70,7 +70,7 @@ function main()
 end
 ```
 
-Примеры лежат в `examples/`: `hello.lua`, `game_api.lua`, `scm.lua`, `imgui.lua`, `ffi.lua`, `input_demo.lua`, `memory_demo.lua`, `vice_sandbox.lua`, `libraries_demo.lua`.
+Примеры лежат в `examples/`: `hello.lua`, `game_api.lua`, `scm.lua`, `imgui.lua`, `ffi.lua`, `input_demo.lua`, `memory_demo.lua`, `vice_sandbox.lua`, `libraries_demo.lua`, `draw_demo.lua`, `tic_tac_toe.lua`, `camhunt.lua` (свободная камера, F5), `vcs_fix_menu.lua` (меню фиксов, F6), `vcs_wayland_fix.lua` (фикс ресайза под Wayland).
 
 ## Структура скрипта
 
@@ -124,18 +124,38 @@ end, 1, 2)
 | `isPlayerInAnyCar()` | Игрок в машине |
 | `isPlayerDead()`, `isPlayerAlive()` | Проверка состояния |
 | `getPlayerMoney()`, `setPlayerMoney(v)`, `addPlayerMoney(v)` | Деньги |
+| `player.setFrozen(bool)` / `freezePlayer(bool)` | Заморозить/разморозить позицию игрока (`freeze_char_position`) |
+| `player.setFastReload(bool)` / `setPlayerFastReload(bool)` | Быстрая перезарядка |
+| `player.setInfiniteSprint(bool)` / `setPlayerNeverTired(bool)` | Бесконечная выносливость |
+| `player.setControlEnabled(bool)` | Включить/выключить управление игроком |
+| `player.addArmour(n)` | Добавить броню |
 
 ### Персонажи (`char`)
 
-`getCharPos(h)` / `setCharPos(h, x, y, z)`, `getCharCoordinates` / `setCharCoordinates`, `getCharHealth(h)` / `setCharHealth(h, v)`, `getCharArmour(h)`, `getCharHeading(h)` / `setCharHeading(h, v)`, `getCharCar(h)`, `isCharOnFoot(h)`, `isCharInAnyCar(h)`, `isCharDead(h)`, `isCharStillAlive(h)`, `getCharPointer(h)` → нативный указатель на `CPed` (или `nil`, если хендл невалиден).
+`getCharPos(h)` / `setCharPos(h, x, y, z)`, `getCharCoordinates` / `setCharCoordinates`, `getCharHealth(h)` / `setCharHealth(h, v)`, `getCharArmour(h)`, `getCharHeading(h)` / `setCharHeading(h, v)`, `getCharCar(h)`, `isCharOnFoot(h)`, `isCharInAnyCar(h)`, `isCharDead(h)`, `isCharStillAlive(h)`, `getCharPointer(h)` → нативный указатель на `CPed` (или `nil`, если хендл невалиден). Дополнительно: `char.exists(h)`, `char.delete(h)`, `char.setAccuracy(h, n)`, `char.killOnFoot(h, target)`, `char.setForcedThreat(h, target)`, `char.addArmour(h, n)`.
 
 ### Машины (`car`)
 
-`getCarPos(h)` / `setCarPos(h, x, y, z)`, `getCarCoordinates` / `setCarCoordinates`, `getCarHealth(h)` / `setCarHealth(h, v)`, `getCarHeading(h)` / `setCarHeading(h, v)`, `getCarModel(h)`, `getCarSpeed(h)`, `deleteCar(h)`, `markCarAsNoLongerNeeded(h)`.
+`getCarPos(h)` / `setCarPos(h, x, y, z)`, `getCarCoordinates` / `setCarCoordinates`, `getCarHealth(h)` / `setCarHealth(h, v)`, `getCarHeading(h)` / `setCarHeading(h, v)`, `getCarModel(h)`, `getCarSpeed(h)`, `deleteCar(h)`, `markCarAsNoLongerNeeded(h)`. Дополнительно: `car.exists(h)`, `car.delete(h)`.
 
 ### Прочее
 
-`getGameTimer()`, `getGroundZ(x, y, z)`.
+`getGameTimer()`, `getGroundZ(x, y, z)`, `game.requestModel(id)`, `game.clearArea(x, y, z, radius, [flags])`, `game.setTimeOfDay(hour, minute)`, `game.forceWeatherNow(id)`, `game.addExplosion(x, y, z, type)`.
+
+### HUD и блипы
+
+- `hud.setVisible(bool)` — показать/скрыть HUD (`display_hud`);
+- `hud.setRadarVisible(bool)` — показать/скрыть радар (`display_radar`);
+- `blip.addForCar(car) -> blip|nil`, `blip.remove(blip)`, `blip.clearAll()` (также глобальные `addBlipForCar`, `removeBlip`, `clearAllRadarBlips`).
+
+### Камера
+
+- `camera.set_free(x, y, z, yawDeg, pitchDeg[, rollDeg])` / `camera.set_pose(...)` — включить/обновить фиксированную камеру: обе SCM-команды (`set_fixed_camera_position` + `point_camera_at_point` с `JUMP_CUT`) отправляются за один тик игрового скрипта;
+- `camera.disable_free()` / `camera.restore()` — вернуть игровую камеру (`restore_camera`);
+- `camera.is_free()` — активна ли свободная камера;
+- Все функции возвращают `ok, err` (без исключений).
+
+`setGameInputBlocked(bool)` — блокирует DirectInput игры без ImGui-курсора; `isWindowFocused()` — проверяет, что окно игры в фокусе (ввод в Lua-функциях `isKeyDown`/`isKeyPressed`/мышь уже ограничен активным окном).
 
 Таблица `game.offsets` содержит известные смещения полей VCS для нативной памяти: `positionX/Y/Z` (`0x38/0x3C/0x40`), `pedInVehicleFlag` (`0x4E0`), `pedVehiclePointer` (`0x4D8`), `poolEntityStride` (`0x970`).
 
@@ -157,6 +177,15 @@ local health = scm.get_char_health(getPlayerChar())
 ```
 
 Если имя команды конфликтует с функцией Lua/ядра (например, `print`, `wait`), используйте `scm.print`, `scm.wait`.
+
+Для любой из 1314 команд есть безопасная обёртка без `pcall`:
+
+```lua
+local ok, x, y, z = scm.safe.get_char_coordinates(getPlayerChar())
+if ok then print(x, y, z) else print("SCM error:", y) end
+```
+
+`scm.safe.<команда>(...)` возвращает `true, результаты…` при успехе или `false, ошибка` при ошибке/исключении.
 
 Условия возвращают дополнительный `boolean`:
 
@@ -275,7 +304,9 @@ print("lpeg:", lpeg.match(lpeg.P("48 8B") * lpeg.P(1)^0, "48 8B 05"))
 | `setMousePos(x, y)` → `bool` | Переместить курсор в клиентские координаты окна |
 | `setCursorVisible(visible)`, `isCursorVisible()` | Показать/скрыть системный курсор и проверить видимость |
 
-Внутри `imgui.on_draw` также доступен `local io = imgui.get_io()`: `io.mouse_pos {x, y}`, `io.mouse_down {left, right, middle}`, `io.mouse_wheel`, `io.display_size {w, h}`, `io.delta_time`, `io.want_capture_mouse`, `io.want_capture_keyboard`.
+Внутри `imgui.on_draw` также доступен `local io = imgui.get_io()`: `io.mouse_pos {x, y}`, `io.mouse_down {left, right, middle}`, `io.mouse_clicked`, `io.mouse_released`, `io.mouse_wheel`, `io.display_size {w, h}`, `io.delta_time`, `io.want_capture_mouse`, `io.want_capture_keyboard`.
+
+Отрисовка поверх экрана: `imgui.draw_line`, `draw_rect`, `draw_rect_filled`, `draw_rect_filled_gradient`, `draw_circle`, `draw_circle_filled`, `draw_ellipse`, `draw_ellipse_filled`, `draw_arc`, `draw_triangle`, `draw_triangle_filled`, `draw_quad_filled`, `draw_polyline`, `draw_convex_poly_filled`, `draw_ngon`, `draw_ngon_filled`, `draw_bezier_cubic`, `draw_bezier_quadratic`, `draw_text`, `draw_text_centered`, `push_clip_rect`, `pop_clip_rect`, `measure_text` (цвета — `r,g,b,a` 0..1; полный список — в README).
 
 Управление персонажем из SCM: `set_player_control(playerChar, 0/1)`. Синтетический ввод (эмуляция нажатий/кликов) в API не входит.
 
