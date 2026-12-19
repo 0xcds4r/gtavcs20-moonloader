@@ -49,6 +49,7 @@ void ImGuiBinder::Bind(lua_State* state, LuaScript& script)
     RegisterFunction(state, table, "on_draw", &ImGuiBinder::OnDraw, script);
     RegisterFunction(state, table, "clear_draw", &ImGuiBinder::ClearDraw, script);
     RegisterFunction(state, table, "is_ready", &ImGuiBinder::IsReady, script);
+    RegisterFunction(state, table, "set_input_capture", &ImGuiBinder::SetInputCapture, script);
     RegisterFunction(state, table, "begin_window", &ImGuiBinder::BeginWindow, script);
     RegisterFunction(state, table, "end_window", &ImGuiBinder::EndWindow, script);
     RegisterFunction(state, table, "text", &ImGuiBinder::Text, script);
@@ -161,6 +162,12 @@ int ImGuiBinder::IsReady(lua_State* state)
 {
     lua_pushboolean(state, ImGuiLayer::IsAvailable() ? 1 : 0);
     return 1;
+}
+
+int ImGuiBinder::SetInputCapture(lua_State* state)
+{
+    ImGuiLayer::SetScriptCapture(lua_toboolean(state, 1) != 0);
+    return 0;
 }
 
 int ImGuiBinder::BeginWindow(lua_State* state)

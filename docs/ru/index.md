@@ -235,6 +235,7 @@ local ok, output = console.exec("player")
 
 - **`script`**: `script.load(file)`, `script.find(name)`, `script.list()`, `script.get(id)`, `script.this`; у скрипта есть свойства и методы `pause`, `resume`, `unload`, `reload`, `isValid`.
 - **`inicfg`**: `inicfg.load([defaultTable], [file])`, `inicfg.save(table, [file])`. Файлы хранятся в `scripts/config/`.
+- **ImGui-меню со свободным курсором**: `imgui.set_input_capture(true/false)` включает/выключает перехват мыши/клавиатуры и курсор для собственных меню; сбрасывается при выгрузке скрипта.
 - **Утилиты**: `print(...)`, `wait(ms)`, `thisScript()`, `reloadScripts()`, `addEventHandler(event, fn)`, `getTickCount()`.
 - **LuaJIT**: `require("ffi")`, `jit`, `bit` доступны сразу — через FFI можно работать с произвольными структурами и вызывать Win32/игровые функции по адресам.
 - **Встроенные Lua-библиотеки** (регистрируются в `package.preload` каждого скрипта, работают через обычный `require`):

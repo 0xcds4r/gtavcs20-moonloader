@@ -4,6 +4,7 @@
 
 #include <windows.h>
 
+#include <atomic>
 #include <functional>
 #include <memory>
 
@@ -30,6 +31,8 @@ public:
     static bool IsRendering();
     static bool IsAvailable();
     static void SetOverlayCapture(bool capture);
+    static void SetScriptCapture(bool capture);
+    static bool IsInputCaptured();
     static HWND WindowHandle();
     static ImFont* MonospaceFont();
 
@@ -50,6 +53,7 @@ private:
     static bool inFrame_;
     static DWORD renderThreadId_;
     static bool overlayCapture_;
+    static std::atomic<bool> scriptCapture_;
     static ImFont* monospaceFont_;
 };
 

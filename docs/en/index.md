@@ -233,6 +233,7 @@ local ok, output = console.exec("player")
 
 - **`script`**: `script.load(file)`, `script.find(name)`, `script.list()`, `script.get(id)`, `script.this`; script objects expose properties and `pause`, `resume`, `unload`, `reload`, `isValid` methods.
 - **`inicfg`**: `inicfg.load([defaultTable], [file])`, `inicfg.save(table, [file])`. Files live in `scripts/config/`.
+- **ImGui menus with free cursor**: `imgui.set_input_capture(true/false)` toggles mouse/keyboard capture and cursor for custom menus; cleared when the script unloads.
 - **Utilities**: `print(...)`, `wait(ms)`, `thisScript()`, `reloadScripts()`, `addEventHandler(event, fn)`, `getTickCount()`.
 - **LuaJIT**: `require("ffi")`, `jit`, `bit` are available out of the box — FFI can work with arbitrary structures and call Win32/game functions by address.
 - **Bundled Lua libraries** (registered in `package.preload` for every script, available via regular `require`):

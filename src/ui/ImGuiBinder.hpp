@@ -19,6 +19,7 @@ private:
     static int OnDraw(lua_State* state);
     static int ClearDraw(lua_State* state);
     static int IsReady(lua_State* state);
+    static int SetInputCapture(lua_State* state);
     static int BeginWindow(lua_State* state);
     static int EndWindow(lua_State* state);
     static int Text(lua_State* state);

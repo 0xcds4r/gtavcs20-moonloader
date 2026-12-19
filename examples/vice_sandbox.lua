@@ -372,6 +372,7 @@ function main()
         wait(50)
         if isKeyPressed(VK_F2) then
             state.open = not state.open
+            imgui.set_input_capture(state.open)
         end
         if state.open then
             refreshPlayerInfo()
