@@ -2,6 +2,7 @@
 
 #include "lua/LuaScript.hpp"
 #include "lua/LuaBinder.hpp"
+#include "core/SafePatch.hpp"
 #include "vcsplugin.h"
 
 extern "C" {
@@ -12,6 +13,7 @@ extern "C" {
 #include <windows.h>
 
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <memory>
 #include <string>
@@ -26,6 +28,39 @@ namespace {
 constexpr uint16_t kOpcodeSetup = 0x7FFE;
 constexpr uint16_t kOpcodeDone = 0x7FFD;
 constexpr uint16_t kOpcodeTerminate = 0x0023;
+
+VCS_ProcessOneCommandFn g_originalProcessCmd = nullptr;
+uint32_t g_slotDoneOffset[VCS_SCRIPT_CALL_SLOTS] = {};
+volatile LONG g_slotFault[VCS_SCRIPT_CALL_SLOTS] = {};
+volatile LONG g_slotFaultCode[VCS_SCRIPT_CALL_SLOTS] = {};
+
+int __fastcall SafeProcessCommand(VCSScript* script)
+{
+    if (!script || !g_originalProcessCmd) return -1;
+    VCSScriptRuntime* rt = vcs_script_rt();
+    uint32_t ip = script->current_ip;
+    const uint32_t base = VCS_SCRIPT_CALL_BASE;
+    const uint32_t limit = base + static_cast<uint32_t>(VCS_SCRIPT_CALL_SLOTS) * VCS_SCRIPT_CALL_SLOT_SIZE;
+    if (rt && ip >= base && ip < limit) {
+        int slot = static_cast<int>((ip - base) / VCS_SCRIPT_CALL_SLOT_SIZE);
+        bool busy = InterlockedCompareExchange(&rt->call_slots[slot].busy, 0, 0) != 0;
+        if (busy) {
+            int result = 0;
+            bool safe = SafePatch::Run([&]() { result = g_originalProcessCmd(script); });
+            if (!safe) {
+                LONG code = static_cast<LONG>(SafePatch::LastCode());
+                InterlockedExchange(&g_slotFaultCode[slot], code);
+                InterlockedExchange(&g_slotFault[slot], 1);
+                script->current_ip = base + static_cast<uint32_t>(slot) * VCS_SCRIPT_CALL_SLOT_SIZE +
+                                     g_slotDoneOffset[slot];
+                SafePatch::Report("SCM command script");
+                return 0;
+            }
+            return result;
+        }
+    }
+    return g_originalProcessCmd(script);
+}
 
 bool PutByte(uint8_t*& p, uint8_t* end, uint8_t v)
 {
@@ -188,7 +223,13 @@ bool EncodeTaggedValue(lua_State* state, int index, uint8_t*& p, uint8_t* end)
 
 bool ScmBridge::Initialize(uintptr_t gameBase)
 {
-    return vcs_script_init(gameBase) != 0;
+    if (vcs_script_init(gameBase) == 0) return false;
+    VCSScriptRuntime* rt = vcs_script_rt();
+    if (rt && rt->orig_process_cmd) {
+        g_originalProcessCmd = rt->orig_process_cmd;
+        rt->orig_process_cmd = &SafeProcessCommand;
+    }
+    return true;
 }
 
 bool ScmBridge::IsAvailable()
@@ -500,6 +541,11 @@ int ScmBridge::LuaDispatch(lua_State* state)
         }
     }
 
+    if (ok) {
+        g_slotDoneOffset[slotId] = static_cast<uint32_t>(p - (space + ip));
+        InterlockedExchange(&g_slotFault[slotId], 0);
+        InterlockedExchange(&g_slotFaultCode[slotId], 0);
+    }
     if (ok) p = vcs_script_put_u16(p, end, kOpcodeDone);
     if (!p) ok = false;
     if (ok) p = vcs_script_put_imm32(p, end, static_cast<uint32_t>(slotId));
@@ -528,6 +574,11 @@ int ScmBridge::LuaDispatch(lua_State* state)
             return luaL_error(state, "%s: SCM command timed out", info->name);
         }
         Sleep(1);
+    }
+    if (InterlockedCompareExchange(&g_slotFault[slotId], 0, 0) != 0) {
+        DWORD code = static_cast<DWORD>(InterlockedCompareExchange(&g_slotFaultCode[slotId], 0, 0));
+        outputValues.release();
+        return luaL_error(state, "%s: native exception 0x%08lX caught by SAFE_PATCH", info->name, code);
     }
 
     int returned = 0;
@@ -691,6 +742,11 @@ bool ScmBridge::Invoke(const char* name, const std::vector<ScmInput>& inputs,
         }
     }
 
+    if (ok) {
+        g_slotDoneOffset[slotId] = static_cast<uint32_t>(p - (space + ip));
+        InterlockedExchange(&g_slotFault[slotId], 0);
+        InterlockedExchange(&g_slotFaultCode[slotId], 0);
+    }
     if (ok) p = vcs_script_put_u16(p, end, kOpcodeDone);
     if (!p) ok = false;
     if (ok) p = vcs_script_put_imm32(p, end, static_cast<uint32_t>(slotId));
@@ -712,6 +768,12 @@ bool ScmBridge::Invoke(const char* name, const std::vector<ScmInput>& inputs,
             return fail(std::string(name) + ": SCM command timed out");
         }
         Sleep(1);
+    }
+    if (InterlockedCompareExchange(&g_slotFault[slotId], 0, 0) != 0) {
+        DWORD code = static_cast<DWORD>(InterlockedCompareExchange(&g_slotFaultCode[slotId], 0, 0));
+        char hex[32];
+        std::snprintf(hex, sizeof(hex), "0x%08lX", static_cast<unsigned long>(code));
+        return fail(std::string(name) + ": native exception " + hex + " caught by SAFE_PATCH");
     }
     if (outputCount > 0) {
         outputs.assign(outputValues.get(), outputValues.get() + outputCount);

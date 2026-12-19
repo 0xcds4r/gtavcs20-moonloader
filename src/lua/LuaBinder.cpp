@@ -1,5 +1,7 @@
 #include "LuaBinder.hpp"
 
+#include "core/SafePatch.hpp"
+
 #include "LuaScript.hpp"
 #include "LuaThread.hpp"
 #include "ScriptEngine.hpp"
@@ -804,28 +806,46 @@ namespace {
 bool SafeRead(uintptr_t address, void* buffer, size_t size)
 {
     if (!address || !size) return false;
-    if (vcs_memory_readable(address, size)) {
-        std::memcpy(buffer, reinterpret_cast<const void*>(address), size);
-        return true;
+    bool result = false;
+    bool ok = SafePatch::Run([&]() {
+        if (vcs_memory_readable(address, size)) {
+            std::memcpy(buffer, reinterpret_cast<const void*>(address), size);
+            result = true;
+            return;
+        }
+        SIZE_T read = 0;
+        result = ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(address), buffer, size, &read) && read == size;
+    });
+    if (!ok) {
+        SafePatch::Report("memory.read");
+        return false;
     }
-    SIZE_T read = 0;
-    return ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(address), buffer, size, &read) && read == size;
+    return result;
 }
 
 bool SafeWrite(uintptr_t address, const void* buffer, size_t size, bool unprotect)
 {
     if (!address || !size) return false;
-    if (unprotect) {
-        DWORD old = 0;
-        if (!VirtualProtect(reinterpret_cast<void*>(address), size, PAGE_EXECUTE_READWRITE, &old))
-            return false;
-        std::memcpy(reinterpret_cast<void*>(address), buffer, size);
-        DWORD tmp = 0;
-        VirtualProtect(reinterpret_cast<void*>(address), size, old, &tmp);
-        return true;
+    bool result = false;
+    bool ok = SafePatch::Run([&]() {
+        if (unprotect) {
+            DWORD old = 0;
+            if (!VirtualProtect(reinterpret_cast<void*>(address), size, PAGE_EXECUTE_READWRITE, &old))
+                return;
+            std::memcpy(reinterpret_cast<void*>(address), buffer, size);
+            DWORD tmp = 0;
+            VirtualProtect(reinterpret_cast<void*>(address), size, old, &tmp);
+            result = true;
+            return;
+        }
+        SIZE_T written = 0;
+        result = WriteProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(address), buffer, size, &written) && written == size;
+    });
+    if (!ok) {
+        SafePatch::Report("memory.write");
+        return false;
     }
-    SIZE_T written = 0;
-    return WriteProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(address), buffer, size, &written) && written == size;
+    return result;
 }
 
 } // namespace

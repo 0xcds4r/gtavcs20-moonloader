@@ -2,6 +2,7 @@
 
 #include "LuaScript.hpp"
 #include "ScriptEngine.hpp"
+#include "core/SafePatch.hpp"
 
 extern "C" {
 #include "lua.h"
@@ -40,7 +41,17 @@ void LuaThread::Resume()
     ScriptEngine::ExecutionContextGuard guard(engine, &script_, this);
     int arguments = pendingArguments_;
     pendingArguments_ = 0;
-    int status = lua_resume(state_, arguments);
+    int status = LUA_ERRRUN;
+    bool safe = SafePatch::Run([&]() { status = lua_resume(state_, arguments); });
+    if (!safe) {
+        engine.Log().Error("SAFE_PATCH [" + script_.Name() +
+                           "]: native exception caught while running Lua thread; script paused");
+        SafePatch::Report("Lua thread [" + script_.Name() + "]");
+        finished_ = true;
+        script_.Pause();
+        script_.NotifyThreadFinished(*this);
+        return;
+    }
     if (status == 0) {
         finished_ = true;
         script_.NotifyThreadFinished(*this);

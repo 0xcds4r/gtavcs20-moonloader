@@ -21,6 +21,7 @@ The plugin runs on top of [gtavcs20-plugin-loader](https://github.com/0xcds4r/gt
 - **Built-in console (F1)**: log, script manager and a Lua editor with syntax highlighting, autocomplete, find/replace, go-to-line and draft autosave.
 - **Configs and events**: `inicfg`, `addEventHandler`, script metadata.
 - **Logging**: `<game>/scripts/moonloader.log`.
+- **SAFE_PATCH crash guard**: native exceptions (access violations, illegal instructions, division by zero) caused by Lua scripts, bad memory access, ImGui callbacks or invalid SCM calls are caught and logged instead of crashing the game. The affected script is paused when possible.
 
 ## Installation
 

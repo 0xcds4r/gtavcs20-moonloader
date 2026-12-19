@@ -1,4 +1,5 @@
 #include "LuaScript.hpp"
+#include "core/SafePatch.hpp"
 
 #include "LuaBinder.hpp"
 #include "LuaThread.hpp"
@@ -232,7 +233,16 @@ void LuaScript::RenderImGui()
             continue;
         }
         std::string error;
-        if (!state_.PCall(0, 0, error)) {
+        bool pcallOk = false;
+        bool safe = SafePatch::Run([&]() { pcallOk = state_.PCall(0, 0, error); });
+        if (!safe) {
+            SafePatch::Report("ImGui callback [" + name_ + "]");
+            engine_.Log().Error("[" + name_ + "] imgui draw callback: native exception caught by SAFE_PATCH; script paused");
+            paused_ = true;
+            lua_settop(state, top);
+            break;
+        }
+        if (!pcallOk) {
             engine_.Log().Error("[" + name_ + "] imgui draw callback: " + error);
         }
         lua_settop(state, top);

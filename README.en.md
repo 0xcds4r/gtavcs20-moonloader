@@ -39,6 +39,7 @@ The `include/` directory is a git submodule pointing to the `include` branch of 
 - Lua scripts run on a dedicated worker thread; SCM wrappers block until the game script thread completes them and return output parameters as Lua results. SCM calls rotate through call slots and encode input operands as immediates, avoiding script slot collisions and local-variable setup issues. ImGui draw callbacks run on the render thread under a lock, and a busy script never makes the overlay disappear.
 - Frame ticking and overlay rendering via a minimal `Direct3DCreate9` / `IDirect3DDevice9::EndScene` / `Reset` hook.
 - Logs to `<game>/scripts/moonloader.log`.
+- **SAFE_PATCH crash guard**: native exceptions from Lua threads (including FFI misuse), memory helpers, ImGui callbacks, console Lua and game-thread SCM command handlers are caught via a vectored exception handler and logged instead of crashing the game; the faulty script is paused.
 
 ## Architecture (C++17, OOP)
 

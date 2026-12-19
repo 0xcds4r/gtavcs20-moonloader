@@ -1,3 +1,4 @@
+#include "core/SafePatch.hpp"
 #include "Console.hpp"
 
 #include "ConsoleCommands.hpp"
@@ -2416,7 +2417,15 @@ bool Console::EvalLua(const std::string& code)
         return false;
     }
     std::string error;
-    if (!luaState_->PCall(0, LUA_MULTRET, error)) {
+    bool pcallOk = false;
+    bool safe = SafePatch::Run([&]() { pcallOk = luaState_->PCall(0, LUA_MULTRET, error); });
+    if (!safe) {
+        SafePatch::Report("console lua");
+        Print("lua: native exception caught by SAFE_PATCH", ConsoleLevel::Error);
+        lua_settop(state, top);
+        return false;
+    }
+    if (!pcallOk) {
         Print("lua: " + error, ConsoleLevel::Error);
         lua_settop(state, top);
         return false;

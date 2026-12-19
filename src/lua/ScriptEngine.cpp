@@ -4,6 +4,7 @@
 #include "LuaScript.hpp"
 #include "console/Console.hpp"
 #include "ui/ImGuiLayer.hpp"
+#include "core/SafePatch.hpp"
 
 extern "C" {
 #include "lua.h"
@@ -102,8 +103,19 @@ void ScriptEngine::WorkerLoop()
         }
         if (stopWorker_.load()) break;
         EnterCriticalSection(&luaLock_);
-        Tick();
+        bool safe = SafePatch::Run([this]() { Tick(); });
         LeaveCriticalSection(&luaLock_);
+        if (!safe) {
+            ticking_.store(false);
+            SafePatch::Report("Lua worker tick");
+            logger_.Error("SAFE_PATCH: Lua tick aborted after native exception");
+            if (currentScript_) {
+                currentScript_->Pause();
+                logger_.Error("SAFE_PATCH: paused script [" + currentScript_->Name() + "]");
+            }
+            currentScript_ = nullptr;
+            currentThread_ = nullptr;
+        }
     }
 }
 

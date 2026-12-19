@@ -3,6 +3,7 @@
 #include "vcsplugin.h"
 #include "game/D3D9FrameHook.hpp"
 #include "input/InputHook.hpp"
+#include "core/SafePatch.hpp"
 #include "scm/ScmBridge.hpp"
 
 #include <windows.h>
@@ -29,6 +30,9 @@ int MoonLoaderPlugin::Initialize(const VCSPLUGIN_Context* context, const void* p
     logger_.Info("MoonLoader for GTA Vice City Stories 20th Anniversary Edition");
     logger_.Info("Game directory: " + paths_.GameDir());
     logger_.Info("Scripts directory: " + paths_.ScriptsDir());
+    SafePatch::SetLogger(&logger_);
+    if (SafePatch::Initialize()) logger_.Info("SAFE_PATCH crash guard enabled");
+    else logger_.Warning("SAFE_PATCH crash guard could not be initialized");
 
     if (!game_.Resolve(context->base)) {
         logger_.Warning("player signature was not resolved; player helpers are unavailable");
