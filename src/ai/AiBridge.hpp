@@ -1,0 +1,60 @@
+#pragma once
+
+#include "core/GamePaths.hpp"
+#include "core/Logger.hpp"
+#include "game/GameMemory.hpp"
+#include "lua/ScriptEngine.hpp"
+#include "console/Console.hpp"
+
+#include <windows.h>
+
+#include <atomic>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace moonloader {
+
+class AiBridge {
+public:
+    AiBridge(Logger& logger, const GamePaths& paths, GameMemory& game,
+             ScriptEngine& engine, Console& console);
+    ~AiBridge();
+
+    AiBridge(const AiBridge&) = delete;
+    AiBridge& operator=(const AiBridge&) = delete;
+
+    bool Start();
+    void Stop();
+
+    // Called on the render thread after ImGui has been rendered, before EndScene returns.
+    void OnEndScene(void* device);
+
+    uint16_t Port() const { return port_; }
+
+private:
+    static DWORD WINAPI WorkerProc(LPVOID param);
+    void Worker();
+    void HandleClient(uintptr_t clientSocket);
+    bool RequestScreenshot(std::vector<uint8_t>& png, std::string& error);
+
+    Logger& logger_;
+    const GamePaths& paths_;
+    GameMemory& game_;
+    ScriptEngine& engine_;
+    Console& console_;
+    uint16_t port_ = 38765;
+    std::atomic<uintptr_t> listenSocket_{static_cast<uintptr_t>(-1)};
+    HANDLE worker_ = nullptr;
+    std::atomic<bool> running_{false};
+
+    CRITICAL_SECTION shotLock_;
+    CONDITION_VARIABLE shotCv_;
+    bool shotPending_ = false;
+    bool shotDone_ = false;
+    bool shotOk_ = false;
+    std::string shotError_;
+    std::vector<uint8_t> shotData_;
+};
+
+} // namespace moonloader

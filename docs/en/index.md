@@ -21,6 +21,7 @@ The plugin runs on top of [gtavcs20-plugin-loader](https://github.com/0xcds4r/gt
 - **Built-in console (F1)**: log, script manager and a Lua editor with syntax highlighting, autocomplete, find/replace, go-to-line and draft autosave.
 - **Configs and events**: `inicfg`, `addEventHandler`, script metadata.
 - **Logging**: `<game>/scripts/moonloader.log`.
+- **AI Bridge**: local HTTP API on `http://127.0.0.1:38765/` for AI agents — write/read/load/reload/unload scripts, execute console/Lua, read logs and capture PNG screenshots.
 - **SAFE_PATCH crash guard**: native exceptions (access violations, illegal instructions, division by zero) caused by Lua scripts, bad memory access, ImGui callbacks or invalid SCM calls are caught and logged instead of crashing the game. The affected script is paused when possible.
 
 ## Installation
@@ -228,6 +229,36 @@ local ok, output = console.exec("player")
 - **`memory`**: `memory.read(address, size)`, `memory.write(address, value, size, [unprotect])`, `getint8/16/32`, `setint8/16/32`, `getfloat`, `setfloat`.
 - **Utilities**: `print(...)`, `wait(ms)`, `thisScript()`, `reloadScripts()`, `addEventHandler(event, fn)`, `getTickCount()`, `isKeyDown(vk)`.
 - **LuaJIT**: `require("ffi")`, `jit`, `bit` are available out of the box.
+
+## AI Bridge (HTTP API)
+
+For AI-assisted development while the game is running, MoonLoader serves a local HTTP API on **`http://127.0.0.1:38765/`** (override with `MOONLOADER_AI_PORT`). It listens on loopback only and has no authentication; do not expose it to untrusted networks.
+
+```sh
+curl http://127.0.0.1:38765/api/status
+curl -X PUT --data-binary @my_script.lua 'http://127.0.0.1:38765/api/scripts/write?path=my_script.lua&reload=1'
+curl -X POST 'http://127.0.0.1:38765/api/scripts/load?path=my_script.lua'
+curl -X POST --data-binary 'player' http://127.0.0.1:38765/api/console/exec
+curl -X POST --data-binary '=1+2' http://127.0.0.1:38765/api/lua
+curl 'http://127.0.0.1:38765/api/log?lines=200'
+curl http://127.0.0.1:38765/api/screenshot -o screenshot.png
+```
+
+Endpoints:
+
+- `GET /api/status` — version, port, paths, SCM/player availability, player position, console state, loaded scripts.
+- `GET /api/scripts` — loaded scripts and files under `scripts/`.
+- `GET /api/scripts/read?path=file.lua`
+- `PUT /api/scripts/write?path=file.lua[&reload=1]` — raw source in request body.
+- `POST /api/scripts/delete?path=file.lua`
+- `POST /api/scripts/load?path=file.lua`
+- `POST /api/scripts/reload?path=file.lua` (no `path` reloads all)
+- `POST /api/scripts/unload?query=name|id|file.lua`, `POST /api/scripts/pause?query=...`, `POST /api/scripts/resume?query=...`
+- `POST /api/console/exec` — console command (body or `?cmd=`), returns `{"ok":...,"output":...}`.
+- `POST /api/lua` — evaluate Lua in the console state (body or `?code=`), returns captured output.
+- `GET /api/log?lines=200` or `?bytes=65536` — tail `moonloader.log`.
+- `GET /api/screenshot` — current frame as PNG (game + ImGui overlay).
+- `POST /api/console/open`, `POST /api/console/close`.
 
 ## FAQ
 

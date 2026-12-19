@@ -53,6 +53,9 @@ public:
 
     void SetConsole(Console* console) { console_ = console; }
     Console* GetConsole() const { return console_; }
+    void SetAfterFrameCallback(std::function<void(void*)> callback) { afterFrameCallback_ = std::move(callback); }
+    void LockLua() { EnterCriticalSection(&luaLock_); }
+    void UnlockLua() { LeaveCriticalSection(&luaLock_); }
 
     void OnLuaPrint(LuaScript& source, const std::string& message);
     void SystemMessage(const std::string& message, int type = 0);
@@ -104,6 +107,7 @@ private:
     std::atomic<bool> stopWorker_{false};
     HANDLE frameEvent_ = nullptr;
     HANDLE workerThread_ = nullptr;
+    std::function<void(void*)> afterFrameCallback_;
     LuaScript* currentScript_ = nullptr;
     LuaThread* currentThread_ = nullptr;
 };

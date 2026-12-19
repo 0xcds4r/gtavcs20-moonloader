@@ -6,6 +6,7 @@ namespace moonloader {
 
 struct FrameHookEvents {
     std::function<void()> onFrame;
+    std::function<void(void* device)> onAfterFrame;
     std::function<void(void* device, void* hwnd)> onDeviceCreated;
     std::function<void()> onDevicePreReset;
     std::function<void()> onDevicePostReset;

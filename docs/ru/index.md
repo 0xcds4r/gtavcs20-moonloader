@@ -21,6 +21,7 @@ MoonLoader-совместимый Lua-плагин для **GTA Vice City Storie
 - **Встроенная консоль (F1)**: лог, менеджер скриптов, Lua-редактор с подсветкой синтаксиса, автодополнением, поиском/заменой, переходами по строкам и автосохранением черновиков.
 - **Конфиги и события**: `inicfg`, `addEventHandler`, метаданные скриптов.
 - **Логи**: `<game>/scripts/moonloader.log`.
+- **AI Bridge**: локальный HTTP API на `http://127.0.0.1:38765/` для ИИ-агентов — запись/чтение/загрузка/перезагрузка/выгрузка скриптов, выполнение консоли/Lua, чтение логов и PNG-скриншоты.
 - **SAFE_PATCH защита от крашей**: нативные исключения (access violation, illegal instruction, деление на ноль), вызванные Lua-скриптами, неверным обращением к памяти, ImGui-колбэками или некорректными SCM-вызовами, перехватываются и логируются вместо краша игры. При возможности проблемный скрипт ставится на паузу.
 
 ## Установка
@@ -228,6 +229,36 @@ local ok, output = console.exec("player")
 - **`memory`**: `memory.read(address, size)`, `memory.write(address, value, size, [unprotect])`, `getint8/16/32`, `setint8/16/32`, `getfloat`, `setfloat`.
 - **Утилиты**: `print(...)`, `wait(ms)`, `thisScript()`, `reloadScripts()`, `addEventHandler(event, fn)`, `getTickCount()`, `isKeyDown(vk)`.
 - **LuaJIT**: `require("ffi")`, `jit`, `bit` доступны сразу.
+
+## AI Bridge (HTTP API)
+
+Для ИИ-разработки во время работы игры MoonLoader поднимает локальный HTTP API на **`http://127.0.0.1:38765/`** (переопределяется через `MOONLOADER_AI_PORT`). Сервер слушает только loopback и не имеет аутентификации — не открывайте его во внешнюю сеть.
+
+```sh
+curl http://127.0.0.1:38765/api/status
+curl -X PUT --data-binary @my_script.lua 'http://127.0.0.1:38765/api/scripts/write?path=my_script.lua&reload=1'
+curl -X POST 'http://127.0.0.1:38765/api/scripts/load?path=my_script.lua'
+curl -X POST --data-binary 'player' http://127.0.0.1:38765/api/console/exec
+curl -X POST --data-binary '=1+2' http://127.0.0.1:38765/api/lua
+curl 'http://127.0.0.1:38765/api/log?lines=200'
+curl http://127.0.0.1:38765/api/screenshot -o screenshot.png
+```
+
+Эндпоинты:
+
+- `GET /api/status` — версия, порт, пути, доступность SCM/игрока, позиция игрока, состояние консоли, загруженные скрипты.
+- `GET /api/scripts` — загруженные скрипты и файлы в `scripts/`.
+- `GET /api/scripts/read?path=file.lua`
+- `PUT /api/scripts/write?path=file.lua[&reload=1]` — исходник в теле запроса.
+- `POST /api/scripts/delete?path=file.lua`
+- `POST /api/scripts/load?path=file.lua`
+- `POST /api/scripts/reload?path=file.lua` (без `path` — все скрипты)
+- `POST /api/scripts/unload?query=name|id|file.lua`, `POST /api/scripts/pause?query=...`, `POST /api/scripts/resume?query=...`
+- `POST /api/console/exec` — команда консоли (тело или `?cmd=`), возвращает `{"ok":...,"output":...}`.
+- `POST /api/lua` — выполнить Lua в консольном состоянии (тело или `?code=`), возвращает перехваченный вывод.
+- `GET /api/log?lines=200` или `?bytes=65536` — хвост `moonloader.log`.
+- `GET /api/screenshot` — текущий кадр в PNG (игра + ImGui-оверлей).
+- `POST /api/console/open`, `POST /api/console/close`.
 
 ## Частые вопросы
 

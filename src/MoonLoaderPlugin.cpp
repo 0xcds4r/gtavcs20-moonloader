@@ -41,6 +41,8 @@ int MoonLoaderPlugin::Initialize(const VCSPLUGIN_Context* context, const void* p
         logger_.Warning("SCM scripting runtime was not initialized; SCM command bindings will be unavailable");
     } else {
         logger_.Info("SCM scripting runtime is ready");
+        logger_.Info(std::string("SCM SAFE_PATCH process hook: ") +
+                     (ScmBridge::IsSafePatchActive() ? "active" : "not installed"));
     }
     if (!InputHook::Install(context->base)) {
         logger_.Warning("input hooks were not fully installed; console mouse capture may be limited");
@@ -59,7 +61,12 @@ int MoonLoaderPlugin::Initialize(const VCSPLUGIN_Context* context, const void* p
     console_ = std::make_unique<Console>(logger_, *engine_, paths_, game_);
     console_->Initialize();
     engine_->SetConsole(console_.get());
+    engine_->SetAfterFrameCallback([this](void* device) {
+        if (ai_) ai_->OnEndScene(device);
+    });
     engine_->Start();
+    ai_ = std::make_unique<AiBridge>(logger_, paths_, game_, *engine_, *console_);
+    ai_->Start();
     initialized_ = true;
     return 1;
 }

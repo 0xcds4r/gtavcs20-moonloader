@@ -300,11 +300,17 @@ bool ScmBridge::Initialize(uintptr_t gameBase)
     bool installedHook = false;
     if (!InitializeRuntime(gameBase, installedHook)) return false;
     VCSScriptRuntime* rt = vcs_script_rt();
-    if (installedHook && rt && rt->orig_process_cmd) {
+    if (rt && rt->orig_process_cmd && rt->orig_process_cmd != &SafeProcessCommand) {
         g_originalProcessCmd = rt->orig_process_cmd;
         rt->orig_process_cmd = &SafeProcessCommand;
     }
     return true;
+}
+
+bool ScmBridge::IsSafePatchActive()
+{
+    VCSScriptRuntime* rt = vcs_script_rt();
+    return rt && g_originalProcessCmd && rt->orig_process_cmd == &SafeProcessCommand;
 }
 
 bool ScmBridge::IsAvailable()

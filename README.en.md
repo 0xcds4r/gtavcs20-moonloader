@@ -39,6 +39,7 @@ The `include/` directory is a git submodule pointing to the `include` branch of 
 - Lua scripts run on a dedicated worker thread; SCM wrappers block until the game script thread completes them and return output parameters as Lua results. SCM calls rotate through call slots and encode input operands as immediates, avoiding script slot collisions and local-variable setup issues. ImGui draw callbacks run on the render thread under a lock, and a busy script never makes the overlay disappear.
 - Frame ticking and overlay rendering via a minimal `Direct3DCreate9` / `IDirect3DDevice9::EndScene` / `Reset` hook.
 - Logs to `<game>/scripts/moonloader.log`.
+- **AI Bridge**: local HTTP API on `http://127.0.0.1:38765/` for AI agents to list/read/write scripts, load/reload/unload/pause/resume them, execute console commands and Lua, read logs and capture the current screen as PNG. Bound to loopback only.
 - **SAFE_PATCH crash guard**: native exceptions from Lua threads (including FFI misuse), memory helpers, ImGui callbacks, console Lua and game-thread SCM command handlers are caught via a vectored exception handler and logged instead of crashing the game; the faulty script is paused.
 
 ## Architecture (C++17, OOP)
@@ -212,6 +213,48 @@ Type `help` in the console or `help <command>` for details. Categories:
 - **Debug:** `player` (ped address, script handle + coordinates), `mem` (`memory`) with `read`, `write`, `i8`, `i16`, `i32`, `u32`, `f32`, `f64`; `scm` (runtime/script space status); `lua <code>` (persistent LuaJIT evaluator, `lua =1+2` returns a value, `print` goes to console output); `log` (`tail [n]`, `path`, `clear`)
 
 Scripts can also call the console API: `console.exec(command) -> ok, output`, `console.open()`, `console.close()`, `console.is_open()`, `console.clear()`, `console.print(...)`.
+
+## AI Bridge (HTTP API)
+
+MoonLoader starts a local HTTP server on **`http://127.0.0.1:38765/`** (override with the `MOONLOADER_AI_PORT` environment variable) so an AI agent can develop and test scripts while the game is running. It listens on loopback only and has no authentication; do not expose the port to untrusted networks.
+
+Quick examples:
+
+```sh
+# Overview and loaded scripts
+curl http://127.0.0.1:38765/api/status
+
+# Write a Lua script (raw request body) and load it
+curl -X PUT --data-binary @my_script.lua 'http://127.0.0.1:38765/api/scripts/write?path=my_script.lua'
+curl -X POST 'http://127.0.0.1:38765/api/scripts/load?path=my_script.lua'
+
+# Rewrite and reload a loaded script in one request
+curl -X PUT --data-binary @my_script.lua 'http://127.0.0.1:38765/api/scripts/write?path=my_script.lua&reload=1'
+
+# Execute a console command or Lua in the console evaluator
+curl -X POST --data-binary 'player' http://127.0.0.1:38765/api/console/exec
+curl -X POST --data-binary '=1+2' http://127.0.0.1:38765/api/lua
+
+# Read log tail and capture the current frame (game + ImGui overlay)
+curl 'http://127.0.0.1:38765/api/log?lines=200'
+curl http://127.0.0.1:38765/api/screenshot -o screenshot.png
+```
+
+Endpoints:
+
+- `GET /api/status` — version, port, paths, SCM/player availability, player position, console state, loaded scripts.
+- `GET /api/scripts` — loaded scripts and files under `scripts/`.
+- `GET /api/scripts/read?path=file.lua` — read a script file.
+- `PUT /api/scripts/write?path=file.lua[&reload=1]` — write raw Lua source from the request body and optionally reload the loaded script.
+- `POST /api/scripts/delete?path=file.lua` — unload and delete a script.
+- `POST /api/scripts/load?path=file.lua` — load a script from disk.
+- `POST /api/scripts/reload?path=file.lua` — reload one script (omitting `path` reloads all scripts).
+- `POST /api/scripts/unload?query=name|id|file.lua`, `POST /api/scripts/pause?query=...`, `POST /api/scripts/resume?query=...`.
+- `POST /api/console/exec` — execute a console command (body or `?cmd=`); returns `{"ok":...,"output":...}`.
+- `POST /api/lua` — evaluate Lua in the console Lua state (body or `?code=`); returns captured output.
+- `GET /api/log?lines=200` (or `?bytes=65536`) — tail `moonloader.log`.
+- `GET /api/screenshot` — current frame as `image/png`.
+- `POST /api/console/open`, `POST /api/console/close`.
 
 ## Notes and limitations
 

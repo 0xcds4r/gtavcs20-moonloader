@@ -6,6 +6,7 @@
 #include "console/Console.hpp"
 #include "lua/ScriptEngine.hpp"
 #include "ui/ImGuiLayer.hpp"
+#include "ai/AiBridge.hpp"
 
 #include <memory>
 
@@ -31,6 +32,7 @@ private:
     std::unique_ptr<ImGuiLayer> imgui_;
     std::unique_ptr<ScriptEngine> engine_;
     std::unique_ptr<Console> console_;
+    std::unique_ptr<AiBridge> ai_;
     bool initialized_ = false;
 };
 

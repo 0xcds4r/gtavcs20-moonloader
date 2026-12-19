@@ -2443,6 +2443,28 @@ bool Console::EvalLua(const std::string& code)
     return true;
 }
 
+std::string Console::EvalLuaAndCapture(const std::string& code, bool& ok)
+{
+    uint64_t startSeq = 0;
+    {
+        EnterCriticalSection(&logLock_);
+        startSeq = nextSeq_;
+        LeaveCriticalSection(&logLock_);
+    }
+    ok = EvalLua(code);
+    std::ostringstream out;
+    EnterCriticalSection(&logLock_);
+    bool first = true;
+    for (const auto& entry : entries_) {
+        if (entry.seq < startSeq) continue;
+        if (!first) out << '\n';
+        first = false;
+        out << entry.text;
+    }
+    LeaveCriticalSection(&logLock_);
+    return out.str();
+}
+
 ConsoleLevel Console::ParseLevel(const std::string& level) const
 {
     std::string value = ToLowerAscii(level);

@@ -74,6 +74,9 @@ void ScriptEngine::Start()
             RenderImGui();
             NotifyFrame();
         };
+        events.onAfterFrame = [this](void* device) {
+            if (afterFrameCallback_) afterFrameCallback_(device);
+        };
         events.onDeviceCreated = [this](void* device, void* hwnd) {
             if (imgui_) imgui_->OnDeviceCreated(device, hwnd);
         };

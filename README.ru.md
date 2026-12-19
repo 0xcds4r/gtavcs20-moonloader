@@ -39,6 +39,7 @@ Lua-скрипты автоматически загружаются из `<game
 - Lua-скрипты выполняются в отдельном worker-потоке; SCM-обёртки ждут выполнения на игровом script-потоке и возвращают выходные параметры в Lua. SCM-вызовы используют ротацию слотов и передают входные операнды как immediates, избегая коллизий слотов и проблем с локальными переменными. ImGui-колбэки выполняются на render-потоке под локом, при занятом локе оверлей не пропадает.
 - Тиканье кадров и оверлей через минимальный хук `Direct3DCreate9` / `IDirect3DDevice9::EndScene` / `Reset`.
 - Лог в `<game>/scripts/moonloader.log`.
+- **AI Bridge**: локальный HTTP API на `http://127.0.0.1:38765/` для ИИ-агентов: список/чтение/запись скриптов, загрузка/перезагрузка/выгрузка/пауза/возобновление, выполнение команд консоли и Lua, чтение лога и скриншот текущего кадра в PNG. Слушает только loopback.
 - **SAFE_PATCH защита от крашей**: нативные исключения в Lua-потоках (включая неверное использование FFI), memory-хелперах, ImGui-колбэках, консольном Lua и SCM-обработчиках игрового потока перехватываются через vectored exception handler и логируются вместо краша игры; проблемный скрипт ставится на паузу.
 
 ## Архитектура (C++17, ООП)
@@ -210,6 +211,48 @@ end)
 - **Отладка:** `player` (адрес педа, script handle и координаты), `mem` (`memory`) с `read`, `write`, `i8`, `i16`, `i32`, `u32`, `f32`, `f64`; `scm` (статус runtime/script space); `lua <code>` (постоянный LuaJIT-интерпретатор, `lua =1+2` возвращает значение, `print` идёт в консоль); `log` (`tail [n]`, `path`, `clear`)
 
 Из скриптов доступно API консоли: `console.exec(command) -> ok, output`, `console.open()`, `console.close()`, `console.is_open()`, `console.clear()`, `console.print(...)`.
+
+## AI Bridge (HTTP API)
+
+MoonLoader запускает локальный HTTP-сервер на **`http://127.0.0.1:38765/`** (порт можно переопределить переменной окружения `MOONLOADER_AI_PORT`), чтобы ИИ-агент мог писать и тестировать скрипты прямо во время работы игры. Сервер слушает только loopback и не имеет аутентификации — не открывайте порт во внешнюю сеть.
+
+Примеры:
+
+```sh
+# Статус и список загруженных скриптов
+curl http://127.0.0.1:38765/api/status
+
+# Записать Lua-скрипт (сырое тело запроса) и загрузить его
+curl -X PUT --data-binary @my_script.lua 'http://127.0.0.1:38765/api/scripts/write?path=my_script.lua'
+curl -X POST 'http://127.0.0.1:38765/api/scripts/load?path=my_script.lua'
+
+# Перезаписать и перезагрузить уже загруженный скрипт одним запросом
+curl -X PUT --data-binary @my_script.lua 'http://127.0.0.1:38765/api/scripts/write?path=my_script.lua&reload=1'
+
+# Выполнить команду консоли или Lua в консольном интерпретаторе
+curl -X POST --data-binary 'player' http://127.0.0.1:38765/api/console/exec
+curl -X POST --data-binary '=1+2' http://127.0.0.1:38765/api/lua
+
+# Хвост лога и скриншот текущего кадра (игра + ImGui-оверлей)
+curl 'http://127.0.0.1:38765/api/log?lines=200'
+curl http://127.0.0.1:38765/api/screenshot -o screenshot.png
+```
+
+Эндпоинты:
+
+- `GET /api/status` — версия, порт, пути, доступность SCM/игрока, позиция игрока, состояние консоли, загруженные скрипты.
+- `GET /api/scripts` — загруженные скрипты и файлы в `scripts/`.
+- `GET /api/scripts/read?path=file.lua` — прочитать файл скрипта.
+- `PUT /api/scripts/write?path=file.lua[&reload=1]` — записать исходник Lua из тела запроса и при желании перезагрузить загруженный скрипт.
+- `POST /api/scripts/delete?path=file.lua` — выгрузить и удалить скрипт.
+- `POST /api/scripts/load?path=file.lua` — загрузить скрипт с диска.
+- `POST /api/scripts/reload?path=file.lua` — перезагрузить один скрипт (без `path` — все скрипты).
+- `POST /api/scripts/unload?query=name|id|file.lua`, `POST /api/scripts/pause?query=...`, `POST /api/scripts/resume?query=...`.
+- `POST /api/console/exec` — выполнить команду консоли (тело или `?cmd=`); возвращает `{"ok":...,"output":...}`.
+- `POST /api/lua` — выполнить Lua в консольном Lua-состоянии (тело или `?code=`); возвращает перехваченный вывод.
+- `GET /api/log?lines=200` (или `?bytes=65536`) — хвост `moonloader.log`.
+- `GET /api/screenshot` — текущий кадр в `image/png`.
+- `POST /api/console/open`, `POST /api/console/close`.
 
 ## Замечания и ограничения
 

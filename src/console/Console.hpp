@@ -96,6 +96,7 @@ public:
     bool SaveEditor(bool reloadScript, bool silent = false);
 
     bool EvalLua(const std::string& code);
+    std::string EvalLuaAndCapture(const std::string& code, bool& ok);
     lua_State* LuaStateHandle() const;
     ConsoleLevel ParseLevel(const std::string& level) const;
 

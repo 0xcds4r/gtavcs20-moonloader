@@ -210,6 +210,13 @@ HRESULT WINAPI D3D9FrameHook::HookEndScene(void* self)
             if (instance_) instance_->Log("exception in frame callback");
         }
     }
+    if (instance_ && instance_->events_.onAfterFrame) {
+        try {
+            instance_->events_.onAfterFrame(self);
+        } catch (...) {
+            if (instance_) instance_->Log("exception in after-frame callback");
+        }
+    }
     if (originalEndScene_) return originalEndScene_(self);
     return D3DERR_INVALIDCALL;
 }
