@@ -110,7 +110,7 @@ GitHub Actions workflows:
 
 ## Installation
 
-1. [Install the plugin loader](https://github.com/0xcds4r/gtavcs20-plugin-loader/releases/latest/download/libmpg123-0.dll) into the game folder.
+1. [Install the plugin loader](https://github.com/0xcds4r/gtavcs20-plugin-loader/releases/latest) into the game folder.
 2. Copy `moonloader.dll` into `<game>/plugins/`.
 3. Put `.lua` / `.luac` scripts into `<game>/scripts/` (subdirectories are supported).
 4. Start the game. Check `<game>/scripts/moonloader.log`.

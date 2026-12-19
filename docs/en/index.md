@@ -24,7 +24,7 @@ The plugin runs on top of [gtavcs20-plugin-loader](https://github.com/0xcds4r/gt
 
 ## Installation
 
-1. [Install the plugin loader](https://github.com/0xcds4r/gtavcs20-plugin-loader/releases/latest/download/libmpg123-0.dll) into the game directory.
+1. [Install the plugin loader](https://github.com/0xcds4r/gtavcs20-plugin-loader/releases/latest) into the game directory.
 2. Copy `moonloader.dll` into `<game>/plugins/`.
 3. Put scripts into `<game>/scripts/` (subdirectories are supported).
 4. Launch the game and check `<game>/scripts/moonloader.log`.
