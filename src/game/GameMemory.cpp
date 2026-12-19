@@ -22,15 +22,15 @@ bool GameMemory::Resolve(uintptr_t base)
     if (!getPed) return false;
     getPlayerPed_ = reinterpret_cast<GetPlayerPedFn>(getPed);
 
-    static const char* kSigPoolManager =
-        "40 55 57 48 81 EC E8 00 00 00 48 8D 6C 24 20 48 8D 0D ?? ?? ?? ?? "
-        "E8 ?? ?? ?? ?? 48 8B 05 ?? ?? ?? ?? 48 8D A5";
-    uintptr_t hits[32] = {};
-    size_t hitCount = vcs_find_pattern_image_all(base, kSigPoolManager, hits, 32);
-    for (size_t i = 0; i < hitCount && poolManagerCandidateCount_ < 32; ++i) {
-        uintptr_t addr = vcs_resolve_rip32(hits[i] + 0x1B, 7, 3);
-        if (addr && vcs_memory_readable(addr, 8)) {
-            poolManagerCandidates_[poolManagerCandidateCount_++] = addr;
+    static const char* kSigCharCoordinatesHandler =
+        "E8 ?? ?? ?? ?? 48 8B 8D 70 17 00 00 48 8B 95 68 17 00 00 8B 14 11 48 8B C8 E8 ?? ?? ?? ?? 48 89 85 F8 05 00 00 E8 ?? ?? ?? ?? 48 8D 8D 38 06 00 00 E8 ?? ?? ?? ?? 48 8B 85 F8 05 00 00 0F B6 80 E0 04 00 00 85 C0 74 ?? 48 8B 85 F8 05 00 00 48 8B 80 D8 04 00 00";
+    uintptr_t handlerCall = 0;
+    if (vcs_find_pattern_image(base, kSigCharCoordinatesHandler, &handlerCall)) {
+        uintptr_t getterThunk = vcs_resolve_rip32(handlerCall, 5, 1);
+        uintptr_t getter = vcs_follow_jmp(getterThunk);
+        if (getter && vcs_check_bytes(getter + 0x1B, "\x48\x8B\x05", 3)) {
+            uintptr_t addr = vcs_resolve_rip32(getter + 0x1B, 7, 3);
+            if (addr && vcs_memory_readable(addr, 8)) poolManagerAddr_ = addr;
         }
     }
     return true;
@@ -52,25 +52,20 @@ bool GameMemory::GetPlayerHandle(uint32_t& handle) const
 {
     handle = 0;
     uintptr_t ped = GetPlayerPed();
-    if (!ped) return false;
-    for (int candidate = 0; candidate < poolManagerCandidateCount_; ++candidate) {
-        uintptr_t addr = poolManagerCandidates_[candidate];
-        if (!addr || !vcs_memory_readable(addr, 8)) continue;
-        uintptr_t manager = vcs_read_u64(addr);
-        if (!manager || !vcs_memory_readable(manager, 16)) continue;
-        uintptr_t poolBase = vcs_read_u64(manager);
-        uintptr_t flags = vcs_read_u64(manager + 8);
-        if (!poolBase || !flags || ped < poolBase) continue;
-        uintptr_t diff = ped - poolBase;
-        if (diff % 0x970 != 0) continue;
-        uintptr_t index = diff / 0x970;
-        if (index > 0xFFFF || !vcs_memory_readable(flags + index, 1)) continue;
-        uint8_t type = *reinterpret_cast<volatile uint8_t*>(flags + index);
-        if (!type) continue;
-        handle = (static_cast<uint32_t>(index) << 8) | type;
-        return true;
-    }
-    return false;
+    if (!ped || !poolManagerAddr_ || !vcs_memory_readable(poolManagerAddr_, 8)) return false;
+    uintptr_t manager = vcs_read_u64(poolManagerAddr_);
+    if (!manager || !vcs_memory_readable(manager, 16)) return false;
+    uintptr_t poolBase = vcs_read_u64(manager);
+    uintptr_t flags = vcs_read_u64(manager + 8);
+    if (!poolBase || !flags || ped < poolBase) return false;
+    uintptr_t diff = ped - poolBase;
+    if (diff % 0x970 != 0) return false;
+    uintptr_t index = diff / 0x970;
+    if (index > 0xFFFF || !vcs_memory_readable(flags + index, 1)) return false;
+    uint8_t type = *reinterpret_cast<volatile uint8_t*>(flags + index);
+    if (!type) return false;
+    handle = (static_cast<uint32_t>(index) << 8) | type;
+    return true;
 }
 
 bool GameMemory::GetPlayerPosition(float& x, float& y, float& z) const

@@ -17,8 +17,7 @@ public:
 private:
     using GetPlayerPedFn = void* (__fastcall*)();
     GetPlayerPedFn getPlayerPed_ = nullptr;
-    uintptr_t poolManagerCandidates_[32] = {};
-    int poolManagerCandidateCount_ = 0;
+    uintptr_t poolManagerAddr_ = 0;
 };
 
 } // namespace moonloader
