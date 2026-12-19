@@ -157,6 +157,15 @@ Core: `print(...)`, `wait(ms)`, `thisScript()`, `reloadScripts()`, `addEventHand
 
 LuaJIT: standard `jit`, `bit`, `ffi` modules are loaded and ready; `require("ffi")` works for calling Win32/game functions and defining structs.
 
+Bundled libraries (available through `require` in every script):
+
+- **LuaSocket 3.1** — `socket` (`tcp`, `udp`, `connect`, `bind`, `select`, `dns`, `gettime`), `socket.http` (`request`), `socket.url`, `socket.headers`, `socket.ftp`, `socket.smtp`, `socket.tp`, `ltn12`, `mime`;
+- **Lua CJSON 2.1** — `cjson`, `cjson.safe` (`encode`, `decode`);
+- **LPeg 1.0.2** — `lpeg` (`match`, `P`, `R`, `S`, `C`, `Ct`, `Cc`, `V`, `Grammar`);
+- **LuaFileSystem 1.9** — `lfs` (`currentdir`, `chdir`, `attributes`, `mkdir`, `rmdir`, `dir`, `touch`, `lock_dir`).
+
+TLS/HTTPS is not bundled (no LuaSec); use an external TLS proxy or FFI to WinHTTP/WinINet if needed.
+
 Libraries:
 
 - `script.load(file)`, `script.find(name)`, `script.list()`, `script.get(id)`, `script.this`
@@ -294,4 +303,8 @@ Together the microphone and speaker endpoints give a connected AI a full voice c
 - LuaJIT 2.1 (MIT license) is vendored in `third_party/luajit/`.
 - Dear ImGui 1.92 (MIT license) is vendored in `third_party/imgui/`.
 - MinHook (BSD 2-Clause license) is vendored in `third_party/minhook/`.
+- LuaSocket 3.1 (MIT) — `third_party/luasocket/`.
+- Lua CJSON 2.1 (MIT) — `third_party/lua-cjson/`.
+- LPeg 1.0.2 (MIT) — `third_party/lpeg/`.
+- LuaFileSystem 1.9 (MIT) — `third_party/luafilesystem/`.
 - Loader headers in `include/` come from the `include` branch of the gtavcs20-plugin-loader submodule (only that folder is checked out; API v3).

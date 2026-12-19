@@ -26,6 +26,33 @@ MINHOOK_SOURCES := \
 	$(MINHOOK_DIR)/src/hde/hde64.c
 MINHOOK_OBJS := $(patsubst $(MINHOOK_DIR)/%.c,$(BUILD_DIR)/minhook/%.o,$(MINHOOK_SOURCES))
 
+LUALIB_CPP_SOURCES := \
+	third_party/luafilesystem/lfs.c \
+	third_party/lpeg/lpcap.c \
+	third_party/lpeg/lpcode.c \
+	third_party/lpeg/lpprint.c \
+	third_party/lpeg/lptree.c \
+	third_party/lpeg/lpvm.c \
+	third_party/lua-cjson/lua_cjson.c \
+	third_party/lua-cjson/strbuf.c \
+	third_party/lua-cjson/fpconv.c \
+	third_party/luasocket/src/auxiliar.c \
+	third_party/luasocket/src/buffer.c \
+	third_party/luasocket/src/compat.c \
+	third_party/luasocket/src/except.c \
+	third_party/luasocket/src/inet.c \
+	third_party/luasocket/src/io.c \
+	third_party/luasocket/src/luasocket.c \
+	third_party/luasocket/src/mime.c \
+	third_party/luasocket/src/options.c \
+	third_party/luasocket/src/select.c \
+	third_party/luasocket/src/tcp.c \
+	third_party/luasocket/src/timeout.c \
+	third_party/luasocket/src/udp.c \
+	third_party/luasocket/src/wsocket.c
+LUALIB_CFLAGS := -DLUASOCKET_NODEBUG -DWINVER=0x600 -D_WIN32_WINNT=0x600
+LUALIB_OBJS := $(patsubst third_party/%.c,$(BUILD_DIR)/lualibs/%.o,$(LUALIB_CPP_SOURCES))
+
 CXXFLAGS := -std=c++17 -O2 -Wall -Wextra -MMD -MP -Iinclude -Isrc -I$(LUAJIT_DIR)/src \
 	-I$(IMGUI_DIR) -I$(IMGUI_DIR)/backends -I$(MINHOOK_DIR)/include -I$(MINHOOK_DIR)/src \
 	-DIMGUI_IMPL_WIN32_DISABLE_GAMEPAD
@@ -35,7 +62,7 @@ LDLIBS := -ld3d9 -lgdi32 -luser32 -limm32 -ldwmapi -lws2_32 -lwinmm
 
 CPP_SOURCES := $(wildcard src/*.cpp src/core/*.cpp src/game/*.cpp src/lua/*.cpp src/scm/*.cpp src/ui/*.cpp src/console/*.cpp src/input/*.cpp src/ai/*.cpp)
 CPP_OBJS := $(patsubst src/%.cpp,$(BUILD_DIR)/%.o,$(CPP_SOURCES))
-DEPS := $(CPP_OBJS:.o=.d) $(IMGUI_OBJS:.o=.d) $(MINHOOK_OBJS:.o=.d)
+DEPS := $(CPP_OBJS:.o=.d) $(IMGUI_OBJS:.o=.d) $(MINHOOK_OBJS:.o=.d) $(LUALIB_OBJS:.o=.d)
 
 all: moonloader.dll
 
@@ -57,8 +84,12 @@ $(BUILD_DIR)/minhook/%.o: $(MINHOOK_DIR)/%.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-moonloader.dll: $(LUAJIT_LIB) $(IMGUI_OBJS) $(MINHOOK_OBJS) $(CPP_OBJS)
-	$(CXX) $(LDFLAGS) -o $@ $(IMGUI_OBJS) $(MINHOOK_OBJS) $(CPP_OBJS) $(LUAJIT_LIB) $(LDLIBS)
+$(BUILD_DIR)/lualibs/%.o: third_party/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) $(LUALIB_CFLAGS) -I$(LUAJIT_DIR)/src -c $< -o $@
+
+moonloader.dll: $(LUAJIT_LIB) $(IMGUI_OBJS) $(MINHOOK_OBJS) $(CPP_OBJS) $(LUALIB_OBJS)
+	$(CXX) $(LDFLAGS) -o $@ $(IMGUI_OBJS) $(MINHOOK_OBJS) $(CPP_OBJS) $(LUALIB_OBJS) $(LUAJIT_LIB) $(LDLIBS)
 
 install: all
 	@mkdir -p "$(GAME_DIR)/plugins" "$(GAME_DIR)/scripts"

@@ -1,4 +1,5 @@
 #include "LuaState.hpp"
+#include "LuaLibraries.hpp"
 
 extern "C" {
 #include "lua.h"
@@ -21,6 +22,7 @@ bool LuaState::Open()
     state_ = luaL_newstate();
     if (!state_) return false;
     luaL_openlibs(state_);
+    RegisterLuaLibraries(state_);
     return true;
 }
 

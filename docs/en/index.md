@@ -68,7 +68,7 @@ function main()
 end
 ```
 
-More examples are in `examples/`: `hello.lua`, `game_api.lua`, `scm.lua`, `imgui.lua`, `ffi.lua`, `voice_commands.lua`, `input_demo.lua`, `memory_demo.lua`.
+More examples are in `examples/`: `hello.lua`, `game_api.lua`, `scm.lua`, `imgui.lua`, `ffi.lua`, `voice_commands.lua`, `input_demo.lua`, `memory_demo.lua`, `libraries_demo.lua`.
 
 ## Script structure
 
@@ -235,6 +235,30 @@ local ok, output = console.exec("player")
 - **`inicfg`**: `inicfg.load([defaultTable], [file])`, `inicfg.save(table, [file])`. Files live in `scripts/config/`.
 - **Utilities**: `print(...)`, `wait(ms)`, `thisScript()`, `reloadScripts()`, `addEventHandler(event, fn)`, `getTickCount()`.
 - **LuaJIT**: `require("ffi")`, `jit`, `bit` are available out of the box — FFI can work with arbitrary structures and call Win32/game functions by address.
+- **Bundled Lua libraries** (registered in `package.preload` for every script, available via regular `require`):
+  - **LuaSocket 3.1** (`socket`): `socket.tcp`, `socket.udp`, `socket.connect`, `socket.bind`, `socket.select`, `socket.dns`, `socket.gettime`; modules `socket.http` (`http.request`), `socket.url`, `socket.headers`, `socket.ftp`, `socket.smtp`, `socket.tp`, `ltn12`, `mime` (base64/quoted-printable);
+  - **Lua CJSON 2.1** (`cjson`, `cjson.safe`): `cjson.encode(value)`, `cjson.decode(str)`;
+  - **LPeg 1.0.2** (`lpeg`): `lpeg.match(pattern, subject)`, `lpeg.P/R/S/C/Ct/Cc/V/Grammar`;
+  - **LuaFileSystem 1.9** (`lfs`): `lfs.currentdir`, `lfs.chdir`, `lfs.attributes`, `lfs.symlinkattributes`, `lfs.mkdir`, `lfs.rmdir`, `lfs.dir`, `lfs.touch`, `lfs.lock_dir`.
+- **Lua 5.2 compat**: `goto`, `__len` and some 5.2 standard functions.
+- TLS/HTTPS is not bundled (no LuaSec); use an external TLS proxy or FFI to WinHTTP/WinINet if needed.
+
+Network/JSON example:
+
+```lua
+local http = require("socket.http")
+local cjson = require("cjson")
+local lfs = require("lfs")
+local lpeg = require("lpeg")
+
+local body, code = http.request("http://127.0.0.1:38765/api/status")
+if code == 200 then
+    local status = cjson.decode(body)
+    print("bridge version:", status.version)
+end
+print("cwd:", lfs.currentdir())
+print("lpeg:", lpeg.match(lpeg.P("48 8B") * lpeg.P(1)^0, "48 8B 05"))
+```
 
 ### Input and cursor
 
@@ -386,4 +410,8 @@ tools/
 - **LuaJIT 2.1** — MIT, `third_party/luajit`.
 - **Dear ImGui 1.92** — MIT, `third_party/imgui`.
 - **MinHook** — BSD 2-Clause, `third_party/minhook` (function hooks for `memory.hook`).
+- **LuaSocket 3.1** — MIT, `third_party/luasocket` (network: TCP/UDP/HTTP/FTP/SMTP, mime, ltn12).
+- **Lua CJSON 2.1** — MIT, `third_party/lua-cjson` (JSON).
+- **LPeg 1.0.2** — MIT, `third_party/lpeg` (PEG parsers).
+- **LuaFileSystem 1.9** — MIT, `third_party/luafilesystem` (filesystem access).
 - Loader headers — `include/` (submodule `gtavcs20-plugin-loader`, branch `include`).

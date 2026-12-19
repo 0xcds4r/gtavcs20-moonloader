@@ -158,6 +158,15 @@ end
 
 LuaJIT: модули `jit`, `bit`, `ffi` уже загружены; `require("ffi")` работает для вызова Win32/игровых функций и описания структур.
 
+Встроенные библиотеки (доступны через `require` в каждом скрипте):
+
+- **LuaSocket 3.1** — `socket` (`tcp`, `udp`, `connect`, `bind`, `select`, `dns`, `gettime`), `socket.http` (`request`), `socket.url`, `socket.headers`, `socket.ftp`, `socket.smtp`, `socket.tp`, `ltn12`, `mime`;
+- **Lua CJSON 2.1** — `cjson`, `cjson.safe` (`encode`, `decode`);
+- **LPeg 1.0.2** — `lpeg` (`match`, `P`, `R`, `S`, `C`, `Ct`, `Cc`, `V`, `Grammar`);
+- **LuaFileSystem 1.9** — `lfs` (`currentdir`, `chdir`, `attributes`, `mkdir`, `rmdir`, `dir`, `touch`, `lock_dir`).
+
+TLS/HTTPS не встроен (LuaSec не включён); для него используйте внешний TLS-прокси или FFI к WinHTTP/WinINet.
+
 Библиотеки:
 
 - `script.load(file)`, `script.find(name)`, `script.list()`, `script.get(id)`, `script.this`
@@ -293,4 +302,8 @@ curl http://127.0.0.1:38765/api/screenshot -o screenshot.png
 - LuaJIT 2.1 (MIT) — `third_party/luajit/`.
 - Dear ImGui 1.92 (MIT) — `third_party/imgui/`.
 - MinHook (BSD 2-Clause) — `third_party/minhook/`.
+- LuaSocket 3.1 (MIT) — `third_party/luasocket/`.
+- Lua CJSON 2.1 (MIT) — `third_party/lua-cjson/`.
+- LPeg 1.0.2 (MIT) — `third_party/lpeg/`.
+- LuaFileSystem 1.9 (MIT) — `third_party/luafilesystem/`.
 - Заголовки загрузчика в `include/` — ветка `include` submodule gtavcs20-plugin-loader (включён только этот каталог; API v3).
