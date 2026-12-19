@@ -32,7 +32,7 @@ namespace moonloader {
 
 namespace {
 
-constexpr const char* kBridgeVersion = "1.5.17";
+constexpr const char* kBridgeVersion = "1.5.18";
 constexpr uint16_t kDefaultPort = 38765;
 constexpr size_t kMaxBodySize = 4 * 1024 * 1024;
 
@@ -486,6 +486,22 @@ std::string ListLoadedScripts(ScriptEngine& engine)
     }
     out << "]";
     return out.str();
+}
+
+std::vector<std::string> SplitCsv(const char* csv)
+{
+    std::vector<std::string> parts;
+    if (!csv) return parts;
+    std::string text = csv;
+    size_t pos = 0;
+    while (pos <= text.size()) {
+        size_t comma = text.find(',', pos);
+        if (comma == std::string::npos) comma = text.size();
+        parts.push_back(text.substr(pos, comma - pos));
+        if (comma == text.size()) break;
+        pos = comma + 1;
+    }
+    return parts;
 }
 
 std::string Shorten(const std::string& text, size_t limit)
@@ -1234,6 +1250,8 @@ void AiBridge::HandleClient(uintptr_t clientRaw)
             }
             char opcode[16];
             std::snprintf(opcode, sizeof(opcode), "0x%04X", static_cast<unsigned>(info->opcode));
+            ScmCommandMetadata meta{};
+            ScmBridge::GetCommandMetadata(info->opcode, meta);
             out << "{\"opcode\":" << JsonString(opcode)
                 << ",\"name\":" << JsonString(info->name ? info->name : "")
                 << ",\"args\":" << JsonString(info->args ? info->args : "")
@@ -1242,8 +1260,28 @@ void AiBridge::HandleClient(uintptr_t clientRaw)
                 << ",\"outputs\":" << JsonString(outputs)
                 << ",\"output_mask\":" << info->outputMask
                 << ",\"condition\":" << (info->condition ? "true" : "false")
-                << "}";
-        }
+                << ",\"description\":" << JsonString(meta.description ? meta.description : "");
+            out << ",\"parameters\":[";
+            bool firstParam = true;
+            auto emitParams = [&](const char* namesCsv, const char* typesCsv, const char* direction) {
+                std::vector<std::string> names = SplitCsv(namesCsv);
+                std::vector<std::string> types = SplitCsv(typesCsv);
+                size_t count = std::max(names.size(), types.size());
+                for (size_t pi = 0; pi < count; ++pi) {
+                    std::string pname = pi < names.size() ? names[pi] : "";
+                    std::string ptype = pi < types.size() ? types[pi] : "";
+                    if (pname.empty() && ptype.empty()) continue;
+                    if (pname.empty()) pname = "arg" + std::to_string(pi + 1);
+                    if (!firstParam) out << ",";
+                    firstParam = false;
+                    out << "{\"name\":" << JsonString(pname)
+                        << ",\"type\":" << JsonString(ptype)
+                        << ",\"direction\":" << JsonString(direction) << "}";
+                }
+            };
+            emitParams(meta.inputNames, meta.inputTypes, "in");
+            emitParams(meta.outputNames, meta.outputTypes, "out");
+            out << "]}";        }
         out << "]}";
         SendJson(client, 200, "OK", out.str());
         return;

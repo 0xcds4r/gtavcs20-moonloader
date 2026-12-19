@@ -372,7 +372,6 @@ void Console::PollToggleKey()
 
 void Console::Render()
 {
-    PollToggleKey();
     if (!open_) {
         ImGuiLayer::SetOverlayCapture(false);
         return;

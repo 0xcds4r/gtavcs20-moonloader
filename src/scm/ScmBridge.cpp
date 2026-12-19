@@ -25,6 +25,7 @@ extern "C" {
 namespace moonloader {
 
 #include "ScmCommands.inc"
+#include "ScmMetadata.inc"
 
 namespace {
 
@@ -309,6 +310,26 @@ bool ScmBridge::Initialize(uintptr_t gameBase)
         rt->orig_process_cmd = &SafeProcessCommand;
     }
     return true;
+}
+
+bool ScmBridge::GetCommandMetadata(uint16_t opcode, ScmCommandMetadata& out)
+{
+    size_t lo = 0, hi = g_scmMetadataCount;
+    while (lo < hi) {
+        size_t mid = lo + (hi - lo) / 2;
+        uint16_t current = g_scmMetadata[mid].opcode;
+        if (current == opcode) {
+            out.description = g_scmMetadata[mid].description;
+            out.inputNames = g_scmMetadata[mid].inputNames;
+            out.inputTypes = g_scmMetadata[mid].inputTypes;
+            out.outputNames = g_scmMetadata[mid].outputNames;
+            out.outputTypes = g_scmMetadata[mid].outputTypes;
+            return true;
+        }
+        if (current < opcode) lo = mid + 1;
+        else hi = mid;
+    }
+    return false;
 }
 
 std::vector<const ScmCommandInfo*> ScmBridge::SearchCommands(const std::string& query, size_t limit)

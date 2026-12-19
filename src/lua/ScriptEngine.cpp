@@ -130,6 +130,7 @@ void ScriptEngine::NotifyFrame()
 void ScriptEngine::RenderImGui()
 {
     if (!imgui_ || !imgui_->IsReady()) return;
+    if (console_) console_->PollToggleKey();
     if (!TryEnterCriticalSection(&luaLock_)) {
         imgui_->RenderLastFrame();
         return;

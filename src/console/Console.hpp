@@ -74,6 +74,7 @@ public:
     void Initialize();
     void Shutdown();
     void Render();
+    void PollToggleKey();
 
     void RegisterCommand(const std::string& name, const std::string& usage,
                          const std::string& description, const std::string& category,
@@ -114,7 +115,6 @@ private:
     static int InputCallback(ImGuiInputTextCallbackData* data);
     static int LuaPrintCallback(lua_State* state);
 
-    void PollToggleKey();
     void RenderWindow();
     void RenderConsoleTab();
     void RenderScriptsTab();

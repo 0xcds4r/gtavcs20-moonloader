@@ -11,6 +11,14 @@ namespace moonloader {
 
 class LuaScript;
 
+struct ScmCommandMetadata {
+    const char* description = nullptr;
+    const char* inputNames = nullptr;
+    const char* inputTypes = nullptr;
+    const char* outputNames = nullptr;
+    const char* outputTypes = nullptr;
+};
+
 struct ScmCommandInfo {
     uint16_t opcode;
     uint16_t outputMask;
@@ -56,6 +64,7 @@ public:
     static bool IsAvailable();
     static bool IsSafePatchActive();
     static std::vector<const ScmCommandInfo*> SearchCommands(const std::string& query, size_t limit = 50);
+    static bool GetCommandMetadata(uint16_t opcode, ScmCommandMetadata& out);
     static uintptr_t ScriptSpaceBase();
     static uint32_t ScriptSpaceSize();
     static void BindLua(lua_State* state, LuaScript& script);
