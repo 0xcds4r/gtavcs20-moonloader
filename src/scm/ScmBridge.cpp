@@ -428,11 +428,9 @@ int ScmBridge::LuaDispatch(lua_State* state)
                 slot->out_ptrs[var] = &outputValues[static_cast<size_t>(outputIndex++)];
                 if (!PutByte(p, end, static_cast<uint8_t>(0x0D + var))) ok = false;
             } else if (arg == 'v') {
-                if (slot->var_count >= VCS_SCRIPT_MAX_VARIABLES) { ok = false; break; }
-                int var = slot->var_count++;
-                slot->vars[var] = ReadIntegerBits(state, inputIndex++, type);
-                slot->out_ptrs[var] = nullptr;
-                if (!PutByte(p, end, static_cast<uint8_t>(0x0D + var))) ok = false;
+                uint32_t bits = ReadIntegerBits(state, inputIndex++, type);
+                p = vcs_script_put_imm32(p, end, bits);
+                if (!p) ok = false;
             } else if (arg == 'i') {
                 uint32_t bits = ReadIntegerBits(state, inputIndex++, type);
                 p = vcs_script_put_imm32(p, end, bits);
@@ -628,8 +626,6 @@ bool ScmBridge::Invoke(const char* name, const std::vector<ScmInput>& inputs,
         }
         const ScmInput& input = inputs[static_cast<size_t>(inputIndex++)];
         if (arg == 'v') {
-            if (slot->var_count >= VCS_SCRIPT_MAX_VARIABLES) { ok = false; break; }
-            int var = slot->var_count++;
             uint32_t bits = 0;
             if (type == 'f' || input.kind == ScmInput::Kind::Floating) {
                 float f = input.kind == ScmInput::Kind::Floating
@@ -640,9 +636,8 @@ bool ScmBridge::Invoke(const char* name, const std::vector<ScmInput>& inputs,
                 bits = static_cast<uint32_t>(input.kind == ScmInput::Kind::Integer
                     ? input.intValue : static_cast<int64_t>(input.floatValue));
             }
-            slot->vars[var] = bits;
-            slot->out_ptrs[var] = nullptr;
-            if (!PutByte(p, end, static_cast<uint8_t>(0x0D + var))) ok = false;
+            p = vcs_script_put_imm32(p, end, bits);
+            if (!p) ok = false;
         } else if (arg == 'i') {
             int64_t value = input.kind == ScmInput::Kind::Floating
                 ? static_cast<int64_t>(input.floatValue)
