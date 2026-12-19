@@ -138,7 +138,7 @@ function main()
 end
 ```
 
-Примеры: `examples/hello.lua`, `examples/game_api.lua`, `examples/scm.lua`, `examples/imgui.lua`, `examples/ffi.lua`.
+Примеры: `examples/hello.lua`, `examples/game_api.lua`, `examples/scm.lua`, `examples/imgui.lua`, `examples/ffi.lua`, `examples/voice_commands.lua`.
 
 ## Поддерживаемый Lua API
 
@@ -200,7 +200,7 @@ end)
 - **Console** — цветной лог с переносами строк, копированием, Clear / Copy output / Help, ввод команд с **Tab** автодополнением и историей **Up/Down**.
 - **Scripts** — таблица загруженных скриптов (ID, имя, статус, файл) с Pause / Resume / Reload / Unload / Edit / Delete, рекурсивный список файлов скриптов с Edit, Load / Reload и Delete, фильтры, Reload all и диалог New Script. Двойной клик открывает файл в редакторе.
 - **Editor** — встроенный Lua-редактор файлов в `scripts/`: вкладки файлов, номера строк, подсветка синтаксиса, текущей/ошибочной строки, направляющие отступов, парные скобки и `end`, автосохранение черновиков с восстановлением, моноширинный шрифт. Панель: **Save** (неактивна без изменений, Ctrl+S), **Save & Reload** (Ctrl+Enter, проверяет синтаксис перед сохранением/перезагрузкой), **Reload from disk** и **Close** (подтверждение при несохранённых изменениях). Редактирование: автоотступ, Tab/Shift+Tab для блока, Ctrl+/ комментарий, автопарные скобки/кавычки, undo/redo (Ctrl+Z/Ctrl+Y), Ctrl+колесо — зум, горизонтальная прокрутка. Навигация: Find (Ctrl+F), Find & Replace (Ctrl+H), Go to line (Ctrl+G), Ln/Col в статус-баре, автодополнение API MoonLoader при вводе или Ctrl+Space. Ошибки синтаксиса показываются красной меткой в gutter, подсветкой строки и панелью диагностики с номером строки; закрытие консоли по F1 с изменениями спрашивает, сохранить или сбросить.
-- **Live Edit** — управление AI Bridge: запуск / остановка / перезапуск локального HTTP-сервера, копирование URL, статус, порт, число обработанных запросов и таблица последних запросов ИИ в реальном времени.
+- **Live Edit** — управление AI Bridge: запуск / остановка / перезапуск локального HTTP-сервера, копирование URL, статус, порт, число обработанных запросов и таблица последних запросов ИИ в реальном времени. Также есть чекбокс **Listen microphone (live)**: включает захват микрофона 16 кГц моно с индикатором уровня; аудио доступно ИИ через `GET /api/mic/latest.wav?seconds=10`, а текст можно передать через `POST /api/voice` в Lua-обработчики `onVoiceCommand(text)`.
 
 ### Команды консоли
 
@@ -254,6 +254,10 @@ curl http://127.0.0.1:38765/api/screenshot -o screenshot.png
 - `GET /api/log?lines=200` (или `?bytes=65536`) — хвост `moonloader.log`.
 - `GET /api/screenshot` — текущий кадр в `image/png`.
 - `POST /api/console/open`, `POST /api/console/close`.
+- `GET /api/mic/status` — состояние микрофона, уровень, длительность и устройство.
+- `POST /api/mic/start`, `POST /api/mic/stop`, `POST /api/mic/enable?on=1|0` — управление захватом микрофона.
+- `GET /api/mic/latest.wav?seconds=10` — последние N секунд (до 30) в WAV 16 кГц моно 16-bit PCM.
+- `POST /api/voice` — текст транскрипта; сохраняется как последний голосовой текст и отправляется в Lua-событие `onVoiceCommand(text)`.
 
 ## Замечания и ограничения
 

@@ -138,7 +138,7 @@ function main()
 end
 ```
 
-See `examples/hello.lua`, `examples/game_api.lua`, `examples/scm.lua`, `examples/imgui.lua` and `examples/ffi.lua`.
+See `examples/hello.lua`, `examples/game_api.lua`, `examples/scm.lua`, `examples/imgui.lua`, `examples/ffi.lua` and `examples/voice_commands.lua`.
 
 ## Supported Lua API
 
@@ -202,7 +202,7 @@ The console has four tabs:
 - **Console** — colored output log with line wrapping, context-menu copy, Clear / Copy output / Help buttons, command input with **Tab** completion and **Up/Down** history.
 - **Scripts** — loaded scripts table (ID, name, status, file) with Pause / Resume / Reload / Unload / Edit / Delete buttons, plus a recursive list of script files with Edit, Load / Reload and Delete, filter fields, Reload all and a New Script dialog. Double-click a script or file to open it in the editor.
 - **Editor** — built-in Lua editor for files under `scripts/` with multiple file tabs, line numbers, Lua syntax highlighting, current-line/error-line highlighting, indent guides, matching brackets and `end` highlighting, autosave drafts with recovery, and a monospace font. Toolbar: **Save** (disabled when saved, Ctrl+S), **Save & Reload** (Ctrl+Enter, validates Lua syntax before saving/reloading), **Reload from disk** and **Close** (both confirm when there are unsaved changes). Editing supports auto-indent, Tab/Shift+Tab block indent, Ctrl+/ comment toggle, auto-pairing brackets/quotes, deep undo/redo (Ctrl+Z/Ctrl+Y), Ctrl+wheel zoom and horizontal scrolling for long lines. Navigation: Find (Ctrl+F), Find & Replace (Ctrl+H), Go to line (Ctrl+G), Ln/Col in the status bar, and MoonLoader API autocomplete on typing or Ctrl+Space. Syntax errors show a red gutter marker, highlighted line and a diagnostic panel with the line number; closing the console with F1 while dirty asks to save/discard.
-- **Live Edit** — controls the AI Bridge: start / stop / restart the local HTTP server, copy its URL, see running state, port, total request count and a live table of recent AI requests.
+- **Live Edit** — controls the AI Bridge: start / stop / restart the local HTTP server, copy its URL, see running state, port, total request count and a live table of recent AI requests. It also has a **Listen microphone (live)** checkbox: enables 16 kHz mono microphone capture with a live level meter; audio is available to AI via `GET /api/mic/latest.wav?seconds=10` and transcripts can be delivered with `POST /api/voice` to Lua `onVoiceCommand(text)` handlers.
 
 ### Console commands
 
@@ -256,6 +256,10 @@ Endpoints:
 - `GET /api/log?lines=200` (or `?bytes=65536`) — tail `moonloader.log`.
 - `GET /api/screenshot` — current frame as `image/png`.
 - `POST /api/console/open`, `POST /api/console/close`.
+- `GET /api/mic/status` — microphone state, level, duration and device.
+- `POST /api/mic/start`, `POST /api/mic/stop`, `POST /api/mic/enable?on=1|0` — control microphone capture.
+- `GET /api/mic/latest.wav?seconds=10` — last N seconds (max 30) as 16 kHz mono 16-bit PCM WAV.
+- `POST /api/voice` — raw transcript text; stored as last voice text and dispatched to Lua event `onVoiceCommand(text)`.
 
 ## Notes and limitations
 

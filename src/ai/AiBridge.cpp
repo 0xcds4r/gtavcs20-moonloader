@@ -8,6 +8,10 @@
 #include "lua/LuaScript.hpp"
 #include "scm/ScmBridge.hpp"
 
+extern "C" {
+#include "lua.h"
+}
+
 #include <d3d9.h>
 
 #include <algorithm>
@@ -28,7 +32,7 @@ namespace moonloader {
 
 namespace {
 
-constexpr const char* kBridgeVersion = "1.5.13";
+constexpr const char* kBridgeVersion = "1.5.14";
 constexpr uint16_t kDefaultPort = 38765;
 constexpr size_t kMaxBodySize = 4 * 1024 * 1024;
 
@@ -639,6 +643,27 @@ uint64_t AiBridge::TotalRequests() const
     return total;
 }
 
+bool AiBridge::SetMicrophoneEnabled(bool enabled, std::string* error)
+{
+    if (!enabled) {
+        mic_.Stop();
+        return true;
+    }
+    if (!mic_.Start()) {
+        if (error) *error = mic_.LastError();
+        return false;
+    }
+    return true;
+}
+
+std::string AiBridge::LastVoiceText() const
+{
+    EnterCriticalSection(&logLock_);
+    std::string result = lastVoiceText_;
+    LeaveCriticalSection(&logLock_);
+    return result;
+}
+
 bool AiBridge::RequestScreenshot(std::vector<uint8_t>& png, std::string& error)
 {
     EnterCriticalSection(&shotLock_);
@@ -735,7 +760,11 @@ void AiBridge::HandleClient(uintptr_t clientRaw)
             "\"POST /api/lua\":\"evaluate Lua in console Lua state (body or ?code=)\","
             "\"GET /api/log?lines=200\":\"tail moonloader.log\","
             "\"GET /api/screenshot\":\"return current frame as PNG\","
-            "\"POST /api/console/open|close\":\"open/close F1 console\""
+            "\"POST /api/console/open|close\":\"open/close F1 console\","
+            "\"GET /api/mic/status\":\"microphone listening state, level, duration\","
+            "\"POST /api/mic/start|stop\":\"toggle microphone capture\","
+            "\"GET /api/mic/latest.wav?seconds=10\":\"last N seconds of 16 kHz mono PCM WAV\","
+            "\"POST /api/voice\":\"deliver transcript text to Lua onVoiceCommand(text) scripts\""
             "}}";
         SendJson(client, 200, "OK", json);
         return;
@@ -1025,6 +1054,85 @@ void AiBridge::HandleClient(uintptr_t clientRaw)
             else console_.Close();
         }
         SendJson(client, 200, "OK", "{\"ok\":true}");
+        return;
+    }
+
+    if (request.method == "GET" && path == "/api/mic/status") {
+        Microphone::Status status = mic_.GetStatus();
+        std::string lastVoice = LastVoiceText();
+        std::ostringstream out;
+        out << "{\"ok\":true"
+            << ",\"listening\":" << (status.running ? "true" : "false")
+            << ",\"sample_rate\":" << status.sampleRate
+            << ",\"channels\":" << status.channels
+            << ",\"bits\":" << status.bits
+            << ",\"level\":" << status.level
+            << ",\"total_samples\":" << status.totalSamples
+            << ",\"chunks\":" << status.chunks
+            << ",\"buffered_seconds\":" << status.bufferedSeconds
+            << ",\"device\":" << JsonString(status.device)
+            << ",\"error\":" << JsonString(status.error)
+            << ",\"last_voice\":" << JsonString(lastVoice)
+            << "}";
+        SendJson(client, 200, "OK", out.str());
+        return;
+    }
+
+    if (request.method == "POST" && (path == "/api/mic/start" || path == "/api/mic/stop" ||
+                                      path == "/api/mic/enable")) {
+        bool enable = (path == "/api/mic/start");
+        if (path == "/api/mic/enable") {
+            std::string on = QueryParam(request.query, "on");
+            if (on.empty() && !request.body.empty()) on = Trim(request.body);
+            enable = (on == "1" || Lower(on) == "true" || Lower(on) == "on");
+        }
+        std::string error;
+        bool ok = SetMicrophoneEnabled(enable, &error);
+        if (!ok) {
+            SendJson(client, 500, "Internal Server Error",
+                     std::string("{\"ok\":false,\"error\":") + JsonString(error) + "}");
+            return;
+        }
+        SendJson(client, 200, "OK", std::string("{\"ok\":true,\"listening\":") +
+                                      (enable ? "true" : "false") + "}");
+        return;
+    }
+
+    if (request.method == "GET" && path == "/api/mic/latest.wav") {
+        int seconds = 10;
+        std::string secParam = QueryParam(request.query, "seconds");
+        if (!secParam.empty()) seconds = std::atoi(secParam.c_str());
+        seconds = std::max(1, std::min(30, seconds));
+        std::vector<uint8_t> wav;
+        std::string error;
+        if (!mic_.BuildWav(static_cast<size_t>(seconds), wav, error)) {
+            SendError(client, 503, "Service Unavailable", error);
+            return;
+        }
+        SendResponse(client, 200, "OK", "audio/wav", wav.data(), wav.size());
+        return;
+    }
+
+    if (request.method == "POST" && path == "/api/voice") {
+        std::string text = request.body.empty() ? QueryParam(request.query, "text") : request.body;
+        text = Trim(text);
+        if (text.empty()) {
+            SendError(client, 400, "Bad Request", "transcript text is empty");
+            return;
+        }
+        {
+            EnterCriticalSection(&logLock_);
+            lastVoiceText_ = text;
+            LeaveCriticalSection(&logLock_);
+        }
+        {
+            LuaLockGuard lock(engine_);
+            engine_.BroadcastEvent("onVoiceCommand", [&](lua_State* state) {
+                lua_pushlstring(state, text.data(), text.size());
+            }, 1);
+        }
+        logger_.ScriptPrint("AI Voice", text);
+        SendJson(client, 200, "OK", std::string("{\"ok\":true,\"text\":") + JsonString(text) + "}");
         return;
     }
 

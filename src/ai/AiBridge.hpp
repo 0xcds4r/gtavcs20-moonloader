@@ -5,6 +5,7 @@
 #include "game/GameMemory.hpp"
 #include "lua/ScriptEngine.hpp"
 #include "console/Console.hpp"
+#include "Microphone.hpp"
 
 #include <windows.h>
 
@@ -42,6 +43,11 @@ public:
     std::vector<RequestLogEntry> RecentRequests() const;
     uint64_t TotalRequests() const;
 
+    bool IsMicrophoneEnabled() const { return mic_.IsRunning(); }
+    bool SetMicrophoneEnabled(bool enabled, std::string* error = nullptr);
+    Microphone::Status GetMicrophoneStatus() const { return mic_.GetStatus(); }
+    std::string LastVoiceText() const;
+
 private:
     static DWORD WINAPI WorkerProc(LPVOID param);
     void Worker();
@@ -69,6 +75,8 @@ private:
     mutable CRITICAL_SECTION logLock_;
     std::deque<RequestLogEntry> requests_;
     uint64_t totalRequests_ = 0;
+    std::string lastVoiceText_;
+    Microphone mic_;
 };
 
 } // namespace moonloader

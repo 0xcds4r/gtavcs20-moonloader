@@ -21,7 +21,7 @@ IMGUI_OBJS := $(patsubst $(IMGUI_DIR)/%.cpp,$(BUILD_DIR)/imgui/%.o,$(IMGUI_SOURC
 CXXFLAGS := -std=c++17 -O2 -Wall -Wextra -MMD -MP -Iinclude -Isrc -I$(LUAJIT_DIR)/src \
 	-I$(IMGUI_DIR) -I$(IMGUI_DIR)/backends -DIMGUI_IMPL_WIN32_DISABLE_GAMEPAD
 LDFLAGS := -shared -Wl,--kill-at -static
-LDLIBS := -ld3d9 -lgdi32 -luser32 -limm32 -ldwmapi -lws2_32
+LDLIBS := -ld3d9 -lgdi32 -luser32 -limm32 -ldwmapi -lws2_32 -lwinmm
 
 CPP_SOURCES := $(wildcard src/*.cpp src/core/*.cpp src/game/*.cpp src/lua/*.cpp src/scm/*.cpp src/ui/*.cpp src/console/*.cpp src/input/*.cpp src/ai/*.cpp)
 CPP_OBJS := $(patsubst src/%.cpp,$(BUILD_DIR)/%.o,$(CPP_SOURCES))

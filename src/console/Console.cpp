@@ -2450,6 +2450,31 @@ void Console::RenderLiveEditTab()
         ImGui::TextDisabled("%s", portText);
 
         ImGui::Dummy(ImVec2(0.0f, 8.0f));
+        Microphone::Status mic = ai_->GetMicrophoneStatus();
+        bool micOn = mic.running;
+        if (ImGui::Checkbox("Listen microphone (live)", &micOn)) {
+            std::string micError;
+            if (!ai_->SetMicrophoneEnabled(micOn, &micError)) {
+                Print("Microphone: " + micError, ConsoleLevel::Error);
+            } else {
+                Print(micOn ? "Microphone listening (16 kHz mono)" : "Microphone stopped",
+                      micOn ? ConsoleLevel::Success : ConsoleLevel::Info);
+            }
+            mic = ai_->GetMicrophoneStatus();
+        }
+        if (mic.running) {
+            char micInfo[160];
+            std::snprintf(micInfo, sizeof(micInfo), "level %.0f%%  ·  %.1fs buffered  ·  %s",
+                          mic.level * 100.0, mic.bufferedSeconds, mic.device.c_str());
+            ImGui::TextDisabled("%s", micInfo);
+            ImGui::ProgressBar(static_cast<float>(mic.level), ImVec2(-1.0f, 4.0f), "");
+        } else if (!mic.error.empty()) {
+            ImGui::TextDisabled("MIC: %s", mic.error.c_str());
+        }
+        std::string lastVoice = ai_->LastVoiceText();
+        if (!lastVoice.empty()) ImGui::TextWrapped("Voice: %s", lastVoice.c_str());
+
+        ImGui::Dummy(ImVec2(0.0f, 8.0f));
         ImGui::TextDisabled("Endpoint");
         if (ImFont* mono = ImGuiLayer::MonospaceFont()) ImGui::PushFont(mono, 15.0f);
         ImGui::PushStyleColor(ImGuiCol_Text, Col(kColPink));
@@ -2472,6 +2497,7 @@ void Console::RenderLiveEditTab()
         ImGui::TextDisabled("PUT /api/scripts/write?path=file.lua&reload=1");
         ImGui::TextDisabled("POST /api/console/exec  ·  POST /api/lua");
         ImGui::TextDisabled("GET /api/log  ·  GET /api/screenshot");
+        ImGui::TextDisabled("GET /api/mic/latest.wav  ·  POST /api/voice");
     }
     ImGui::EndChild();
 

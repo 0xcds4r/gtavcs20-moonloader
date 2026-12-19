@@ -203,7 +203,7 @@ Tabs:
 - **Editor** — built-in Lua editor with file tabs, line numbers, syntax highlighting, current/error line highlighting, indent guides, bracket and `end` matching, draft recovery and a monospace font.
   - **Shortcuts**: Ctrl+S — save, Ctrl+Enter — save & reload script, Ctrl+F — find, Ctrl+H — replace, Ctrl+G — go to line, Ctrl+/ — toggle comment, Ctrl+Z / Ctrl+Y — undo/redo, Ctrl+Space — autocomplete, Ctrl+wheel — zoom.
   - Closing with unsaved changes asks whether to save, discard or cancel.
-- **Live Edit** — AI Bridge controls: start / stop / restart the local HTTP server, copy its URL, view running state, port, request count and recent AI requests.
+- **Live Edit** — AI Bridge controls: start / stop / restart the local HTTP server, copy its URL, view running state, port, request count and recent AI requests. Includes a **Listen microphone (live)** checkbox with 16 kHz mono capture and level meter; fetch audio with `GET /api/mic/latest.wav?seconds=10` and deliver transcripts with `POST /api/voice` to Lua `onVoiceCommand(text)` handlers.
 
 ### Console commands
 
@@ -260,6 +260,10 @@ Endpoints:
 - `GET /api/log?lines=200` or `?bytes=65536` — tail `moonloader.log`.
 - `GET /api/screenshot` — current frame as PNG (game + ImGui overlay).
 - `POST /api/console/open`, `POST /api/console/close`.
+- `GET /api/mic/status` — microphone state, level, duration and device.
+- `POST /api/mic/start`, `POST /api/mic/stop`, `POST /api/mic/enable?on=1|0` — control microphone capture.
+- `GET /api/mic/latest.wav?seconds=10` — last N seconds (max 30) as 16 kHz mono 16-bit PCM WAV.
+- `POST /api/voice` — raw transcript text; stored as last voice text and dispatched to Lua event `onVoiceCommand(text)`.
 
 ## FAQ
 
