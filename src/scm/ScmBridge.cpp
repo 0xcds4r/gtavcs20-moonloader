@@ -659,8 +659,10 @@ int ScmBridge::LuaDispatch(lua_State* state)
     }
     if (InterlockedCompareExchange(&g_slotFault[slotId], 0, 0) != 0) {
         DWORD code = static_cast<DWORD>(InterlockedCompareExchange(&g_slotFaultCode[slotId], 0, 0));
+        char hex[32];
+        std::snprintf(hex, sizeof(hex), "0x%08lX", static_cast<unsigned long>(code));
         outputValues.release();
-        return luaL_error(state, "%s: native exception 0x%08lX caught by SAFE_PATCH", info->name, code);
+        return luaL_error(state, "%s: native exception %s caught by SAFE_PATCH", info->name, hex);
     }
 
     int returned = 0;

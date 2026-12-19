@@ -249,7 +249,7 @@ curl http://127.0.0.1:38765/api/screenshot -o screenshot.png
 - `POST /api/scripts/reload?path=file.lua` — перезагрузить один скрипт (без `path` — все скрипты).
 - `POST /api/scripts/unload?query=name|id|file.lua`, `POST /api/scripts/pause?query=...`, `POST /api/scripts/resume?query=...`.
 - `POST /api/console/exec` — выполнить команду консоли (тело или `?cmd=`); возвращает `{"ok":...,"output":...}`.
-- `POST /api/lua` — выполнить Lua в консольном Lua-состоянии (тело или `?code=`); возвращает перехваченный вывод.
+- `POST /api/lua` — выполнить Lua в постоянном консольном Lua-состоянии (стандартный Lua/библиотеки, без игровых глобалов скриптов; тело или `?code=`); возвращает перехваченный вывод. Для `player`, `scm`, `lua` и других команд используйте `/api/console/exec`.
 - `GET /api/log?lines=200` (или `?bytes=65536`) — хвост `moonloader.log`.
 - `GET /api/screenshot` — текущий кадр в `image/png`.
 - `POST /api/console/open`, `POST /api/console/close`.

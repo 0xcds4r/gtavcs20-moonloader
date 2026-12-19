@@ -251,7 +251,7 @@ Endpoints:
 - `POST /api/scripts/reload?path=file.lua` — reload one script (omitting `path` reloads all scripts).
 - `POST /api/scripts/unload?query=name|id|file.lua`, `POST /api/scripts/pause?query=...`, `POST /api/scripts/resume?query=...`.
 - `POST /api/console/exec` — execute a console command (body or `?cmd=`); returns `{"ok":...,"output":...}`.
-- `POST /api/lua` — evaluate Lua in the console Lua state (body or `?code=`); returns captured output.
+- `POST /api/lua` — evaluate Lua in the persistent console Lua state (standard Lua/library globals, no per-script game API globals; body or `?code=`); returns captured output. Use `/api/console/exec` for `player`, `scm`, `lua` and other console commands.
 - `GET /api/log?lines=200` (or `?bytes=65536`) — tail `moonloader.log`.
 - `GET /api/screenshot` — current frame as `image/png`.
 - `POST /api/console/open`, `POST /api/console/close`.
