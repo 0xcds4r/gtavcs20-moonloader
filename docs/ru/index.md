@@ -203,10 +203,11 @@ end)
 - **Editor** — встроенный Lua-редактор: вкладки файлов, номера строк, подсветка синтаксиса, подсветка текущей/ошибочной строки, направляющие отступов, парные скобки и `end`, черновики с восстановлением, моноширинный шрифт.
   - **Сочетания клавиш**: Ctrl+S — сохранить, Ctrl+Enter — сохранить и перезагрузить скрипт, Ctrl+F — найти, Ctrl+H — заменить, Ctrl+G — перейти к строке, Ctrl+/ — закомментировать, Ctrl+Z / Ctrl+Y — отменить/повторить, Ctrl+Space — автодополнение, Ctrl+колесо — масштаб.
   - При закрытии с несохранёнными изменениями появляется подтверждение (сохранить/отменить/закрыть без сохранения).
+- **Live Edit** — управление AI Bridge: запуск / остановка / перезапуск локального HTTP-сервера, копирование URL, статус, порт, число обработанных запросов и таблица последних запросов ИИ в реальном времени.
 
 ### Команды консоли
 
-- **Общие**: `help` (`?`), `commands [filter]`, `clear` (`cls`), `echo <text...>`, `close`, `version`, `status`, `tab <console|scripts|editor>`, `fps`
+- **Общие**: `help` (`?`), `commands [filter]`, `clear` (`cls`), `echo <text...>`, `close`, `version`, `status`, `tab <console|scripts|editor|live>`, `fps`
 - **Скрипты**: `script` (`scripts`) с подкомандами `list`, `info`, `load`, `reload`, `unload`, `pause`, `resume`, `edit`, `files`, `new`, `dir`, `save`, `delete`; также `reload`, `unload`, `pause`, `resume`
 - **Редактор**: `edit [file|name]`, `cat <file>`
 - **Отладка**: `player`, `mem` (`memory`) с `read`/`write`/`i8`/`i16`/`i32`/`u32`/`f32`/`f64`, `scm`, `lua <code>`, `log` (`tail [n]`, `path`, `clear`)

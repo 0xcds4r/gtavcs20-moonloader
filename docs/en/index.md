@@ -203,10 +203,11 @@ Tabs:
 - **Editor** — built-in Lua editor with file tabs, line numbers, syntax highlighting, current/error line highlighting, indent guides, bracket and `end` matching, draft recovery and a monospace font.
   - **Shortcuts**: Ctrl+S — save, Ctrl+Enter — save & reload script, Ctrl+F — find, Ctrl+H — replace, Ctrl+G — go to line, Ctrl+/ — toggle comment, Ctrl+Z / Ctrl+Y — undo/redo, Ctrl+Space — autocomplete, Ctrl+wheel — zoom.
   - Closing with unsaved changes asks whether to save, discard or cancel.
+- **Live Edit** — AI Bridge controls: start / stop / restart the local HTTP server, copy its URL, view running state, port, request count and recent AI requests.
 
 ### Console commands
 
-- **General**: `help` (`?`), `commands [filter]`, `clear` (`cls`), `echo <text...>`, `close`, `version`, `status`, `tab <console|scripts|editor>`, `fps`
+- **General**: `help` (`?`), `commands [filter]`, `clear` (`cls`), `echo <text...>`, `close`, `version`, `status`, `tab <console|scripts|editor|live>`, `fps`
 - **Scripts**: `script` (`scripts`) with `list`, `info`, `load`, `reload`, `unload`, `pause`, `resume`, `edit`, `files`, `new`, `dir`, `save`, `delete`; plus top-level `reload`, `unload`, `pause`, `resume`
 - **Editor**: `edit [file|name]`, `cat <file>`
 - **Debug**: `player`, `mem` (`memory`) with `read`/`write`/`i8`/`i16`/`i32`/`u32`/`f32`/`f64`, `scm`, `lua <code>`, `log` (`tail [n]`, `path`, `clear`)

@@ -197,11 +197,12 @@ ImGui functions (except `on_draw`, `clear_draw`, `is_ready`) may only be called 
 
 Press **F1** at any time (in the main menu or during gameplay) to open or close the MoonLoader Console. While open, keyboard and mouse input is captured by the console; DirectInput, mouse recentering and cursor clipping calls from the game are neutralized so the software cursor moves freely, and closing the console returns input to the game.
 
-The console has three tabs:
+The console has four tabs:
 
 - **Console** — colored output log with line wrapping, context-menu copy, Clear / Copy output / Help buttons, command input with **Tab** completion and **Up/Down** history.
 - **Scripts** — loaded scripts table (ID, name, status, file) with Pause / Resume / Reload / Unload / Edit / Delete buttons, plus a recursive list of script files with Edit, Load / Reload and Delete, filter fields, Reload all and a New Script dialog. Double-click a script or file to open it in the editor.
 - **Editor** — built-in Lua editor for files under `scripts/` with multiple file tabs, line numbers, Lua syntax highlighting, current-line/error-line highlighting, indent guides, matching brackets and `end` highlighting, autosave drafts with recovery, and a monospace font. Toolbar: **Save** (disabled when saved, Ctrl+S), **Save & Reload** (Ctrl+Enter, validates Lua syntax before saving/reloading), **Reload from disk** and **Close** (both confirm when there are unsaved changes). Editing supports auto-indent, Tab/Shift+Tab block indent, Ctrl+/ comment toggle, auto-pairing brackets/quotes, deep undo/redo (Ctrl+Z/Ctrl+Y), Ctrl+wheel zoom and horizontal scrolling for long lines. Navigation: Find (Ctrl+F), Find & Replace (Ctrl+H), Go to line (Ctrl+G), Ln/Col in the status bar, and MoonLoader API autocomplete on typing or Ctrl+Space. Syntax errors show a red gutter marker, highlighted line and a diagnostic panel with the line number; closing the console with F1 while dirty asks to save/discard.
+- **Live Edit** — controls the AI Bridge: start / stop / restart the local HTTP server, copy its URL, see running state, port, total request count and a live table of recent AI requests.
 
 ### Console commands
 
