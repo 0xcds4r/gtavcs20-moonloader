@@ -258,6 +258,7 @@ Endpoints:
 - `POST /api/console/exec` — console command (body or `?cmd=`), returns `{"ok":...,"output":...}`.
 - `POST /api/lua` — evaluate Lua in the persistent console state (stdlib/library globals, no per-script game API globals; body or `?code=`), returns captured output.
 - `GET /api/log?lines=200` or `?bytes=65536` — tail `moonloader.log`.
+- `GET /api/scm/search?q=driveby&limit=60` — search all 1314 SCM commands with exact signatures.
 - `GET /api/screenshot` — current frame as PNG (game + ImGui overlay).
 - `POST /api/console/open`, `POST /api/console/close`.
 - `POST /api/console/print` — append text to the console log.

@@ -13,6 +13,7 @@ extern "C" {
 
 #include <windows.h>
 
+#include <cctype>
 #include <cmath>
 #include <atomic>
 #include <cstdio>
@@ -308,6 +309,33 @@ bool ScmBridge::Initialize(uintptr_t gameBase)
         rt->orig_process_cmd = &SafeProcessCommand;
     }
     return true;
+}
+
+std::vector<const ScmCommandInfo*> ScmBridge::SearchCommands(const std::string& query, size_t limit)
+{
+    std::vector<const ScmCommandInfo*> result;
+    std::string q;
+    q.reserve(query.size());
+    for (char c : query) q.push_back(static_cast<char>(std::tolower(static_cast<unsigned char>(c))));
+    if (limit == 0) limit = 1;
+    if (limit > 200) limit = 200;
+    for (size_t i = 0; i < g_scmCommandCount && result.size() < limit; ++i) {
+        const ScmCommandInfo& info = g_scmCommands[i];
+        if (!q.empty()) {
+            std::string name = info.name ? info.name : "";
+            for (char& c : name) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+            char opcode[16];
+            std::snprintf(opcode, sizeof(opcode), "0x%04x", info.opcode);
+            std::string args = info.args ? info.args : "";
+            std::string types = info.types ? info.types : "";
+            for (char& c : args) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+            for (char& c : types) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+            if (name.find(q) == std::string::npos && std::string(opcode).find(q) == std::string::npos &&
+                args.find(q) == std::string::npos && types.find(q) == std::string::npos) continue;
+        }
+        result.push_back(&info);
+    }
+    return result;
 }
 
 bool ScmBridge::IsSafePatchActive()

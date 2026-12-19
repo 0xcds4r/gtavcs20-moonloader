@@ -258,6 +258,7 @@ curl http://127.0.0.1:38765/api/screenshot -o screenshot.png
 - `POST /api/console/exec` — команда консоли (тело или `?cmd=`), возвращает `{"ok":...,"output":...}`.
 - `POST /api/lua` — выполнить Lua в постоянном консольном состоянии (стандартный Lua/библиотеки, без игровых глобалов скриптов; тело или `?code=`), возвращает перехваченный вывод.
 - `GET /api/log?lines=200` или `?bytes=65536` — хвост `moonloader.log`.
+- `GET /api/scm/search?q=driveby&limit=60` — поиск по всем 1314 SCM-командам с точными сигнатурами.
 - `GET /api/screenshot` — текущий кадр в PNG (игра + ImGui-оверлей).
 - `POST /api/console/open`, `POST /api/console/close`.
 - `POST /api/console/print` — добавить текст в лог консоли.

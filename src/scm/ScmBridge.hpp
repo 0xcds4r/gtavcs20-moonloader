@@ -55,6 +55,7 @@ public:
     static bool Initialize(uintptr_t gameBase);
     static bool IsAvailable();
     static bool IsSafePatchActive();
+    static std::vector<const ScmCommandInfo*> SearchCommands(const std::string& query, size_t limit = 50);
     static uintptr_t ScriptSpaceBase();
     static uint32_t ScriptSpaceSize();
     static void BindLua(lua_State* state, LuaScript& script);

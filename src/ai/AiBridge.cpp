@@ -32,7 +32,7 @@ namespace moonloader {
 
 namespace {
 
-constexpr const char* kBridgeVersion = "1.5.16";
+constexpr const char* kBridgeVersion = "1.5.17";
 constexpr uint16_t kDefaultPort = 38765;
 constexpr size_t kMaxBodySize = 4 * 1024 * 1024;
 
@@ -764,6 +764,7 @@ void AiBridge::HandleClient(uintptr_t clientRaw)
             "\"POST /api/scripts/resume?query=name|id|file.lua\":\"resume script\","
             "\"POST /api/console/exec\":\"execute a console command (body or ?cmd=)\","
             "\"POST /api/lua\":\"evaluate Lua in console Lua state (body or ?code=)\","
+            "\"GET /api/scm/search?q=driveby\":\"search the 1314 VCS SCM commands with exact signatures\","
             "\"GET /api/log?lines=200\":\"tail moonloader.log\","
             "\"GET /api/screenshot\":\"return current frame as PNG\","
             "\"POST /api/console/open|close\":\"open/close F1 console\","
@@ -1206,6 +1207,44 @@ void AiBridge::HandleClient(uintptr_t clientRaw)
         out << "{\"ok\":true,\"playing\":" << (status.playing ? "true" : "false")
             << ",\"bytes\":" << status.bytes
             << ",\"duration_ms\":" << status.durationMs << "}";
+        SendJson(client, 200, "OK", out.str());
+        return;
+    }
+
+    if (request.method == "GET" && path == "/api/scm/search") {
+        std::string query = QueryParam(request.query, "q");
+        if (query.empty()) query = QueryParam(request.query, "query");
+        std::string limitParam = QueryParam(request.query, "limit");
+        size_t limit = limitParam.empty() ? 60 : static_cast<size_t>(std::max(1, std::min(200, std::atoi(limitParam.c_str()))));
+        std::vector<const ScmCommandInfo*> commands = ScmBridge::SearchCommands(query, limit);
+        std::ostringstream out;
+        out << "{\"ok\":true,\"query\":" << JsonString(query) << ",\"count\":" << commands.size() << ",\"commands\":[";
+        bool first = true;
+        for (const ScmCommandInfo* info : commands) {
+            if (!first) out << ",";
+            first = false;
+            int argCount = info->args ? static_cast<int>(std::strlen(info->args)) : 0;
+            std::string inputs, outputs;
+            for (int i = 0; i < argCount; ++i) {
+                bool isOutput = ((info->outputMask >> i) & 1) != 0;
+                char arg = info->args[i];
+                char type = (info->types && info->types[i]) ? info->types[i] : 'i';
+                if (isOutput) { outputs.push_back(type); }
+                else { inputs.push_back(arg); }
+            }
+            char opcode[16];
+            std::snprintf(opcode, sizeof(opcode), "0x%04X", static_cast<unsigned>(info->opcode));
+            out << "{\"opcode\":" << JsonString(opcode)
+                << ",\"name\":" << JsonString(info->name ? info->name : "")
+                << ",\"args\":" << JsonString(info->args ? info->args : "")
+                << ",\"types\":" << JsonString(info->types ? info->types : "")
+                << ",\"inputs\":" << JsonString(inputs)
+                << ",\"outputs\":" << JsonString(outputs)
+                << ",\"output_mask\":" << info->outputMask
+                << ",\"condition\":" << (info->condition ? "true" : "false")
+                << "}";
+        }
+        out << "]}";
         SendJson(client, 200, "OK", out.str());
         return;
     }
