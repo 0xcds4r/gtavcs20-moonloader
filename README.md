@@ -4,7 +4,7 @@ A C++ MoonLoader-style Lua scripting plugin for **GTA Vice City Stories 20th Ann
 
 Lua scripts are loaded automatically from the game's `scripts/` directory and can run coroutine-based game loops with `wait()`, metadata directives, script events, config files, basic memory/player helpers and all VCS SCM script commands.
 
-The `include/` directory is a symlink to `loader/include` from the [gtavcs20-plugin-loader](https://github.com/0xcds4r/gtavcs20-plugin-loader) submodule, so plugin headers always come from the loader repository (initialize submodules when cloning).
+The `include/` directory is a git submodule pointing to the `include` branch of [gtavcs20-plugin-loader](https://github.com/0xcds4r/gtavcs20-plugin-loader), which contains only the loader's `include/` headers (initialize submodules when cloning).
 
 ## Features
 
@@ -128,4 +128,4 @@ Player status check: `isPlayerPlaying()` / `getPlayerPos()` return available dat
 ## Third-party
 
 - Lua 5.1.5 (MIT license) is vendored in `third_party/lua/`.
-- Loader headers in `include/` are linked to `loader/include` from the gtavcs20-plugin-loader submodule (API v3).
+- Loader headers in `include/` come from the `include` branch of the gtavcs20-plugin-loader submodule (only that folder is checked out; API v3).
