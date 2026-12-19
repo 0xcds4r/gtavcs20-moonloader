@@ -8,6 +8,10 @@ Lua scripts are loaded automatically from `<game>/scripts/` (including subdirect
 
 The `include/` directory is a git submodule pointing to the `include` branch of [gtavcs20-plugin-loader](https://github.com/0xcds4r/gtavcs20-plugin-loader), which contains only the loader's `include/` headers (initialize submodules when cloning). The loader repository auto-syncs that branch from `main/include/`, and the `Update include submodule` workflow here updates the pinned submodule commit hourly and on every push to `main`.
 
+## Voice AI assistant
+
+The [`assistant/`](assistant/README.md) directory contains a ready-to-deploy voice/text AI assistant (Whisper.cpp STT + OpenCode agent + Piper/edge-tts TTS) that uses the local AI Bridge to create scripts and game scenarios by voice or text. Quick start: `bash assistant/setup.sh && bash assistant/run.sh` (details in [`assistant/README.md`](assistant/README.md), Russian).
+
 ## Documentation
 
 - Full docs on GitHub Pages: [English](https://0xcds4r.github.io/gtavcs20-moonloader/en/) · [Русский](https://0xcds4r.github.io/gtavcs20-moonloader/ru/)

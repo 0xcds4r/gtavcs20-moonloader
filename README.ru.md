@@ -8,6 +8,10 @@ Lua-скрипты автоматически загружаются из `<game
 
 Каталог `include/` — git submodule, указывающий на ветку `include` репозитория [gtavcs20-plugin-loader](https://github.com/0xcds4r/gtavcs20-plugin-loader), в которой лежат только заголовки загрузчика (при клонировании инициализируйте submodules). Репозиторий загрузчика автоматически синхронизирует эту ветку из `main/include/`, а workflow `Update include submodule` здесь обновляет закреплённый коммит submodule каждый час и при каждом пуше в `main`.
 
+## Голосовой ИИ-ассистент
+
+В каталоге [`assistant/`](assistant/README.md) лежит готовый голосовой/текстовый ИИ-ассистент: Whisper.cpp (STT) + OpenCode-агент + Piper/edge-tts (TTS), который через локальный AI Bridge создаёт сценарии в игре, проверяет логи/скриншоты и поддерживает перебивание и уточнения голосом. Установка и запуск: `bash assistant/setup.sh && bash assistant/run.sh` (подробности — в [`assistant/README.md`](assistant/README.md)).
+
 ## Документация
 
 - Полная документация на GitHub Pages: [English](https://0xcds4r.github.io/gtavcs20-moonloader/en/) · [Русский](https://0xcds4r.github.io/gtavcs20-moonloader/ru/)

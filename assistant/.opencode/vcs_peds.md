@@ -1,0 +1,531 @@
+# VCS педы: модели, pedtype, статистика, отношения, группы и SCM-команды
+
+## Модели педов из Data/default.ide (158 моделей)
+Формат: model_id | model | txd | pedtype | stat | anim_group | car_mask | animfile
+- 0 | plr | plr | pedtype=PLAYER1 | STAT_PLAYER | anim=player | carmask=0
+- 8 | cop | cop | pedtype=COP | STAT_COP | anim=man | carmask=0
+- 9 | swat | swat | pedtype=COP | STAT_COP | anim=man | carmask=0
+- 10 | fbi | fbi | pedtype=COP | STAT_COP | anim=man | carmask=0
+- 11 | army | army | pedtype=COP | STAT_COP | anim=man | carmask=0
+- 12 | medic | medic | pedtype=EMERGENCY | STAT_MEDIC | anim=man | carmask=0
+- 13 | fireman | fireman | pedtype=FIREMAN | STAT_FIREMAN | anim=man | carmask=0
+- 14 | male01 | male01 | pedtype=CIVMALE | STAT_SENSIBLE_GUY | anim=man | carmask=0
+- 15 | special01 | generic | pedtype=CIVMALE | STAT_STD_MISSION | anim=man | carmask=0
+- 16 | HFYST | HFYST | pedtype=CIVFEMALE | STAT_STREET_GIRL | anim=sexywoman | carmask=13
+- 17 | HFOST | HFOST | pedtype=CIVFEMALE | STAT_TOUGH_GIRL | anim=woman | carmask=13
+- 18 | HMYST | HMYST | pedtype=CIVMALE | STAT_GEEK_GUY | anim=gang1 | carmask=1a3
+- 19 | HMOST | HMOST | pedtype=CIVMALE | STAT_OLD_GUY | anim=man | carmask=33
+- 20 | HFYRI | HFYRI | pedtype=CIVFEMALE | STAT_GEEK_GIRL | anim=busywoman | carmask=d
+- 21 | HFORI | HFORI | pedtype=CIVFEMALE | STAT_OLD_GIRL | anim=woman | carmask=d
+- 22 | HMYRI | HMYRI | pedtype=CIVMALE | STAT_SUIT_GUY | anim=man | carmask=130d
+- 23 | HMORI | HMORI | pedtype=CIVMALE | STAT_SENSIBLE_GUY | anim=man | carmask=d
+- 24 | HFYBE | HFYBE | pedtype=CIVFEMALE | STAT_GEEK_GIRL | anim=sexywoman | carmask=1a89
+- 25 | HFOBE | HFOBE | pedtype=CIVFEMALE | STAT_OLD_GIRL | anim=fatwoman | carmask=200
+- 26 | HMYBE | HMYBE | pedtype=CIVMALE | STAT_TOUGH_GUY | anim=gang2 | carmask=1b89
+- 27 | HMOBE | HMOBE | pedtype=CIVMALE | STAT_TOURIST | anim=fatman | carmask=237
+- 28 | HFYBU | HFYBU | pedtype=CIVFEMALE | STAT_SUIT_GIRL | anim=busywoman | carmask=8d
+- 29 | HFYMD | HFYMD | pedtype=CIVFEMALE | STAT_SUIT_GIRL | anim=busywoman | carmask=0
+- 30 | HFYCG | HFYCG | pedtype=CIVFEMALE | STAT_SENSIBLE_GIRL | anim=woman | carmask=0
+- 31 | HFYPR | HFYPR | pedtype=PROSTITUTE | STAT_PROSTITUTE | anim=sexywoman | carmask=0
+- 32 | HFOTR | HFOTR | pedtype=CIVFEMALE | STAT_TRAMP_FEMALE | anim=shuffle | carmask=0
+- 33 | HMOTR | HMOTR | pedtype=CIVMALE | STAT_TRAMP_MALE | anim=shuffle | carmask=0
+- 34 | HMYAP | HMYAP | pedtype=CIVMALE | STAT_SENSIBLE_GUY | anim=gang1 | carmask=32
+- 35 | HMOCA | HMOCA | pedtype=CIVMALE | STAT_TAXIDRIVER | anim=man | carmask=40
+- 36 | BMODK | BMODK | pedtype=CIVMALE | STAT_SENSIBLE_GUY | anim=gang2 | carmask=b0
+- 37 | BMYCR | BMYCR | pedtype=CRIMINAL | STAT_CRIMINAL | anim=gang2 | carmask=17ff
+- 38 | BFYST | BFYST | pedtype=CIVFEMALE | STAT_SENSIBLE_GIRL | anim=sexywoman | carmask=4b3
+- 39 | BFOST | BFOST | pedtype=CIVFEMALE | STAT_OLD_GIRL | anim=oldwoman | carmask=33
+- 40 | BMYST | BMYST | pedtype=CIVMALE | STAT_STREET_GUY | anim=gang1 | carmask=13f
+- 41 | BMOST | BMOST | pedtype=CIVMALE | STAT_PSYCHO | anim=man | carmask=b3
+- 42 | BFYRI | BFYRI | pedtype=CIVFEMALE | STAT_GEEK_GIRL | anim=busywoman | carmask=c
+- 43 | BFORI | BFORI | pedtype=CIVFEMALE | STAT_OLD_GIRL | anim=woman | carmask=c
+- 44 | BMYRI | BMYRI | pedtype=CIVMALE | STAT_GEEK_GUY | anim=man | carmask=130d
+- 45 | BFYBE | BFYBE | pedtype=CIVFEMALE | STAT_BEACH_GIRL | anim=sexywoman | carmask=1a8d
+- 46 | BMYBE | BMYBE | pedtype=CIVMALE | STAT_BEACH_GUY | anim=gang1 | carmask=1a00
+- 47 | BFOBE | BFOBE | pedtype=CIVFEMALE | STAT_TOURIST | anim=fatwoman | carmask=207
+- 48 | BMOBE | BMOBE | pedtype=CIVMALE | STAT_TOUGH_GUY | anim=oldfatman | carmask=207
+- 49 | BMYBU | BMYBU | pedtype=CIVMALE | STAT_SENSIBLE_GUY | anim=man | carmask=d
+- 50 | BFYPR | BFYPR | pedtype=PROSTITUTE | STAT_PROSTITUTE | anim=sexywoman | carmask=0
+- 51 | BFOTR | BFOTR | pedtype=CIVFEMALE | STAT_OLDSHOPPER | anim=shuffle | carmask=0
+- 52 | BMOTR | BMOTR | pedtype=CIVMALE | STAT_TRAMP_MALE | anim=shuffle | carmask=0
+- 53 | BMYPI | BMYPI | pedtype=CIVMALE | STAT_STREET_GUY | anim=gang2 | carmask=1
+- 54 | BMYBB | BMYBB | pedtype=CIVMALE | STAT_BUSKER | anim=man | carmask=0
+- 55 | WMYCR | WMYCR | pedtype=CRIMINAL | STAT_CRIMINAL | anim=gang1 | carmask=17ff
+- 56 | WFYST | WFYST | pedtype=CIVFEMALE | STAT_STREET_GIRL | anim=sexywoman | carmask=8f
+- 57 | WFOST | WFOST | pedtype=CIVFEMALE | STAT_SENSIBLE_GIRL | anim=oldwoman | carmask=7
+- 58 | WMYST | WMYST | pedtype=CIVMALE | STAT_GEEK_GUY | anim=gang1 | carmask=13f
+- 59 | WMOST | WMOST | pedtype=CIVMALE | STAT_STREET_GUY | anim=man | carmask=f3
+- 60 | WFYRI | WFYRI | pedtype=CIVFEMALE | STAT_GEEK_GIRL | anim=sexywoman | carmask=28c
+- 61 | WFORI | WFORI | pedtype=CIVFEMALE | STAT_SHOPPER | anim=woman | carmask=5
+- 62 | WMYRI | WMYRI | pedtype=CIVMALE | STAT_GEEK_GUY | anim=man | carmask=130d
+- 63 | WMORI | WMORI | pedtype=CIVMALE | STAT_SENSIBLE_GUY | anim=man | carmask=20d
+- 64 | WFYBE | WFYBE | pedtype=CIVFEMALE | STAT_TOURIST | anim=sexywoman | carmask=1a89
+- 65 | WMYBE | WMYBE | pedtype=CIVMALE | STAT_BEACH_GUY | anim=gang1 | carmask=1903
+- 66 | WFOBE | WFOBE | pedtype=CIVFEMALE | STAT_OLD_GIRL | anim=fatwoman | carmask=203
+- 67 | WMOBE | WMOBE | pedtype=CIVMALE | STAT_BEACH_GUY | anim=oldman | carmask=20f
+- 68 | WMYCW | WMYCW | pedtype=CIVMALE | STAT_TOUGH_GUY | anim=gang1 | carmask=30
+- 69 | WFOGO | WFOGO | pedtype=CIVFEMALE | STAT_SUIT_GIRL | anim=oldwoman | carmask=d
+- 70 | WMOGO | WMOGO | pedtype=CIVMALE | STAT_SUIT_GUY | anim=oldman | carmask=f
+- 71 | WFYLG | WFYLG | pedtype=CIVFEMALE | STAT_TOUGH_GIRL | anim=sexywoman | carmask=0
+- 72 | WMYLG | WMYLG | pedtype=CIVMALE | STAT_FIREMAN | anim=gang1 | carmask=0
+- 73 | WFYBU | WFYBU | pedtype=CIVFEMALE | STAT_SENSIBLE_GIRL | anim=busywoman | carmask=d
+- 74 | WMYBU | WMYBU | pedtype=CIVMALE | STAT_GEEK_GUY | anim=man | carmask=c
+- 75 | WMOBU | WMOBU | pedtype=CIVMALE | STAT_PSYCHO | anim=man | carmask=d
+- 76 | WFYPR | WFYPR | pedtype=PROSTITUTE | STAT_PROSTITUTE | anim=sexywoman | carmask=0
+- 77 | WFOTR | WFOTR | pedtype=CIVFEMALE | STAT_BEACH_GIRL | anim=shuffle | carmask=0
+- 78 | WMOTR | WMOTR | pedtype=CIVMALE | STAT_OLD_GUY | anim=man | carmask=0
+- 79 | WMYPI | WMYPI | pedtype=CRIMINAL | STAT_CRIMINAL | anim=gang1 | carmask=0
+- 80 | WMOCA | WMOCA | pedtype=CIVMALE | STAT_TAXIDRIVER | anim=man | carmask=40
+- 81 | WFYJG | WFYJG | pedtype=CIVFEMALE | STAT_SENSIBLE_GIRL | anim=jogwoman | carmask=0
+- 82 | WMYJG | WMYJG | pedtype=CIVMALE | STAT_GEEK_GUY | anim=jogger | carmask=0
+- 83 | WFYSK | WFYSK | pedtype=CIVFEMALE | STAT_SKATER | anim=skate | carmask=0
+- 84 | WMYSK | WMYSK | pedtype=CIVMALE | STAT_SKATER | anim=skate | carmask=0
+- 85 | WFYSH | WFYSH | pedtype=CIVFEMALE | STAT_BEACH_GIRL | anim=shopping | carmask=0
+- 86 | WFOSH | WFOSH | pedtype=CIVFEMALE | STAT_BEACH_GIRL | anim=shopping | carmask=0
+- 87 | JFOTO | JFOTO | pedtype=CIVFEMALE | STAT_TOURIST | anim=woman | carmask=0
+- 88 | JMOTO | JMOTO | pedtype=CIVMALE | STAT_TOURIST | anim=man | carmask=20f
+- 89 | PGang7A | PGang7A | pedtype=GANG7 | STAT_GANG7 | anim=gang1 | carmask=0
+- 90 | PGang7B | PGang7B | pedtype=GANG7 | STAT_GANG7 | anim=gang2 | carmask=0
+- 91 | Gang1A | Gang1A | pedtype=GANG1 | STAT_GANG1 | anim=gang1 | carmask=0
+- 92 | Gang1B | Gang1B | pedtype=GANG1 | STAT_GANG1 | anim=gang2 | carmask=0
+- 93 | Gang2A | Gang2A | pedtype=GANG2 | STAT_GANG2 | anim=gang1 | carmask=0
+- 94 | Gang2B | Gang2B | pedtype=GANG2 | STAT_GANG2 | anim=gang2 | carmask=0
+- 95 | Gang3A | Gang3A | pedtype=GANG3 | STAT_GANG3 | anim=gang1 | carmask=0
+- 96 | Gang3B | Gang3B | pedtype=GANG3 | STAT_GANG3 | anim=gang2 | carmask=0
+- 97 | Gang4A | Gang4A | pedtype=GANG4 | STAT_GANG4 | anim=gang1 | carmask=0
+- 98 | Gang4B | Gang4B | pedtype=GANG4 | STAT_GANG4 | anim=gang2 | carmask=0
+- 99 | Gang5A | Gang5A | pedtype=GANG5 | STAT_GANG5 | anim=gang1 | carmask=0
+- 100 | Gang5B | Gang5B | pedtype=GANG5 | STAT_GANG5 | anim=gang2 | carmask=0
+- 101 | Gang6A | Gang6A | pedtype=GANG6 | STAT_GANG6 | anim=gang1 | carmask=0
+- 102 | Gang6B | Gang6B | pedtype=GANG6 | STAT_GANG6 | anim=gang2 | carmask=0
+- 103 | Gang7A | Gang7A | pedtype=GANG7 | STAT_GANG7 | anim=gang1 | carmask=0
+- 104 | Gang7B | Gang7B | pedtype=GANG7 | STAT_GANG7 | anim=gang2 | carmask=0
+- 105 | Gang8A | Gang8A | pedtype=CIVMALE | STAT_SUIT_GUY | anim=man | carmask=0
+- 106 | Gang8B | Gang8B | pedtype=CIVMALE | STAT_SUIT_GUY | anim=man | carmask=0
+- 107 | Gang9A | Gang9A | pedtype=GANG9 | STAT_GANG9 | anim=gang1 | carmask=0
+- 108 | Gang9B | Gang9B | pedtype=GANG9 | STAT_GANG9 | anim=gang2 | carmask=0
+- 109 | DiaGgA | DiaGgA | pedtype=CIVMALE | STAT_STD_MISSION | anim=gang1 | carmask=0
+- 110 | DiaGgB | DiaGgB | pedtype=CIVMALE | STAT_STD_MISSION | anim=gang2 | carmask=0
+- 111 | GonGgA | GonGgA | pedtype=CIVMALE | STAT_STD_MISSION | anim=gang1 | carmask=0
+- 112 | GonGgB | GonGgB | pedtype=CIVMALE | STAT_STD_MISSION | anim=gang2 | carmask=0
+- 113 | MenGgA | MenGgA | pedtype=CIVMALE | STAT_STD_MISSION | anim=gang1 | carmask=0
+- 114 | MenGgB | MenGgB | pedtype=CIVMALE | STAT_STD_MISSION | anim=gang2 | carmask=0
+- 115 | DEA1 | DEA1 | pedtype=COP | STAT_COP | anim=man | carmask=0
+- 116 | DEA2 | DEA2 | pedtype=COP | STAT_COP | anim=man | carmask=0
+- 117 | vice1 | vice1 | pedtype=COP | STAT_COP | anim=man | carmask=0
+- 118 | vice2 | vice2 | pedtype=COP | STAT_COP | anim=man | carmask=0
+- 119 | BCop | BCop | pedtype=COP | STAT_COP | anim=man | carmask=0
+- 120 | Alberto | Alberto | pedtype=CIVMALE | STAT_STD_MISSION | anim=oldman | carmask=0
+- 121 | Arman | Arman | pedtype=CIVMALE | STAT_STD_MISSION | anim=man | carmask=0
+- 122 | Barry | Barry | pedtype=CIVMALE | STAT_STD_MISSION | anim=man | carmask=0
+- 123 | Burger | Burger | pedtype=CIVMALE | STAT_STD_MISSION | anim=man | carmask=0
+- 124 | Bry | Bry | pedtype=CIVMALE | STAT_STD_MISSION | anim=man | carmask=0
+- 125 | BryB | BryB | pedtype=CIVMALE | STAT_STD_MISSION | anim=man | carmask=0
+- 126 | BryE | BryE | pedtype=CIVMALE | STAT_STD_MISSION | anim=man | carmask=0
+- 127 | Cokhed | Cokhed | pedtype=CIVMALE | STAT_STD_MISSION | anim=man | carmask=0
+- 128 | Diaz | Diaz | pedtype=CIVMALE | STAT_STD_MISSION | anim=man | carmask=0
+- 129 | Diego | Diego | pedtype=CIVMALE | STAT_STD_MISSION | anim=man | carmask=0
+- 130 | FlmCrw | FlmCrw | pedtype=CIVMALE | STAT_STD_MISSION | anim=man | carmask=0
+- 131 | Gtr1 | Gtr1 | pedtype=CIVMALE | STAT_STD_MISSION | anim=man | carmask=0
+- 132 | Gonz | Gonz | pedtype=CIVMALE | STAT_STD_MISSION | anim=man | carmask=0
+- 133 | Hitman | Hitman | pedtype=CIVMALE | STAT_STD_MISSION | anim=man | carmask=0
+- 134 | Gtr2 | Gtr2 | pedtype=CIVMALE | STAT_STD_MISSION | anim=man | carmask=0
+- 135 | Jerry | Jerry | pedtype=CIVMALE | STAT_STD_MISSION | anim=man | carmask=0
+- 136 | LanSm | LanSm | pedtype=CIVMALE | STAT_STD_MISSION | anim=man | carmask=0
+- 137 | lanst | lanst | pedtype=CIVMALE | STAT_STD_MISSION | anim=man | carmask=0
+- 138 | Lou | Lou | pedtype=CIVFEMALE | STAT_STD_MISSION | anim=sexywoman | carmask=0
+- 139 | PhCol2 | PhCol2 | pedtype=CIVMALE | STAT_STD_MISSION | anim=man | carmask=0
+- 140 | LouB | LouB | pedtype=CIVFEMALE | STAT_STD_MISSION | anim=sexywoman | carmask=0
+- 141 | LouM | LouM | pedtype=CIVFEMALE | STAT_STD_MISSION | anim=sexywoman | carmask=0
+- 142 | Marty | Marty | pedtype=CIVMALE | STAT_STD_MISSION | anim=man | carmask=0
+- 143 | ShpKpr3 | ShpKpr3 | pedtype=CIVMALE | STAT_STD_MISSION | anim=man | carmask=0
+- 144 | GayBiA | GayBiA | pedtype=GANG6 | STAT_GANG6 | anim=gang1 | carmask=0
+- 145 | GayBiB | GayBiB | pedtype=GANG6 | STAT_GANG6 | anim=gang2 | carmask=0
+- 146 | PhCol | PhCol | pedtype=CIVMALE | STAT_STD_MISSION | anim=man | carmask=0
+- 147 | Phil | Phil | pedtype=CIVMALE | STAT_STD_MISSION | anim=man | carmask=0
+- 148 | Reni | Reni | pedtype=CIVMALE | STAT_STD_MISSION | anim=sexywoman | carmask=0
+- 149 | RenOp | RenOp | pedtype=CIVMALE | STAT_STD_MISSION | anim=sexywoman | carmask=0
+- 150 | Robber | Robber | pedtype=CIVMALE | STAT_STD_MISSION | anim=gang1 | carmask=0
+- 151 | Sarge | Sarge | pedtype=CIVMALE | STAT_STD_MISSION | anim=man | carmask=0
+- 152 | ShopKpr | ShopKpr | pedtype=CIVMALE | STAT_STD_MISSION | anim=man | carmask=0
+- 153 | umber | umber | pedtype=CIVMALE | STAT_STD_MISSION | anim=man | carmask=0
+- 154 | ZomA | ZomA | pedtype=CIVMALE | STAT_STD_MISSION | anim=man | carmask=0
+- 155 | plr2 | plr2 | pedtype=PLAYER1 | STAT_PLAYER | anim=player | carmask=0
+- 156 | plr3 | plr3 | pedtype=PLAYER1 | STAT_PLAYER | anim=player | carmask=0
+- 157 | plr4 | plr4 | pedtype=PLAYER1 | STAT_PLAYER | anim=player | carmask=0
+- 158 | plr5 | plr5 | pedtype=PLAYER1 | STAT_PLAYER | anim=player | carmask=0
+- 159 | plr6 | plr6 | pedtype=PLAYER1 | STAT_PLAYER | anim=player | carmask=0
+- 160 | plr7 | plr7 | pedtype=PLAYER1 | STAT_PLAYER | anim=player | carmask=0
+- 161 | plr8 | plr8 | pedtype=PLAYER1 | STAT_PLAYER | anim=player | carmask=0
+- 162 | plr9 | plr9 | pedtype=PLAYER1 | STAT_PLAYER | anim=player | carmask=0
+- 163 | plr10 | plr10 | pedtype=PLAYER1 | STAT_PLAYER | anim=player | carmask=0
+- 164 | plr11 | plr11 | pedtype=PLAYER1 | STAT_PLAYER | anim=player | carmask=0
+- 165 | plr12 | plr12 | pedtype=PLAYER1 | STAT_PLAYER | anim=player | carmask=0
+- 166 | plr13 | plr13 | pedtype=PLAYER1 | STAT_PLAYER | anim=player | carmask=0
+- 167 | plr14 | plr14 | pedtype=PLAYER1 | STAT_PLAYER | anim=player | carmask=0
+- 168 | WMYGO | WMYGO | pedtype=CIVMALE | STAT_SUIT_GUY | anim=man | carmask=f
+
+## Ped stats (Data/pedstats.dat)
+Формат: STAT | flee_dist, heading_rate, fear, temper, lawfulness, sexiness, attack_strength, defend_weakness, flags
+- STAT_PLAYER | 0.0 15.0 50 50 50 5 3.0 0.4 6
+- STAT_COP | 20.0 7.5 10 30 100 5 1.0 1.0 2
+- STAT_MEDIC | 20.0 7.5 70 30 60 5 0.8 1.4 128
+- STAT_FIREMAN | 20.0 7.5 10 20 60 5 1.2 0.8 2
+- STAT_GANG1 | 17.0 7.5 20 65 10 5 1.0 1.0 6
+- STAT_GANG2 | 17.0 7.5 20 65 10 5 1.0 1.0 14
+- STAT_GANG3 | 17.0 7.5 20 65 10 5 1.0 1.0 6
+- STAT_GANG4 | 17.0 7.5 0 65 10 5 1.0 1.0 6
+- STAT_GANG5 | 20.0 7.5 20 65 90 5 1.0 1.0 18
+- STAT_GANG6 | 17.0 7.5 20 65 10 5 1.0 1.0 6
+- STAT_GANG7 | 17.0 7.5 20 65 10 5 1.0 1.0 6
+- STAT_GANG8 | 17.0 7.5 20 65 10 5 1.0 1.0 6
+- STAT_GANG9 | 17.0 7.5 20 65 10 5 1.0 1.0 6
+- STAT_STREET_GUY | 17.0 7.5 45 30 30 5 1.0 1.0 6
+- STAT_SUIT_GUY | 17.0 7.5 35 60 60 5 0.8 1.2 130
+- STAT_SENSIBLE_GUY | 17.0 7.5 65 30 70 5 0.7 1.1 128
+- STAT_GEEK_GUY | 17.0 7.5 56 10 40 5 0.5 1.7 129
+- STAT_OLD_GUY | 17.0 7.5 40 10 40 5 0.4 2.5 19
+- STAT_TOUGH_GUY | 17.0 7.5 30 70 50 5 1.1 1.5 130
+- STAT_STREET_GIRL | 17.0 7.5 45 30 30 5 0.9 1.0 6
+- STAT_SUIT_GIRL | 17.0 7.5 30 60 60 5 0.6 1.6 130
+- STAT_SENSIBLE_GIRL | 17.0 7.5 65 30 70 5 0.5 1.1 128
+- STAT_GEEK_GIRL | 17.0 7.5 80 10 40 5 0.4 1.9 129
+- STAT_OLD_GIRL | 17.0 7.5 80 10 40 5 0.3 3.0 209
+- STAT_TOUGH_GIRL | 17.0 7.5 30 70 50 5 1.1 1.5 2
+- STAT_TRAMP_MALE | 17.0 7.5 60 50 20 5 0.9 1.6 18
+- STAT_TRAMP_FEMALE | 17.0 7.5 30 30 20 5 0.9 1.6 18
+- STAT_TOURIST | 17.0 7.5 100 20 70 5 0.8 1.8 132
+- STAT_PROSTITUTE | 17.0 7.5 40 20 40 5 0.7 1.0 2
+- STAT_CRIMINAL | 17.0 7.5 30 55 10 5 1.2 1.3 18
+- STAT_BUSKER | 17.0 7.5 49 20 40 5 1.0 1.0 17
+- STAT_TAXIDRIVER | 17.0 7.5 16 80 30 5 0.8 1.5 130
+- STAT_PSYCHO | 17.0 7.5 0 100 0 5 1.0 1.0 134
+- STAT_STEWARD | 17.0 7.5 40 30 70 5 0.7 1.1 128
+- STAT_SPORTSFAN | 17.0 7.5 40 50 70 5 0.7 1.1 142
+- STAT_SHOPPER | 17.0 7.5 30 75 50 5 1.5 1.5 170
+- STAT_OLDSHOPPER | 17.0 7.5 45 65 70 5 1.0 2.5 114
+- STAT_BEACH_GUY | 17.0 7.5 52 60 60 5 0.8 1.2 130
+- STAT_BEACH_GIRL | 17.0 7.5 59 30 30 5 0.9 1.0 6
+- STAT_SKATER | 20.0 6.0 40 40 60 5 0.7 1.0 177
+- STAT_STD_MISSION | 20.0 15.0 50 50 50 5 1.0 1.0 6
+- STAT_COWARD | 17.0 7.5 65 30 70 5 0.7 1.1 128
+
+## Отношения и поведение (Data/ped.dat)
+- PLAYER1 2.0 6.0 6.0 0.0 15.0
+- PLAYER2 2.0 6.0 6.0 0.0 15.0
+- PLAYER3 2.0 6.0 6.0 0.0 15.0
+- PLAYER4 2.0 6.0 6.0 0.0 15.0
+- SPECIAL 2.0 6.0 6.0 17.0 7.5
+- CIVMALE 2.0 6.0 6.0 17.0 7.5
+- Threat GUN EXPLOSION DEADPEDS
+- Avoid PLAYER1 PLAYER2 PLAYER3 PLAYER4 CIVMALE CIVFEMALE COP GANG1 GANG2 GANG3 GANG4 GANG5 GANG6 GANG7 GANG8 GANG9 CRIMINAL SPECIAL
+- CIVFEMALE 2.0 6.0 6.0 17.0 7.5
+- Threat GUN EXPLOSION DEADPEDS
+- Avoid PLAYER1 PLAYER2 PLAYER3 PLAYER4 CIVMALE CIVFEMALE COP GANG1 GANG2 GANG3 GANG4 GANG5 GANG6 GANG7 GANG8 GANG9 CRIMINAL SPECIAL
+- COP 2.0 2.0 2.0 20.0 7.5
+- Threat GUN EXPLOSION DEADPEDS
+- Avoid CIVMALE CIVFEMALE COP GANG4 GANG5
+- GANG1 2.0 6.0 6.0 17.0 7.5
+- Threat GUN EXPLOSION
+- Avoid GANG1
+- GANG2 2.0 6.0 6.0 17.0 7.5
+- Threat GUN EXPLOSION
+- Avoid GANG2
+- GANG3 2.0 6.0 6.0 17.0 7.5
+- Threat GUN EXPLOSION
+- Avoid GANG3
+- GANG4 2.0 6.0 6.0 17.0 7.5
+- Threat GUN EXPLOSION
+- Avoid COP GANG4
+- GANG5 2.0 6.0 6.0 17.0 7.5
+- Threat GUN EXPLOSION
+- Avoid COP GANG5
+- GANG6 2.0 6.0 6.0 17.0 7.5
+- Threat GUN EXPLOSION
+- Avoid GANG6
+- GANG7 2.0 6.0 6.0 17.0 7.5
+- Threat GUN EXPLOSION
+- Avoid PLAYER1 GANG7 GANG9
+- GANG8 2.0 6.0 6.0 17.0 7.5
+- Threat GUN EXPLOSION
+- Avoid GANG8
+- GANG9 2.0 6.0 6.0 17.0 7.5
+- Threat GUN EXPLOSION
+- Avoid PLAYER1 GANG7 GANG9
+- EMERGENCY 2.0 6.0 6.0 20.0 7.5
+- Threat EXPLOSION
+- Avoid CIVMALE CIVFEMALE COP
+- CRIMINAL 2.0 6.0 6.0 17.0 7.5
+- Threat COP GUN COP_CAR EXPLOSION
+- Avoid COP GANG1 GANG2 GANG3 GANG4 GANG5 GANG6 GANG7 GANG8 GANG9
+- PROSTITUTE 2.0 6.0 6.0 17.0 7.5
+- Threat GUN EXPLOSION DEADPEDS
+- Avoid COP GANG1 GANG2 GANG3 GANG4 GANG5 GANG6 GANG7 GANG8 GANG9
+
+## Группы педов по зонам (Data/pedgrp.dat)
+Формат: zone // 16 моделей (день / ночь)
+- HFYST,	HMOST,	HFYBU,	HFYRI,	HMYST,	BFYST,	BMYST,	BMYRI,	WFYSH,	WMOBU,	WMYBU,	WFYBU,	WMORI,	WMYRI,	WFYRI,	WMYCR	// default
+- HFYST,	HMYST,	HMOST,	HMYRI,	HMORI,	BFYST,	BFOST,	BMYST,	BMOST,	WMYCR,	WFYST,	WMYST,	WMOST,	WFORI,	WFOTR,	WMYJG	// street1
+- HFYST,	HFOST,	HFYPR,	BFYST,	BFOST,	BMYST,	BMOST,	BFYPR,	BMOTR,	WMYCR,	WFYST,	WMYST,	WMOST,	WFYPR,	WMOTR,	WMYPI	// street1 night
+- HFOST,	HMYST,	HFORI,	HFYRI,	HFOTR,	HMOTR,	BMYCR,	BMOST,	BMYRI,	BFOTR,	BMYBB,	WFOST,	WMYST,	WMOTR,	JFOTO,	JMOTO	// street2
+- BFOTR,	HMOST,	HFYST,	WFOTR,	HMOTR,	BFYST,	BMOST,	WFOTR,	BMOTR,	BMYCR,	HFOTR,	WMOTR,	HFYST,	HMOTR,	WMYCR,	WMOTR	// street2 night
+- HFYST,	HMOTR,	BMODK,	BMYCR,	BFYST,	BFOST,	JFOTO,	BMYST,	BMOTR,	WFOST,	BFYST,	WMOST,	JMOTO,	BMYBU,	WFOTR,	HMYRI	// street3
+- HFYST,	BMYPI,	HFOST,	BMYCR,	HFYPR,	BMOST,	HMYST,	HMOST,	BFYPR,	HMOTR,	BFYST,	WFYPR,	BFOTR,	WFYPR,	BMOTR,	WMOTR	// street3 night
+- HMOST,	HFYRI,	HFORI,	HMYRI,	BFOST,	BMOST,	BFYRI,	BFORI,	BMYRI,	WMYST,	WFYRI,	WMYRI,	WMORI,	BMYCR,	WMYBU,	WMYJG	// street4
+- HFYRI,	HFORI,	HMYRI,	BMYCR,	BFYST,	BMYST,	BMOST,	BMYRI,	WFYST,	WMYST,	WFYRI,	WFORI,	WMYRI,	WMORI,	HMOST,	WMYJG	// street4 night
+- HFOST,	HMYST,	HMOST,	HFOTR,	HMOTR,	BMYCR,	BFOST,	BMOST,	BFOTR,	BMOTR,	WMYCR,	WFOST,	WMOST,	WFOTR,	WMOTR,	WMOTR	// street5
+- HFOST,	HMOST,	HFOTR,	HMOTR,	BMYCR,	BFOST,	BMOST,	BFOTR,	BMOTR,	BMYPI,	WMYCR,	WFYST,	WFOST,	WMOST,	WFOTR,	WMOTR	// street5 night
+- HFORI,	WFYRI,	WMOBU,	HMYRI,	HMORI,	WFYST,	WFYBU,	BMYRI,	WMYRI,	HFYBU,	WMORI,	WMYBU,	WFORI,	WFYJG,	BMYBU,	WFYST	// busines
+- HMORI,	HMOST,	BMYRI,	HFYPR,	BMYCR,	WFYST,	BFYRI,	BMYPI,	WMYCR,	WFYST,	WMYRI,	WFYPR,	WFOTR,	WMOTR,	WMYPI,	WMOBU	// busines night
+- HMYST,	WFOST,	HMOST,	HMORI,	WMYBU,	BFYST,	BFOST,	BMYRI,	WFOST,	WFYST,	WMOBU,	WMYST,	WMOST,	WFYBU,	WMYBU,	WFYST	// bikarea
+- HFOST,	HFYST,	HMOST,	WMYST,	HMYST,	WMYCR,	WFYST,	WMOST,	HFYST,	HMYST,	WFOST,	WMYCR,	WMYST,	WFOST,	WFYST,	WMOST	// bikarea night
+- BMODK,	HMOTR,	BMODK,	BMOTR,	BMODK,	WMYCW,	WMOST,	WFOTR,	BMODK,	HMOTR,	BMYCR,	BFOTR,	BMODK,	WMYCW,	BMODK,	WMOTR	// docks
+- HFYPR,	BMODK,	HFOTR,	BMODK,	HMOTR,	BMODK,	BFYPR,	WMOST,	BFOTR,	BMYCR,	BFYPR,	BMODK,	HFYPR,	BMODK,	BMOTR,	BMODK	// docks night
+- HFOTR,	WMYCW,	HMOTR,	WMYCW,	WFOTR,	WMYCW,	HFOTR,	WMYCW,	HMOTR,	WMYCW,	WFOTR,	WMYCW,	WMOTR,	WMYCW,	WMOTR,	WMYCW	// constru
+- HMOTR,	WMOTR,	HMOTR,	WMOTR,	HMOTR,	WMOTR,	HMOTR,	WMOTR,	HMOTR,	WMOTR,	HMOTR,	WMOTR,	HMOTR,	WMOTR,	HMOTR,	WMOTR	// constru night
+- HMYRI,	HMORI,	HFYBE,	BFYRI,	BFORI,	BMYRI,	BFYBE,	WFYRI,	WFORI,	WMYRI,	WFYBE,	WMYBE,	WFYJG,	WMYJG,	JFOTO,	JMOTO	// tour1
+- HFYST,	HFOST,	WMYCR,	WMOST,	HMYST,	HFYRI,	WMORI,	HMYRI,	WMYCR,	BMYRI,	WMYST,	WMOST,	WFYRI,	WMYRI,	WFORI,	WMORI	// tour1 night
+- HFYBE,	HMYBE,	BFYBE,	WFYRI,	BMYBE,	WMORI,	WFYBE,	WMYBE,	HFYBE,	HMYBE,	WFORI,	WMYRI,	BMYBE,	WFYBE,	BFYBE,	WMYBE	// tour2
+- HMORI,	WFYST,	WFYRI,	WFORI,	WMYRI,	WMORI,	WMYBU,	WMOBU,	HMORI,	WFYST,	WFYRI,	WFORI,	WMYRI,	WMORI,	WMYBU,	WMOBU	// tour2 night
+- HFOST,	BMODK,	BFYST,	BMYST,	BFOST,	BMOST,	WMYST,	HMYAP,	WMOST,	HFOST,	HMOST,	BMODK,	HMYAP,	BFOST,	BMOST,	WMYCW	// street6
+- HFYST,	BMODK,	HFOST,	HMYST,	BMYST,	HMYAP,	HMYST,	WMYCW,	WMOST,	HMOST,	HFOTR,	HMYAP,	BFYST,	BMODK,	BMYST,	WMYCW	// street6 night
+- HFORI,	HMYRI,	HMORI,	HFYBU,	BFYRI,	BFORI,	BMYRI,	BFYBE,	BMYBU,	WFYRI,	WFORI,	WMYRI,	WMORI,	WFYBU,	WMYBU,	WMOBU	// rich1
+- BFYRI,	BMYBU,	BMYCR,	BMYRI,	HFYRI,	HMYRI,	WMYCR,	WFYRI,	WMYBU,	WMYRI,	BMYCR,	BMYRI,	WFYRI,	WMYCR,	WMYRI,	WMYBU	// rich1 night
+- HFORI,	HMYRI,	HMORI,	BFYRI,	BFORI,	BMYRI,	WFYRI,	WFORI,	WMYRI,	WMORI,	WFYBE,	WMYBE,	WFOBE,	WMOBE,	WFYJG,	WMYJG	// rich2
+- HFYRI,	HFORI,	HMYRI,	HMYRI,	HMORI,	HFYPR,	HFYPR,	BMYCR,	BFYPR,	BFYPR,	WMYRI,	WMORI,	WMORI,	WFYPR,	WFYPR,	WMYPI	// rich2 night
+- BFORI,	BFYRI,	WMYRI,	BMYRI,	HFORI,	HFYBE,	HMORI,	HMYRI,	WFORI,	WFYBE,	WFYRI,	WMORI,	WMYRI,	HFYBE,	WFYRI,	WFYBE	// rich3
+- HFYRI,	WFORI,	WMORI,	HFYRI,	HMYRI,	HMYRI,	WMYRI,	HFORI,	HMORI,	HFORI,	WFYRI,	HMORI,	WFYRI,	WFORI,	WMYRI,	WMORI	// rich3 night
+- BFORI,	BFOST,	BFYRI,	BFYST,	BMYST,	WFYSH,	HFOST,	HFYRI,	HFYST,	HMYST,	WFORI,	WFOST,	WFYRI,	WFYSH,	WFYST,	WFOSH	// shop1
+- BMYCR,	WMYCR,	BMYCR,	WMYCR,	BMYCR,	WMYCR,	BMYCR,	WMYCR,	BMYCR,	WMYCR,	BMYCR,	WMYCR,	BMYCR,	WMYCR,	BMYCR,	WMYCR	// shop1 night
+- BFYRI,	BMYRI,	WFYSH,	WFOSH,	HFORI,	HFYRI,	HMORI,	WFOSH,	HMYRI,	WFORI,	WFYRI,	WFYSH,	WMORI,	WMYRI,	WFYSH,	WFOSH	// shop2
+- WMYCR,	HMYST,	HMOST,	HFYST,	BMYCR,	BFYST,	BMYBB,	BMOST,	HFOST,	BFOST,	BFYST,	WMYCR,	HMYST,	HFYST,	BMYCR,	WFYST	// shop2 night
+- WFYST,	WFYSH,	WFYBU,	HMYST,	HMYRI,	HMOTR,	WFOSH,	HMOST,	HFYST,	BMYST,	BMYCR,	BMOST,	BFYST,	BFOST,	WFYSH,	WFOSH	// shop3
+- WFYPR,	HMYST,	HMOTR,	HMOST,	HFYPR,	HFOST,	BFYST,	WMOTR,	BMYPI,	BMYCR,	BMOTR,	BMOST,	BFYST,	BFYPR,	BFOTR,	WMOTR	// shop3 night
+- WMOBU,	WFYSH,	WFOSH,	WFYRI,	WFYBU,	WFOSH,	WFYSH,	HMYST,	HMOTR,	WFOSH,	WFYSH,	HFYBU,	BMYST,	BMYRI,	WFYSH,	WFOSH	// shop4
+- HFYST,	HMOST,	WMOBU,	HFYPR,	BFYST,	BFOST,	WFYST,	BFYPR,	BMYBB,	WMOST,	WMYST,	HFYPR,	WFYST,	BFYPR,	BMYBB,	BMYBU	// shop4 night
+- WMYBU,	WMORI,	WFYRI,	WFYBU,	HMYST,	WFYST,	WFYST,	HMORI,	HFYST,	HFYRI,	HFYBU,	BMYST,	BMYCR,	BMYBU,	BFORI,	WFYSH	// shop5
+- WMYST,	WMYPI,	WFYST,	BMYBB,	WFYPR,	BMYPI,	HMYST,	BFOTR,	HFYST,	BMOTR,	HFOST,	BMYBB,	WFYST,	WMYCR,	BFOST,	WMOST	// shop5 night
+- WMOGO,	WFOGO,	WMOGO,	WFOGO,	WMOGO,	WFOGO,	WMOGO,	WFOGO,	WMOGO,	WFOGO,	WMOGO,	WFOGO,	WMOGO,	WFOGO,	WMOGO,	WFOGO	// golf1
+- BFOTR,	BMYCR,	BFOTR,	WMYCR,	BFOTR,	BMYCR,	BFOTR,	WMYCR,	BFOTR,	BMYCR,	BFOTR,	WMYCR,	BFOTR,	BMYCR,	BFOTR,	WMYCR	// golf1 night
+- WFOGO,	WMOGO,	WFOGO,	WMOGO,	WFOGO,	WMOGO,	WFOGO,	WMOGO,	WFOGO,	WMOGO,	WFOGO,	WMOGO,	WFOGO,	WMOGO,	WFOGO,	WMOGO	// golf2
+- BFOTR,	WMYCR,	BFOTR,	WMYCR,	BFOTR,	WMYCR,	BFOTR,	WMYCR,	BFOTR,	WMYCR,	BFOTR,	WMYCR,	BFOTR,	WMYCR,	BFOTR,	WMYCR	// golf2 night
+- WMYSK,	WFYBE,	WMYLG,	BMYBE,	HFYBE,	WMYJG,	WMYBE,	WFYSK,	HMOBE,	WFYLG,	WMOBE,	WFYJG,	HFOBE,	BMOBE,	BFOBE,	HMYBE	// beach1
+- HFYST,	HMYST,	JFOTO,	JMOTO,	HFYMD,	BMYST,	BMYCR,	BMYRI,	BFOTR,	BMOTR,	BMYBB,	WFYST,	WMYST,	WMYJG,	WFOTR,	WMOTR	// beach1 night
+- WMYBE,	WMOBE,	WFYLG,	HFYBE,	HFOBE,	BMYBE,	HMYBE,	WFYJG,	WFYBE,	WFOBE,	HMOBE,	BMOBE,	BFYBE,	WMYLG,	BFOBE,	WFYSK	// beach2
+- HFYST,	HMYST,	WMYST,	JFOTO,	JMOTO,	HMOTR,	BMYST,	BFOTR,	BMOTR,	BMYBB,	WFYST,	BMYCR,	WMORI,	WFOTR,	WMOTR,	HFOTR	// beach2 night
+- HFYBE,	HMYBE,	BFYBE,	BMYBE,	BFOBE,	WFYBE,	WMYBE,	WFOBE,	WFYLG,	WMYLG,	WFYJG,	WMYJG,	WFYSK,	WMYSK,	JFOTO,	JMOTO	// beach3
+- WMYRI,	WMORI,	HMYRI,	WFOTR,	HMOTR,	HMYST,	WMOTR,	HFOTR,	BMYST,	BMOTR,	BFYST,	BFOTR,	WFOTR,	HMOTR,	HFOTR,	WMOTR	// beach3 night
+- HMYAP,	HMYAP,	HMYAP,	HMYAP,	HMYAP,	HMYAP,	HMYAP,	HMYAP,	HMYAP,	HMYAP,	HMYAP,	HMYAP,	HMYAP,	HMYAP,	HMYAP,	HMYAP	// airport
+- HMYAP,	HMYAP,	HMYAP,	HMYAP,	HMYAP,	HMYAP,	HMYAP,	HMYAP,	HMYAP,	HMYAP,	HMYAP,	HMYAP,	HMYAP,	HMYAP,	HMYAP,	HMYAP	// airport night
+- WMYRI,	WMORI,	WFYRI,	WFORI,	BMYRI,	JFOTO,	HMYRI,	WMYRI,	HMYAP,	HMORI,	WFYRI,	HFYST,	WFORI,	BFYRI,	BFORI,	JMOTO	// terminl
+- WMYRI,	WMORI,	HMYAP,	JFOTO,	HMYST,	WFYRI,	WFORI,	HMYRI,	HMYAP,	HMOST,	HFOST,	BMYST,	BFYST,	BFYRI,	HMYAP,	JMOTO	// terminl night
+- WMYSK,	WMYJG,	BMYBE,	WFYSK,	BMOBE,	WFYJG,	WFYBE,	JFOTO,	HMYBE,	HFYBU,	HFYBE,	BMYBE,	BMOBE,	BFYBE,	BFOBE,	JMOTO	// club1
+- HFYST,	HMYST,	HFYRI,	HMYRI,	HMORI,	HFYPR,	BFYST,	BMYST,	BFYRI,	BMYRI,	WFYST,	WMYST,	WFYRI,	WMYRI,	WFYPR,	WMYPI	// club1 night
+- WMYST,	WMYRI,	WMOST,	HFYST,	WFYST,	WFORI,	HMYST,	HMYST,	HMYRI,	HMORI,	HFORI,	HFYST,	BMYST,	BFYST,	BFOST,	WMORI	// club2
+- HFYPR,	WMORI,	HMYRI,	WFYPR,	BFYPR,	WMYRI,	HFYRI,	HFYPR,	WMORI,	HMYRI,	WFYPR,	BFYPR,	HMORI,	HFORI,	BMYCR,	WMYPI	// club2 night
+- HMYST,	HMYRI,	BMYST,	BFOTR,	HMOTR,	HMOST,	HFOTR,	BMYRI,	BMYPI,	BMYCR,	BMYST,	BMOTR,	BMOST,	BMODK,	BFOTR,	BMYBB	// ghetto1
+- HFYPR,	BMOTR,	WMYPI,	BMYPI,	BFOTR,	BFYPR,	BMODK,	BMYST,	HFYPR,	BMOTR,	BMYPI,	BFOTR,	BFYPR,	BFOST,	BFYPR,	BMYBB	// ghetto1 night
+- HMYST,	HMOTR,	HMOST,	HFYST,	HFOTR,	HFOST,	BFOST,	BMOST,	HMYST,	HMOTR,	HMOST,	HFYST,	HFOTR,	HFOST,	BFOST,	BMOST	// ghetto2
+- HMOTR,	HMOST,	HFYPR,	WMYCR,	HFOTR,	HMYST,	HFYPR,	HFOST,	HMOTR,	HFYPR,	HMOST,	HFYST,	BFYPR,	HFOTR,	BFYPR,	BMYPI	// ghetto2 night
+- HFYCG,	HFOBE,	HMOBE,	WMYJG,	HMYBE,	BFOBE,	BMOBE,	WFYBE,	WMYBE,	WMOBE,	WFYLG,	WMYLG,	WFYJG,	WFYSK,	WMYSK,	HFYBE	// oceand1
+- HFYST,	HMYST,	JFOTO,	JMOTO,	HFYCG,	BMYST,	BFYRI,	BMYRI,	WFYPR,	BMOTR,	HFYMD,	WFYST,	WMYST,	WFYRI,	WFOTR,	WMOTR	// oceand1 night
+- HFYCG,	HFOBE,	HMOBE,	WMYJG,	HMYBE,	BFOBE,	BMOBE,	WFYBE,	WMYBE,	WMOBE,	WFYLG,	WMYLG,	WFYJG,	WFYSK,	WMYSK,	HFYBE	// oceand2
+- HFYST,	HMYST,	JFOTO,	JMOTO,	HFYCG,	BMYST,	BFYRI,	BMYRI,	WFYPR,	BMOTR,	HFYMD,	WFYST,	WMYST,	WFYRI,	WFOTR,	WMOTR	// oceand2 night
+- JFOTO,	JMOTO,	HFYST,	HFORI,	HMYRI,	HMOBE,	HFYMD,	BMYCR,	BFYST,	BFOST,	BMYRI,	WMYRI,	BMYBB,	WMOST,	WMOBE,	WMORI	// fair
+- JFOTO,	JMOTO,	HFYPR,	BMYST,	HMYRI,	BMYRI,	BMYBU,	BMYPI,	BMYBB,	WMYCR,	WFYST,	WMYST,	BMYCR,	HFYMD,	WMYRI,	JMOTO	// fair night
+- HFOST,	Cokhed,	FlmCrw,	HFYST,	HMYRI,	BMYRI,	WFYST,	FlmCrw,	WFOST,	WMOST,	WMYST,	WFYRI,	FlmCrw,	WMYRI,	JFOTO,	JMOTO	// pornstu
+- HFYBU,	BMYCR,	FlmCrw,	WMYCR,	WFYST,	BMYRI,	WMOST,	FlmCrw,	WMORI,	HFOST,	WMYRI,	Cokhed,	WMYST,	BFOST,	WFOTR,	FlmCrw	// pornstu night
+
+## SCM-команды для персонажей (177 шт., точные сигнатуры из Sanny VCS)
+Формат: opcode name(input:type, ...) -> [output:type, ...] :: описание
+- 003E CREATE_CHAR(pedType:int, modelId:model_char, x:float, y:float, z:float) -> [handle:Char] :: Creates a character at the specified location, with the specified model and pedtype
+- 003F DELETE_CHAR(self:Char) -> [] :: Removes the character from the game and mission cleanup list, freeing game memory
+- 0043 GET_CHAR_COORDINATES(self:Char) -> [x:float, y:float, z:float] :: Returns the character's coordinates
+- 0044 SET_CHAR_COORDINATES(self:Char, x:float, y:float, z:float) -> [] :: Puts the character at the specified location
+- 0045 IS_CHAR_STILL_ALIVE(self:Char) -> [] :: Returns true if the handle is a valid character handle who is still alive
+- 0046 IS_CHAR_IN_AREA_2D(self:Char, leftBottomX:float, leftBottomY:float, rightTopX:float, rightTopY:float, drawSphere:bool) -> [] :: Returns true if the character is within the specified 2D area
+- 0047 IS_CHAR_IN_AREA_3D(self:Char, leftBottomX:float, leftBottomY:float, leftBottomZ:float, rightTopX:float, rightTopY:float, rightTopZ:float, drawSphere:bool) -> [] :: Returns true if the character is within the specified 3D area
+- 007B STORE_CAR_CHAR_IS_IN(self:Char) -> [handle:Car] :: Returns the current vehicle of the character and adds it to the mission cleanup list
+- 007C IS_CHAR_IN_CAR(self:Char, vehicle:Car) -> [] :: Returns true if the character is in the specified vehicle
+- 007D IS_CHAR_IN_MODEL(self:Char, modelId:model_vehicle) -> [] :: Returns true if the character is driving a vehicle with the specified model
+- 007E IS_CHAR_IN_ANY_CAR(self:Char) -> [] :: Returns true if the character has a vehicle, even if they are not actually sat inside it (opening and closing the door)
+- 009F IS_CHAR_DEAD(handle:any) -> [] :: Returns true if the handle is an invalid character handle or the character is dead (wasted)
+- 00A1 SET_CHAR_THREAT_SEARCH(self:Char, pedThreat:int) -> [] :: Sets the character's hostility to other ped types
+- 00A2 SET_CHAR_OBJ_NO_OBJ(self:Char) -> [] :: Clears the character's current objective
+- 00A3 IS_CHAR_OBJECTIVE_PASSED(self:Char) -> [] :: Returns true if the character has completed their objective
+- 00A4 CREATE_CHAR_INSIDE_CAR(vehicle:Car, pedType:PedType, modelId:model_char) -> [handle:Char] :: Creates a character in the driver's seat of the vehicle
+- 00B0 IS_CHAR_IN_ZONE(self:Char, zone:zone_key) -> [] :: Returns true if the character is in the specified map zone
+- 00B2 SET_PED_DENSITY(zone:zone_key, dayOrNight:DayOrNight, density:int) -> [] :: Sets the peds density in the specified map zone during the day or at night
+- 00CE GET_CHAR_HEADING(self:Char) -> [heading:float] :: Returns the character's heading (z-angle)
+- 00CF SET_CHAR_HEADING(self:Char, heading:float) -> [] :: Sets the character's heading (z-angle)
+- 00D4 IS_CHAR_TOUCHING_OBJECT(self:Char, object:Object) -> [] :: Returns true if the character is colliding with the specified object
+- 00D5 SET_CHAR_AMMO(self:Char, weaponType:WeaponType, ammo:int) -> [] :: Sets the amount of ammo the character has in the specified weapon
+- 00D7 IS_CHAR_HEALTH_GREATER(self:Char, health:int) -> [] :: Returns true if the character's health is over the specified value
+- 00DF SET_CHAR_OBJ_WAIT_ON_FOOT(self:Char) -> [] :: Sets the character's objective to stay idle on foot
+- 00E0 SET_CHAR_OBJ_FLEE_ON_FOOT_TILL_SAFE(self:Char) -> [] :: Sets the character's objective to run away
+- 00E1 SET_CHAR_OBJ_GUARD_SPOT(self:Char, x:float, y:float, z:float) -> [] :: Sets the character's objective to guard the specified location
+- 00E2 SET_CHAR_OBJ_GUARD_AREA(self:Char, leftBottomX:float, leftBottomY:float, rightTopX:float, rightTopY:float) -> [] :: Sets the character's objective to guard the specified 2D area
+- 00E3 SET_CHAR_OBJ_WAIT_IN_CAR(self:Char) -> [] :: Sets the character's objective to stay in a vehicle
+- 00E4 SET_CHAR_OBJ_KILL_CHAR_ON_FOOT(self:Char, target:Char) -> [] :: Sets the character's objective to attack the other character on foot
+- 00E5 SET_CHAR_OBJ_KILL_CHAR_ANY_MEANS(self:Char, target:Char) -> [] :: Sets the character's objective to attack the specified character
+- 00E6 SET_CHAR_OBJ_FLEE_CHAR_ON_FOOT_ALWAYS(self:Char, target:Char) -> [] :: Sets the character's objective to walk away forever and stay away from the target character
+- 00E7 SET_CHAR_OBJ_GOTO_CHAR_ON_FOOT(self:Char, target:Char) -> [] :: Sets the character's objective to walk towards the target character
+- 00E8 SET_CHAR_OBJ_LEAVE_CAR(self:Char, vehicle:Car) -> [] :: Sets the character's objective to leave the vehicle
+- 00E9 SET_CHAR_OBJ_ENTER_CAR_AS_PASSENGER(self:Char, vehicle:Car) -> [] :: Sets the character's objective to enter the vehicle as a passenger
+- 00EA SET_CHAR_OBJ_ENTER_CAR_AS_DRIVER(self:Char, vehicle:Car) -> [] :: Sets the character's objective to enter the vehicle as a driver
+- 00EB SET_CHAR_OBJ_DESTROY_OBJECT(self:Char, handle:Object) -> [] :: Sets the character's objective to destroy the object
+- 00EC SET_CHAR_OBJ_DESTROY_CAR(self:Char, vehicle:Car) -> [] :: Sets the character's objective to destroy the vehicle
+- 00ED SET_CHAR_OBJ_GOTO_AREA_ON_FOOT(self:Char, leftBottomX:float, leftBottomY:float, rightTopX:float, rightTopY:float) -> [] :: Sets the character's objective to walk into the specified 2D area
+- 00EE SET_CHAR_OBJ_GOTO_COORD_ON_FOOT(self:Char, x:float, y:float) -> [] :: Sets the character's objective to walk at the specified location
+- 00EF SET_CHAR_OBJ_FOLLOW_CHAR_IN_FORMATION(self:Char, leader:Char, formationType:FormationType) -> [] :: Sets the character's objective to escort the leader character
+- 00F0 SET_CHAR_OBJ_STEAL_ANY_CAR(self:Char) -> [] :: Sets the character's objective to find any traffic vehicle nearby and take the driver's seat
+- 00F1 SET_CHAR_OBJ_LEAVE_ANY_CAR(self:Char) -> [] :: Sets the character's objective to leave the car they are in
+- 00F2 SET_CHAR_OBJ_FLEE_CAR(self:Char, vehicle:Car) -> [] :: Makes the character leave their car and run away from it
+- 00F3 SET_CHAR_OBJ_WALK_TO_CHAR(self:Char, target:Char) -> [] :: Sets the character's objective to walk towards the target character
+- 00F4 SET_CHAR_OBJ_AIM_GUN_AT_CHAR(self:Char, target:Char) -> [] :: Sets the character's objective to aim the current weapon at the target character
+- 00F5 SET_CHAR_OBJ_SPRINT_TO_COORD(self:Char, x:float, y:float) -> [] :: Sets the character's objective to sprint at the location
+- 00F6 IS_CHAR_IN_AREA_ON_FOOT_2D(self:Char, leftBottomX:float, leftBottomY:float, rightTopX:float, rightTopY:float, drawSphere:bool) -> [] :: Returns true if the character is within the specified 2D area on foot
+- 00F7 IS_CHAR_IN_AREA_IN_CAR_2D(self:Char, leftBottomX:float, leftBottomY:float, rightTopX:float, rightTopY:float, drawSphere:bool) -> [] :: Returns true if the character is within the specified 2D area in a vehicle
+- 00F8 IS_CHAR_STOPPED_IN_AREA_2D(self:Char, leftBottomX:float, leftBottomY:float, rightTopX:float, rightTopY:float, drawSphere:bool) -> [] :: Returns true if the character stopped within the specified 2D area
+- 00F9 IS_CHAR_STOPPED_IN_AREA_ON_FOOT_2D(self:Char, leftBottomX:float, leftBottomY:float, rightTopX:float, rightTopY:float, drawSphere:bool) -> [] :: Returns true if the character stopped within the specified 2D area on foot
+- 00FA IS_CHAR_STOPPED_IN_AREA_IN_CAR_2D(self:Char, leftBottomX:float, leftBottomY:float, rightTopX:float, rightTopY:float, drawSphere:bool) -> [] :: Returns true if the character stopped within the specified 2D area in a vehicle
+- 00FB IS_CHAR_IN_AREA_ON_FOOT_3D(self:Char, leftBottomX:float, leftBottomY:float, leftBottomZ:float, rightTopX:float, rightTopY:float, rightTopZ:float, drawSphere:bool) -> [] :: Returns true if the character is within the specified 3D area on foot
+- 00FC IS_CHAR_IN_AREA_IN_CAR_3D(self:Char, leftBottomX:float, leftBottomY:float, leftBottomZ:float, rightTopX:float, rightTopY:float, rightTopZ:float, drawSphere:bool) -> [] :: Returns true if the character is within the specified 3D area in a vehicle
+- 00FD IS_CHAR_STOPPED_IN_AREA_3D(self:Char, leftBottomX:float, leftBottomY:float, leftBottomZ:float, rightTopX:float, rightTopY:float, rightTopZ:float, drawSphere:bool) -> [] :: Returns true if the character stopped within the specified 3D area
+- 00FE IS_CHAR_STOPPED_IN_AREA_ON_FOOT_3D(self:Char, leftBottomX:float, leftBottomY:float, leftBottomZ:float, rightTopX:float, rightTopY:float, rightTopZ:float, drawSphere:bool) -> [] :: Returns true if the character stopped within the specified 3D area on foot
+- 00FF IS_CHAR_STOPPED_IN_AREA_IN_CAR_3D(self:Char, leftBottomX:float, leftBottomY:float, leftBottomZ:float, rightTopX:float, rightTopY:float, rightTopZ:float, drawSphere:bool) -> [] :: Returns true if the character stopped within the specified 3D area in a vehicle
+- 0106 GIVE_WEAPON_TO_CHAR(self:Char, weaponType:WeaponType, ammo:int) -> [] :: Gives the character the weapon with the specified amount of ammo
+- 0118 CREATE_CHAR_AS_PASSENGER(vehicle:Car, pedType:PedType, modelId:model_char, seat:SeatId) -> [handle:Char] :: Creates a character with the specified model in the passenger seat of the vehicle
+- 0119 SET_CHAR_AS_LEADER(self:Char, leader:Char) -> [] :: Makes the character follow the leader character
+- 011B SET_CHAR_OBJ_FOLLOW_ROUTE(self:Char, routeId:int, mode:FollowRoute) -> [] :: Sets the character's objective to follow along the specified route
+- 014B SET_CHAR_HEALTH(self:Char, health:int) -> [] :: Sets the character's health
+- 014D GET_CHAR_HEALTH(self:Char) -> [health:int] :: Returns the character's health
+- 0158 SET_CHAR_OBJ_RUN_TO_COORD(self:Char, x:float, y:float) -> [] :: Sets the character's objective to run at the specified location
+- 015D SET_CHAR_PERSONALITY(self:Char, pedstat:PedStat) -> [] :: Sets the ped stat of the character
+- 01A4 SET_CHAR_HEED_THREATS(self:Char, state:bool) -> [] :: Makes the character attack whoever attacks them
+- 01AC IS_CHAR_STOPPED(self:Char) -> [] :: Returns true if the character is not moving
+- 01AF SET_CHAR_ONLY_DAMAGED_BY_PLAYER(self:Char, state:bool) -> [] :: Makes a character immune to everything except the player
+- 01B1 SET_CHAR_PROOFS(self:Char, bulletProof:bool, fireProof:bool, explosionProof:bool, collisionProof:bool, meleeProof:bool) -> [] :: Sets the character's immunities
+- 01B8 IS_CHAR_ON_SCREEN(self:Char) -> [] :: Returns true if the character is visible
+- 01C7 IS_CHAR_SHOOTING(self:Char) -> [] :: Returns true if the character is firing a weapon
+- 01C9 SET_CHAR_ACCURACY(self:Char, accuracy:int) -> [] :: Affects how often the character will hit the target when attacking with a weapon
+- 01D0 IS_CHAR_MODEL(self:Char, modelId:model_char) -> [] :: Returns true if the character's model ID is equivalent to the model ID passed
+- 01EC SET_CHAR_RUNNING(self:Char, state:bool) -> [] :: Makes the character run
+- 01F0 IS_CHAR_IN_CHARS_GROUP(self:Char, leader:Char) -> [] :: Returns true if the character is part of the leader's group (0119)
+- 01FD SET_CHAR_BLEEDING(self:Char, state:bool) -> [] :: Makes a character bleed
+- 0200 SET_CHAR_VISIBLE(self:Char, state:bool) -> [] :: Sets whether the character is visible or not
+- 020E SET_CHAR_STAY_IN_SAME_PLACE(self:Char, state:bool) -> [] :: Makes the character maintain their position when attacked
+- 0213 ADD_ARMOUR_TO_CHAR(self:Char, amount:int) -> [] :: Increases the character's armor by the specified value to the maximum of 100.0
+- 0216 WARP_CHAR_FROM_CAR_TO_COORD(self:Char, x:float, y:float, z:float) -> [] :: Pulls the character out of their car and places at the location
+- 0219 SET_CHAR_OBJ_HAIL_TAXI(self:Char) -> [] :: Sets the character's objective to hail a taxi
+- 021C WARP_CHAR_INTO_CAR(self:Char, vehicle:Car) -> [] :: Puts the character in the specified vehicle
+- 0220 SET_CHAR_WAIT_STATE(self:Char, stateId:WaitState, timeInMs:int) -> [] :: Puts the character in the idle state for the given period of time
+- 0222 CREATE_RANDOM_CHAR(x:float, y:float, z:float) -> [handle:Char] :: Creates a character with a randomised model and pedtype at the specified coordinates
+- 0232 SET_CHAR_CANT_BE_DRAGGED_OUT(self:Char, state:bool) -> [] :: Locks the character while in a car
+- 0237 IS_CHAR_MALE(self:Char) -> [] :: Returns true if the character is male
+- 024B STORE_CAR_CHAR_IS_IN_NO_SAVE(self:Char) -> [handle:Car] :: Returns the character's vehicle handle without marking it as used by the script, therefore allowing it to be deleted by the game at any time (alts:00D9,0811,0484)
+- 0264 SET_PED_DENSITY_MULTIPLIER(multiplier:float) -> [] :: Sets the quantity of pedestrians to spawn in the game
+- 026A IS_CHAR_IN_CONTROL(self:Char) -> [] :: Returns true if the character can move
+- 0276 SET_CHARS_CHATTING(char1:Char, char2:Char, duration:int) -> [] :: Makes the two characters chat for the specified period of time
+- 0278 SET_CHAR_MONEY(self:Char, amount:int) -> [] :: Sets the character's cash sum, setting how much cash they will drop when dead
+- 0285 SET_CHAR_USE_PEDNODE_SEEK(self:Char, state:bool) -> [] :: Sets whether the character should follow paths set for pedestrians
+- 028C SET_CHAR_SAY(self:Char, soundId:ScriptSound) -> [] :: Makes the character shout once
+- 0298 WARP_CHAR_INTO_CAR_AS_PASSENGER(self:Char, handle:Car, seat:SeatId) -> [] :: Puts the character into a vehicle's passenger seat
+- 029A GET_CHAR_IN_CAR_PASSENGER_SEAT(self:Car, seat:SeatId) -> [handle:Char] :: Returns the handle of a character sitting in the specified car seat
+- 029B SET_CHAR_IS_CHRIS_CRIMINAL(self:Char, state:bool) -> [] :: Sets whether the character is a psychotic killer or not
+- 02A5 SET_CHAR_SUFFERS_CRITICAL_HITS(self:Char, state:bool) -> [] :: Sets whether the specified character is immune to headshots
+- 02A6 IS_CHAR_SITTING_IN_CAR(self:Char, vehicle:Car) -> [] :: Returns true if the character is sitting in the specified vehicle
+- 02A7 IS_CHAR_SITTING_IN_ANY_CAR(self:Char) -> [] :: Returns true if the character is sitting in any vehicle
+- 02A8 IS_CHAR_ON_FOOT(self:Char) -> [] :: Returns true if the character is on foot, and not occupying a vehicle
+- 02AE IS_CHAR_TARGETTING_CHAR(self:Char, target:Char) -> [] :: Returns true if the character is aiming at the target character
+- 02AF IS_CHAR_TARGETTING_OBJECT(self:Char, target:Object) -> [] :: Returns true if the character is aiming at the target object
+- 02B6 ATTACH_CHAR_TO_CAR(self:Char, vehicle:Car, xOffset:float, yOffset:float, zOffset:float, heading:Facing, headingRange:float, weaponType:WeaponType) -> [] :: Puts character into a turret on the vehicle, allowing them to shoot
+- 02C8 IS_CHAR_ON_ANY_BIKE(self:Char) -> [] :: Returns true if the character is riding a bike
+- 02CC SET_CHAR_CEASE_ATTACK_TIMER(self:Char, timer:int) -> [] :: Sets the maximum time the character can withstand the damage
+- 02DE IS_CHAR_IN_ANY_BOAT(self:Char) -> [] :: Returns true if the character is driving a boat
+- 02DF IS_CHAR_IN_ANY_HELI(self:Char) -> [] :: Returns true if the character is flying a helicopter
+- 02E0 IS_CHAR_IN_ANY_PLANE(self:Char) -> [] :: Returns true if the character is in a plane
+- 02E1 IS_CHAR_IN_WATER(self:Char) -> [] :: Returns true if the character is in water
+- 02E7 GET_CHAR_WEAPON_IN_SLOT(self:Char, weaponSlotId:WeaponSlot) -> [weaponType:WeaponType, weaponAmmo:int, weaponModel:model_object] :: Returns the weapon type, ammo and model from the specified slot
+- 02F1 IS_CHAR_IN_FLYING_VEHICLE(self:Char) -> [] :: Returns true if the character is in a flying vehicle
+- 02F9 SET_CHAR_DROWNS_IN_WATER(self:Char, state:bool) -> [] :: Controls whether the character can drown in water
+- 02FE GET_CHAR_ARMOUR(self:Char) -> [armor:int] :: Returns the character's armor amount
+- 0309 SET_CHAR_CROUCH(self:Char, state:bool, time:int) -> [] :: Makes the character crouch
+- 030E SET_CHAR_SHUFFLE_INTO_DRIVERS_SEAT(self:Char) -> [] :: Moves the character from a passenger seat to the driver seat
+- 030F ATTACH_CHAR_TO_OBJECT(self:Char, handle:Object, xOffset:float, yOffset:float, zOffset:float, heading:Facing, headingRange:float, weaponType:WeaponType) -> [] :: Attaches the character to the specified object, in turret mode
+- 0310 SET_CHAR_AS_PLAYER_FRIEND(self:Char, player:Player, state:bool) -> [] :: Sets whether the character ignores the player's crimes
+- 0317 IS_CHAR_OBJ_NO_OBJ(self:Char) -> [] :: Returns true if the character has no objective (00A2)
+- 0320 IS_CHAR_LEAVING_VEHICLE_TO_DIE(self:Char) -> [] :: 
+- 0322 IS_CHAR_WANDER_PATH_CLEAR(self:Char, x:float, y:float, z:float, radius:float) -> [] :: 
+- 0324 SET_CHAR_CAN_BE_DAMAGED_BY_MEMBERS_OF_GANG(self:Char, gangId:GangType, state:bool) -> [] :: Sets the character be damageable by members of the gang
+- 032B IS_CHAR_DROWNING_IN_WATER(self:Char) -> [] :: Returns true if the character is taking damage from ocean water while on foot
+- 032D SET_CHAR_STAY_IN_CAR_WHEN_JACKED(self:Char, state:bool) -> [] :: Makes the character stay in the vehicle when it is jacked (characters let themselves get "kidnapped")
+- 032F SET_CHAR_ANSWERING_MOBILE(self:Char, state:bool) -> [] :: 
+- 0331 SET_CHAR_IN_PLAYERS_GROUP_CAN_FIGHT(self:Char, state:bool) -> [] :: Sets whether the char assists the player in attacking another character on foot
+- 0336 IS_CHAR_TOUCHING_VEHICLE(self:Char, handle:Car) -> [] :: Returns true if the character is colliding with a car
+- 0339 SET_CHAR_CAN_BE_SHOT_IN_VEHICLE(self:Char, state:bool) -> [] :: Makes the character immune to a damage while in a vehicle
+- 0342 CREATE_RANDOM_CHAR_AS_DRIVER(vehicle:Car) -> [handle:Char] :: Creates a driver in the vehicle
+- 0343 CREATE_RANDOM_CHAR_AS_PASSENGER(vehicle:Car, seat:SeatId) -> [handle:Char] :: Creates a random character in the passenger seat of the vehicle
+- 0344 SET_CHAR_IGNORE_THREATS_BEHIND_OBJECTS(self:Char, state:bool) -> [] :: 
+- 0347 SET_CHAR_NEVER_TARGETTED(self:Char, state:bool) -> [] :: Sets whether the character won't be targeted by the autoaim system
+- 0348 SET_CHAR_CROUCH_WHEN_THREATENED(self:Char, state:bool) -> [] :: 
+- 0349 IS_CHAR_IN_ANY_POLICE_VEHICLE(self:Char) -> [] :: Returns true if the character is driving a police vehicle
+- 034D IS_CHAR_STUCK(self:Char) -> [] :: 
+- 034F SET_CHAR_STOP_SHOOT_DONT_SEEK_ENTITY(self:Char, state:bool) -> [] :: 
+- 0359 SET_CHAR_OBJ_BUY_ICE_CREAM(self:Char, distributionCar:Car) -> [status:ObjBuyIceCreamStatus] :: Makes the character approach the distribution vehicle to buy "ice cream" and returns the status of this attempt
+- 0368 SET_CHAR_FRIGHTENED_IN_JACKED_CAR(self:Char, state:bool) -> [] :: 
+- 036C IS_CHAR_DUCKING(self:Char) -> [] :: Returns true if the specified character is crouching
+- 0393 SET_CHAR_ONLY_ALLOWED_TO_SIT_BEHIND(_p1:int, _p2:int) -> [] :: 
+- 0399 SET_CHAR_ONLY_ALLOWED_TO_SIT_IN_FRONT(_p1:int, _p2:int) -> [] :: 
+- 03A5 SET_CHAR_DROPS_WEAPONS_WHEN_DEAD(self:Char, state:bool) -> [] :: Sets whether the character will drop any of their weapons when they die
+- 03A6 IS_CHAR_CROUCHING(_p1:int) -> [] :: 
+- 03AE SET_CHAR_DIVE_FROM_CAR(_p1:int, _p2:int) -> [] :: 
+- 03BC GET_CHAR_THREAT_CHAR(self:Char) -> [_p2:int] :: 
+- 03D5 SET_CHAR_MAX_HEALTH(self:Char, maxHealth:int) -> [] :: Sets the characters max health
+- 03D6 SET_CHAR_SHOOT_TIMER(self:Char, timer:int) -> [] :: 
+- 03D7 SET_CHAR_ATTACK_TIMER(self:Char, timer:int) -> [] :: 
+- 03DE SET_CHAR_ATTACKS_PLAYER_WITH_COPS(self:Char, state:bool) -> [] :: 
+- 03FB SET_CHAR_WAIT_STATE_REPEAT(_p1:int, _p2:int, _p3:int) -> [] :: 
+- 0405 SET_CHAR_CAN_BE_TARGETTED_BY_LEADER(_p1:int) -> [] :: 
+- 0423 SET_CHAR_COORDINATES_NO_OFFSET(self:Char, x:float, y:float, z:float) -> [] :: Puts the characters at the coordinates by the center of body instead of the feet
+- 0429 GET_CHAR_CHAR_IS_TARGETTING(_p1:int) -> [_p2:int] :: 
+- 042D IS_CHAR_PED_TYPE(_p1:int, _p2:int) -> [] :: 
+- 0433 SET_CHAR_CONSTRAINT_ZONE(_p1:int, _p2:int, _p3:int, _p4:int, _p5:int, _p6:int) -> [] :: 
+- 0436 IS_CHAR_FIGHTING(_p1:int) -> [] :: 
+- 0437 IS_CHAR_OUTSIDE_MOVEMENT_CONSTRAINT_ZONE(_p1:int) -> [] :: 
+- 0438 IS_CHAR_MOVEMENT_CONSTRAINT_ZONE_ENABLED(_p1:int) -> [] :: 
+- 0439 IS_CHAR_BLOCKED_BY_MOVEMENT_CONSTRAINT_ZONE(_p1:int) -> [] :: 
+- 0442 SET_CHAR_DRIVEBY_MODE(_p1:int, _p2:int) -> [] :: 
+- 0446 IS_CHAR_SURRENDERING(_p1:int) -> [] :: 
+- 0485 IS_CHAR_PLAYING_ANIM(_p1:int, _p2:int) -> [] :: 
+- 0487 SET_CHAR_DRAW_FOOTPRINTS(_p1:int, _p2:int, _p3:int) -> [] :: 
+- 04A2 IS_CHAR_IN_ANGLED_AREA(_p1:int, _p2:int, _p3:int, _p4:int, _p5:int, _p6:int, _p7:int, _p8:int, _p9:int) -> [] :: 
+- 04A3 SET_CHAR_FORCED_THREAT_TO_CHAR(_p1:int, _p2:int) -> [] :: 
+- 04A4 SET_CHAR_FORCED_THREAT_TO_CAR(_p1:int, _p2:int) -> [] :: 
+- 04B0 GET_CHAR_COLOUR_SET(_p1:int) -> [_p2:int] :: 
+- 04B1 GET_CHAR_SCRIPT_COLOUR_SET(_p1:int) -> [_p2:int] :: 
+- 04B5 SET_PED_COLLISION(_p1:int, _p2:int) -> [] :: 
+- 04DF IS_CHAR_HOLDING_SNIPER(_p1:int) -> [] :: 
+- 04F0 SET_CHAR_CAN_BE_DAMAGED_FLAG(_p1:int, _p2:int) -> [] :: 
+- 0500 SET_CHAR_CANT_BE_ATTACKED_BY_MEMBERS_OF_GANG(_p1:int, _p2:int) -> [] :: 
+- 0501 SET_CHAR_CAN_BE_ATTACKED_BY_MEMBERS_OF_GANG(_p1:int, _p2:int) -> [] :: 
+- 0526 SET_CHAR_ANIM_BLEND_DELTA_FOR_ALL_SCRIPTED_ANIMS(_p1:int, _p2:int) -> [] :: 
+- 0527 IS_CHAR_ON_FIRE(_p1:int) -> [] :: 
+- 0528 SET_CHAR_ANIM_BLEND_DELTA(_p1:int, _p2:int, _p3:int) -> [] :: 
+- 0529 GET_CHAR_ANIM_CURRENT_TIME(_p1:int, _p2:int) -> [_p3:int] :: 
+- 052A SET_CHAR_ANIM_CURRENT_TIME(_p1:int, _p2:int, _p3:int) -> [] :: 
+- 053F SET_CHAR_SAY_PICKUP_CASH_PED_COMMENT(_p1:int) -> [] :: 
+
+## Числовые PedType (порядок типов в Data/ped.dat; обычно это значение pedType в create_char/create_char_as_passenger)
+- 0 PLAYER1, 1 PLAYER2, 2 PLAYER3, 3 PLAYER4, 4 SPECIAL, 5 CIVMALE, 6 CIVFEMALE, 7 COP, 8 GANG1, 9 GANG2, 10 GANG3, 11 GANG4, 12 GANG5, 13 GANG6, 14 GANG7, 15 GANG8, 16 GANG9, 17 EMERGENCY, 18 CRIMINAL, 19 PROSTITUTE.
+- В default.ide у модели указан строковый тип (COP, CIVMALE, SPECIAL, ...); бери соответствующий числовой индекс выше.
+
+## Практика по педам
+- create_char(pedType, modelId, x, y, z) -> handle; модель бери из таблицы выше и используй её pedtype (для обычного бандита/гражданского подойдут pedtype из default.ide: SPECIAL/CIVMALE/CIVFEMALE/COP/GANG1..GANG9/CRIMINAL и т.д.; модель 128 Diaz — SPECIAL, 8 cop — COP, 9 swat — COP, 10 fbi — COP, 11 army — COP, 12 medic — EMERGENCY, 13 fireman — EMERGENCY).
+- create_random_char(x, y, z) -> случайный пед; create_random_char_as_driver(vehicle) -> водитель; create_random_char_as_passenger(vehicle, seat) -> пассажир; create_char_as_passenger(vehicle, pedType, modelId, seat) -> конкретный пассажир (seat=-1 любой свободный); create_char_inside_car(vehicle, pedType, modelId) -> на водительское место.
+- Для стрелков на транспорте используй attach_char_to_car(char, vehicle, xOffset, yOffset, zOffset, heading, headingRange, weaponType) — турель; для вертолёта это основной способ, чтобы пед не выпадал и стрелял.
+- Управление поведением: set_char_obj_kill_char_any_means(ped, target), set_char_obj_kill_char_on_foot(ped, target), set_char_forced_threat_to_char(ped, target), set_char_forced_threat_to_car(ped, car), set_char_obj_goto_char_on_foot(ped, target), set_char_obj_wait_in_car(ped), set_char_obj_enter_car_as_passenger(ped, vehicle), set_char_avoid_char(ped, other).
+- Характеристики: set_char_health(ped, 100..500), set_char_armour(ped, 100), add_armour_to_char(ped, 100), set_char_accuracy(ped, 0..100), set_char_can_be_shot_in_vehicle(ped, 1), give_weapon_to_char(ped, weaponType, ammo) (weaponType из vcs_weapons.md), set_char_can_be_damaged(ped, 1/0) если есть в /api/scm/search.
+- Полезные проверки: is_char_dead(ped), is_char_still_alive(ped), is_char_in_any_car(ped), is_char_on_foot(ped), is_char_in_any_heli(ped), get_char_coordinates(ped), get_char_health(ped), get_char_armour(ped), get_car_char_is_in? (store_car_char_is_in(ped)).
+- Удаление и очистка: delete_char(ped), mark_char_as_no_longer_needed(ped), remove_char_from_car(ped)? проверяй через /api/scm/search.
+- Не создавай сотни педов и не оставляй их без cleanup; после сценария удаляй/помечай mark_as_no_longer_needed, чтобы не тормозило игру.

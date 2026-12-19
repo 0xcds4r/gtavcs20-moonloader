@@ -10,6 +10,10 @@ MoonLoader-совместимый Lua-плагин для **GTA Vice City Storie
 
 Плагин работает через [gtavcs20-plugin-loader](https://github.com/0xcds4r/gtavcs20-plugin-loader) (API v3).
 
+## Голосовой ИИ-ассистент
+
+В каталоге [`assistant/`](https://github.com/0xcds4r/gtavcs20-moonloader/tree/main/assistant) находится готовый голосовой/текстовый ассистент для AI Bridge (Whisper.cpp + OpenCode-агент + Piper/edge-tts): он создаёт творческие сценарии в игре голосом или текстом, проверяет логи и скриншоты, поддерживает перебивание и уточнения. Быстрый старт: `bash assistant/setup.sh && bash assistant/run.sh`, подробности — в `assistant/README.md`.
+
 ## Возможности
 
 - **LuaJIT 2.1**: JIT, `ffi`, `jit`, `bit`, совместимость с Lua 5.2.
