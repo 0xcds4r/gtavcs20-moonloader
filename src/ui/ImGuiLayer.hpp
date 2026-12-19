@@ -6,6 +6,8 @@
 
 #include <functional>
 
+struct ImFont;
+
 namespace moonloader {
 
 class ImGuiLayer {
@@ -26,6 +28,7 @@ public:
     static bool IsRendering();
     static bool IsAvailable();
     static void SetOverlayCapture(bool capture);
+    static ImFont* MonospaceFont();
 
 private:
     static LRESULT CALLBACK HookedWndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam);
@@ -42,6 +45,7 @@ private:
     static bool inFrame_;
     static DWORD renderThreadId_;
     static bool overlayCapture_;
+    static ImFont* monospaceFont_;
 };
 
 } // namespace moonloader

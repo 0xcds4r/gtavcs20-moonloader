@@ -8,6 +8,8 @@
 
 #include <d3d9.h>
 
+#include <cstdio>
+
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
 namespace moonloader {
@@ -16,6 +18,7 @@ ImGuiLayer* ImGuiLayer::active_ = nullptr;
 bool ImGuiLayer::inFrame_ = false;
 DWORD ImGuiLayer::renderThreadId_ = 0;
 bool ImGuiLayer::overlayCapture_ = false;
+ImFont* ImGuiLayer::monospaceFont_ = nullptr;
 
 ImGuiLayer::ImGuiLayer(Logger& logger) : logger_(logger)
 {
@@ -59,6 +62,22 @@ void ImGuiLayer::OnDeviceCreated(void* device, void* hwnd)
     style.FramePadding = ImVec2(8.0f, 4.0f);
     style.ItemSpacing = ImVec2(8.0f, 6.0f);
     style.Colors[ImGuiCol_CheckMark] = ImVec4(0.35f, 0.80f, 1.0f, 1.0f);
+
+    static const char* kMonoFonts[] = {
+        "C:\\Windows\\Fonts\\consola.ttf",
+        "C:\\Windows\\Fonts\\lucon.ttf",
+        "C:\\Windows\\Fonts\\cour.ttf",
+        "Z:\\usr\\share\\fonts\\TTF\\DejaVuSansMono.ttf",
+        "Z:\\usr\\share\\fonts\\truetype\\dejavu\\DejaVuSansMono.ttf"
+    };
+    for (const char* fontPath : kMonoFonts) {
+        FILE* test = std::fopen(fontPath, "rb");
+        if (!test) continue;
+        std::fclose(test);
+        ImFont* loaded = io.Fonts->AddFontFromFileTTF(fontPath, 15.0f);
+        if (loaded) { monospaceFont_ = loaded; break; }
+    }
+    if (monospaceFont_) logger_.Info(std::string("Monospace font loaded for editor"));
 
     if (hwnd_) {
         ImGui_ImplWin32_Init(hwnd_);
@@ -124,6 +143,11 @@ bool ImGuiLayer::IsRendering()
 bool ImGuiLayer::IsAvailable()
 {
     return active_ && active_->ready_;
+}
+
+ImFont* ImGuiLayer::MonospaceFont()
+{
+    return monospaceFont_;
 }
 
 void ImGuiLayer::SetOverlayCapture(bool capture)

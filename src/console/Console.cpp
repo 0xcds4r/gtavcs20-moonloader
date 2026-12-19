@@ -145,6 +145,7 @@ Console::~Console()
 
 void Console::Initialize()
 {
+    draftsDir_ = paths_.ConfigDir() + "\\drafts";
     RegisterBuiltInConsoleCommands(*this);
     luaState_ = std::make_unique<LuaState>();
     if (luaState_->Open()) {
@@ -162,6 +163,7 @@ void Console::Initialize()
 
 void Console::Shutdown()
 {
+    SaveAllDrafts();
     if (luaState_) {
         luaState_->Close();
         luaState_.reset();
@@ -323,14 +325,32 @@ void Console::Open()
 
 void Console::Close()
 {
+    SaveAllDrafts();
     open_ = false;
     focusInput_ = false;
 }
 
 void Console::Toggle()
 {
-    if (open_) Close();
+    if (open_) RequestCloseConsole();
     else Open();
+}
+
+void Console::RequestCloseConsole()
+{
+    if (HasDirtyEditors()) {
+        confirmAction_ = ConfirmAction::CloseConsole;
+        confirmEditorIndex_ = -1;
+        confirmPopupRequested_ = true;
+        return;
+    }
+    Close();
+}
+
+bool Console::HasDirtyEditors() const
+{
+    for (const auto& editor : editors_) if (editor && editor->IsDirty()) return true;
+    return false;
 }
 
 void Console::SelectTab(int tab)
@@ -407,6 +427,9 @@ const ThemeColor kThemeColors[] = {
     { ImGuiCol_Button, Col(kColRaise) },
     { ImGuiCol_ButtonHovered, Col(0x251d45) },
     { ImGuiCol_ButtonActive, Col(0x302659) },
+    { ImGuiCol_Tab, Col(0x171226) },
+    { ImGuiCol_TabHovered, Col(0x241c3a) },
+    { ImGuiCol_TabSelected, Col(kColRaise) },
     { ImGuiCol_Header, Col(kColRaise) },
     { ImGuiCol_HeaderHovered, Col(0x251d45) },
     { ImGuiCol_HeaderActive, Col(0x302659) },
@@ -447,6 +470,57 @@ bool AccentButton(const char* label, bool primary = false)
     ImGui::PopStyleColor(5);
     ImGui::PopStyleVar();
     return pressed;
+}
+
+bool DangerButton(const char* label)
+{
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(12.0f, 6.0f));
+    ImGui::PushStyleColor(ImGuiCol_Button, Col(kColRed, 0.08f));
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, Col(kColRed, 0.22f));
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive, Col(kColRed, 0.32f));
+    ImGui::PushStyleColor(ImGuiCol_Border, Col(kColRed, 0.60f));
+    ImGui::PushStyleColor(ImGuiCol_Text, Col(kColRed));
+    bool pressed = ImGui::Button(label);
+    ImGui::PopStyleColor(5);
+    ImGui::PopStyleVar();
+    return pressed;
+}
+
+void DrawFileStatePill(ImDrawList* dl, ImVec2 pos, bool dirty, float& outWidth)
+{
+    const char* text = dirty ? "modified" : "saved";
+    ImVec2 ts = ImGui::CalcTextSize(text);
+    float w = 10.0f + 6.0f + 6.0f + ts.x + 10.0f;
+    float h = ts.y + 7.0f;
+    uint32_t accent = dirty ? kColAmber : kColBlue;
+    ImU32 fill = dirty ? U32(kColAmber, 0.16f) : U32(kColRaise, 0.75f);
+    ImU32 border = dirty ? U32(kColAmber, 0.60f) : U32(kColLine);
+    dl->AddRectFilled(pos, ImVec2(pos.x + w, pos.y + h), fill, h * 0.5f);
+    dl->AddRect(pos, ImVec2(pos.x + w, pos.y + h), border, h * 0.5f, 0, 1.0f);
+    dl->AddCircleFilled(ImVec2(pos.x + 13.0f, pos.y + h * 0.5f), 3.0f, U32(accent), 12);
+    dl->AddText(ImVec2(pos.x + 21.0f, pos.y + (h - ts.y) * 0.5f), U32(accent), text);
+    outWidth = w;
+}
+
+std::string NormalizeEditorText(const std::string& input)
+{
+    std::string normalized;
+    normalized.reserve(input.size() + 16);
+    int column = 0;
+    for (size_t i = 0; i < input.size(); ++i) {
+        char c = input[i];
+        if (c == '\r') {
+            if (i + 1 < input.size() && input[i + 1] == '\n') continue;
+            c = '\n';
+        }
+        if (c == '\n') { normalized.push_back(c); column = 0; }
+        else if (c == '\t') {
+            int spaces = 4 - (column % 4);
+            normalized.append(static_cast<size_t>(spaces), ' ');
+            column += spaces;
+        } else { normalized.push_back(c); ++column; }
+    }
+    return normalized;
 }
 
 bool ChipButton(const char* label, bool active, int count = -1)
@@ -557,15 +631,6 @@ bool NavButton(const char* id, const char* label, int icon, bool active,
     return clicked;
 }
 
-void DrawPill(ImDrawList* dl, ImVec2 pos, const char* label, uint32_t color, float& outWidth)
-{
-    ImVec2 ts = ImGui::CalcTextSize(label);
-    float w = 7.0f + 6.0f + ts.x;
-    dl->AddCircleFilled(ImVec2(pos.x + 3.5f, pos.y + ts.y * 0.5f), 3.5f, U32(color), 12);
-    dl->AddText(ImVec2(pos.x + 13.0f, pos.y), U32(color), label);
-    outWidth = w;
-}
-
 void DrawRowText(ImDrawList* dl, ImVec2 pos, uint32_t color, const char* text,
                  float maxWidth)
 {
@@ -656,11 +721,14 @@ void Console::RenderWindow()
         float titleW = ImGui::CalcTextSize("MoonLoader").x;
         ImGui::PopFont();
 
-        const char* crumb = activeTab_ == 0 ? "Console" : (activeTab_ == 1 ? "Scripts" : "Editor");
+        std::string crumb = activeTab_ == 0 ? "Console" : (activeTab_ == 1 ? "Scripts" : "Editor");
+        if (activeTab_ == 2) {
+            if (const CodeEditor* active = ActiveEditor()) crumb += " / " + active->FileName();
+        }
         float crumbX = textX + titleW + 10.0f;
         float crumbH = ImGui::GetFontSize();
         ImGui::SetCursorScreenPos(ImVec2(crumbX, centerY - crumbH * 0.5f - 1.0f));
-        ImGui::TextDisabled("%s", crumb);
+        ImGui::TextDisabled("%s", crumb.c_str());
 
         float rightEdge = winPos.x + winSize.x - 12.0f;
         ImVec2 closePos(rightEdge - 28.0f, centerY - 14.0f);
@@ -672,7 +740,7 @@ void Console::RenderWindow()
         }
         DrawCloseIcon(dl, ImVec2(closePos.x + 14.0f, closePos.y + 14.0f), 12.0f,
                       U32(closeHovered ? kColText : kColDim));
-        if (ImGui::IsItemClicked()) Close();
+        if (ImGui::IsItemClicked()) RequestCloseConsole();
 
         float f1Width = KbdWidth("F1");
         float f1Height = ImGui::CalcTextSize("F1").y + 4.0f;
@@ -704,20 +772,30 @@ void Console::RenderWindow()
                       static_cast<int>(engine_.GetScripts().size()));
         if (NavButton("##nav_console", "Console", 0, activeTab_ == 0, nullptr, false)) SelectTab(0);
         if (NavButton("##nav_scripts", "Scripts", 1, activeTab_ == 1, scriptCount, false)) SelectTab(1);
-        if (NavButton("##nav_editor", "Editor", 2, activeTab_ == 2, nullptr, editorDirty_)) SelectTab(2);
+        if (NavButton("##nav_editor", "Editor", 2, activeTab_ == 2, nullptr, HasDirtyEditors())) SelectTab(2);
         ImGui::PopStyleVar();
 
-        float hintHeight = 64.0f;
+        struct HintLine { const char* key; const char* desc; };
+        std::vector<HintLine> hints;
+        if (activeTab_ == 0) {
+            hints = { {"Tab", "complete"}, {"Up/Dn", "history"}, {"F1", "close"} };
+        } else if (activeTab_ == 1) {
+            hints = { {"Dbl click", "edit"}, {"F1", "close"} };
+        } else {
+            hints = { {"Tab", "indent"}, {"Ctrl+S", "save"}, {"Ctrl+Enter", "save & reload"},
+                      {"Ctrl+F", "find"}, {"Ctrl+H", "replace"}, {"Ctrl+G", "goto line"} };
+        }
+        float rowH = 20.0f;
+        float hintHeight = hints.size() * rowH + 2.0f;
         float avail = ImGui::GetContentRegionAvail().y;
         if (avail > hintHeight) ImGui::Dummy(ImVec2(0.0f, avail - hintHeight));
         ImVec2 hp = ImGui::GetCursorScreenPos();
-        const char* keys[3] = { "Tab", "Up/Dn", "Ctrl+S" };
-        const char* descs[3] = { "complete", "history", "save" };
-        for (int i = 0; i < 3; ++i) {
-            float y = hp.y + i * 20.0f;
-            float kw = KbdWidth(keys[i]);
-            DrawKbdAt(dl, ImVec2(hp.x, y), keys[i]);
-            dl->AddText(ImVec2(hp.x + kw + 6.0f, y + 2.0f), U32(kColDim), descs[i]);
+        float maxKeyWidth = 0.0f;
+        for (const auto& hint : hints) maxKeyWidth = std::max(maxKeyWidth, KbdWidth(hint.key));
+        for (size_t i = 0; i < hints.size(); ++i) {
+            float y = hp.y + static_cast<float>(i) * rowH;
+            DrawKbdAt(dl, ImVec2(hp.x, y), hints[i].key);
+            dl->AddText(ImVec2(hp.x + maxKeyWidth + 8.0f, y + 2.0f), U32(kColDim), hints[i].desc);
         }
     }
     ImGui::EndChild();
@@ -1150,41 +1228,81 @@ LuaScript* Console::FindScriptByQuery(const std::string& query) const
     return nullptr;
 }
 
-void Console::SetEditorStatus(const std::string& status, ConsoleLevel level)
+CodeEditor* Console::ActiveEditor()
 {
-    editorStatus_ = status;
-    editorStatusLevel_ = level;
+    if (activeEditor_ < 0 || activeEditor_ >= static_cast<int>(editors_.size())) return nullptr;
+    return editors_[static_cast<size_t>(activeEditor_)].get();
+}
+
+const CodeEditor* Console::ActiveEditor() const
+{
+    if (activeEditor_ < 0 || activeEditor_ >= static_cast<int>(editors_.size())) return nullptr;
+    return editors_[static_cast<size_t>(activeEditor_)].get();
+}
+
+std::string Console::DraftPathFor(const std::string& fullPath) const
+{
+    std::string relative = RelativePathFor(fullPath);
+    std::string safe;
+    for (char c : relative) {
+        if (c == '\\' || c == '/' || c == ':' || c == '*' || c == '?' || c == '"' ||
+            c == '<' || c == '>' || c == '|') safe.push_back('_');
+        else safe.push_back(c);
+    }
+    if (safe.empty()) safe = fs::BaseName(fullPath);
+    return draftsDir_ + "\\" + safe + ".draft";
+}
+
+void Console::SaveAllDrafts()
+{
+    for (auto& editor : editors_) {
+        if (editor && editor->IsDirty()) editor->SaveDraft();
+    }
+    lastDraftSaveTick_ = GetTickCount64();
 }
 
 bool Console::OpenEditorInternal(const std::string& fullPath)
 {
+    for (int i = 0; i < static_cast<int>(editors_.size()); ++i) {
+        if (editors_[i] && fs::EqualsIgnoreCase(editors_[i]->Path(), fullPath)) {
+            activeEditor_ = i;
+            editorTabRequest_ = i;
+            editors_[i]->Focus();
+            SelectTab(2);
+            return true;
+        }
+    }
     std::string content;
     std::string error;
     if (!fs::ReadTextFile(fullPath, content, error)) {
         Print("edit: " + error, ConsoleLevel::Error);
-        SetEditorStatus(error, ConsoleLevel::Error);
         return false;
     }
-    editorCrlf_ = content.find("\r\n") != std::string::npos;
-    std::string normalized;
-    normalized.reserve(content.size());
-    for (size_t i = 0; i < content.size(); ++i) {
-        if (content[i] == '\r' && i + 1 < content.size() && content[i + 1] == '\n') continue;
-        normalized.push_back(content[i]);
+    bool crlf = content.find("\r\n") != std::string::npos;
+    std::string normalizedOriginal = NormalizeEditorText(content);
+    std::string draftPath = DraftPathFor(fullPath);
+    std::string draftContent;
+    std::string draftError;
+    bool restored = false;
+    if (fs::Exists(draftPath) && fs::ReadTextFile(draftPath, draftContent, draftError)) {
+        std::string normalizedDraft = NormalizeEditorText(draftContent);
+        if (!normalizedDraft.empty() && normalizedDraft != normalizedOriginal) restored = true;
+        else DeleteFileA(draftPath.c_str());
     }
-    editorPath_ = fullPath;
-    editorRelative_ = RelativePathFor(fullPath);
-    editorSaved_ = normalized;
-    size_t capacity = std::max<size_t>(normalized.size() + 131072, 131072);
-    editorBuffer_.assign(capacity, '\0');
-    std::memcpy(editorBuffer_.data(), normalized.data(), normalized.size());
-    editorBuffer_[normalized.size()] = '\0';
-    editorDirty_ = false;
-    editorFocus_ = false;
-    SetEditorStatus("Loaded " + editorRelative_, ConsoleLevel::Info);
+    auto editor = std::make_unique<CodeEditor>(fullPath, RelativePathFor(fullPath),
+                                               restored ? draftContent : content, crlf, draftPath);
+    if (restored) {
+        editor->MarkRestoredFromDraft(content);
+        Print("Restored autosaved draft for " + editor->RelativePath(), ConsoleLevel::Warning);
+    }
+    CodeEditor* raw = editor.get();
+    editors_.push_back(std::move(editor));
+    activeEditor_ = static_cast<int>(editors_.size()) - 1;
+    editorTabRequest_ = activeEditor_;
+    raw->Focus();
     filesDirty_ = true;
     SelectTab(2);
-    Print("Editing " + editorRelative_, ConsoleLevel::Info);
+    Print("Editing " + raw->RelativePath(), ConsoleLevel::Info);
     return true;
 }
 
@@ -1192,7 +1310,7 @@ void Console::OpenEditor(const std::string& pathOrQuery)
 {
     if (pathOrQuery.empty()) {
         SelectTab(2);
-        if (editorPath_.empty()) Print("No file open. Use 'script edit <name>' or pick a file in Scripts.", ConsoleLevel::Warning);
+        if (editors_.empty()) Print("No file open. Use 'script edit <name>' or pick a file in Scripts.", ConsoleLevel::Warning);
         return;
     }
     std::string candidate = ResolveScriptPath(pathOrQuery);
@@ -1211,66 +1329,126 @@ void Console::OpenEditor(const std::string& pathOrQuery)
     Print("edit: script/file not found: " + pathOrQuery, ConsoleLevel::Error);
 }
 
-bool Console::SaveEditor(bool reloadScript, bool silent)
+bool Console::SaveEditorObject(CodeEditor& editor, bool reloadScript, bool silent)
 {
-    if (editorPath_.empty()) {
-        if (!silent) Print("editor: no file open", ConsoleLevel::Warning);
+    bool valid = editor.ValidateSyntax();
+    if (reloadScript && !valid) {
+        Print("Syntax error on line " + std::to_string(editor.ErrorLine()) + ": " + editor.ErrorMessage(),
+              ConsoleLevel::Error);
+        editor.Focus();
+        if (editor.ErrorLine() > 0) editor.GoToLine(editor.ErrorLine());
         return false;
-    }
-    std::string content(editorBuffer_.data());
-    if (editorCrlf_) {
-        std::string converted;
-        converted.reserve(content.size() + content.size() / 16);
-        for (char c : content) {
-            if (c == '\n') converted.push_back('\r');
-            converted.push_back(c);
-        }
-        content.swap(converted);
     }
     std::string error;
-    if (!fs::WriteTextFile(editorPath_, content, error)) {
+    if (!editor.SaveFile(error)) {
         if (!silent) Print("save failed: " + error, ConsoleLevel::Error);
-        SetEditorStatus("Save failed: " + error, ConsoleLevel::Error);
+        editor.SetExternalError(error);
         return false;
     }
-    std::string normalized(editorBuffer_.data());
-    editorSaved_ = normalized;
-    editorDirty_ = false;
+    if (!silent) Print("Saved " + editor.RelativePath(), ConsoleLevel::Success);
     filesDirty_ = true;
-    if (!silent) Print("Saved " + editorRelative_ + " (" + std::to_string(content.size()) + " bytes)",
-                       ConsoleLevel::Success);
-    SetEditorStatus("Saved " + editorRelative_, ConsoleLevel::Success);
     if (reloadScript) {
-        LuaScript* existing = nullptr;
+        bool existing = false;
         for (LuaScript* script : engine_.GetScripts()) {
-            if (script && fs::EqualsIgnoreCase(script->Path(), editorPath_)) {
-                existing = script;
+            if (script && fs::EqualsIgnoreCase(script->Path(), editor.Path())) {
+                existing = true;
                 break;
             }
         }
         if (existing) {
             std::string reloadError;
-            if (engine_.ReloadScript(editorPath_, reloadError)) {
-                if (!silent) Print("Reloaded script " + editorRelative_, ConsoleLevel::Success);
-                SetEditorStatus("Saved and reloaded " + editorRelative_, ConsoleLevel::Success);
+            if (engine_.ReloadScript(editor.Path(), reloadError)) {
+                if (!silent) Print("Reloaded script " + editor.RelativePath(), ConsoleLevel::Success);
+                editor.ClearError();
             } else {
                 if (!silent) Print("reload failed: " + reloadError, ConsoleLevel::Error);
-                SetEditorStatus("Reload failed: " + reloadError, ConsoleLevel::Error);
+                editor.SetExternalError(reloadError);
                 return false;
             }
         } else {
-            LuaScript* loaded = engine_.LoadScript(editorPath_);
+            LuaScript* loaded = engine_.LoadScript(editor.Path());
             if (loaded) {
-                if (!silent) Print("Loaded new script " + loaded->Name(), ConsoleLevel::Success);
-                SetEditorStatus("Saved and loaded " + editorRelative_, ConsoleLevel::Success);
+                if (!silent) Print("Loaded script " + loaded->Name(), ConsoleLevel::Success);
+                editor.ClearError();
             } else {
-                if (!silent) Print("load failed: " + editorRelative_, ConsoleLevel::Error);
-                SetEditorStatus("Load failed: " + editorRelative_, ConsoleLevel::Error);
+                if (!silent) Print("load failed: " + editor.RelativePath(), ConsoleLevel::Error);
+                editor.SetExternalError("failed to load script");
                 return false;
             }
         }
     }
     return true;
+}
+
+bool Console::SaveEditor(bool reloadScript, bool silent)
+{
+    CodeEditor* editor = ActiveEditor();
+    if (!editor) {
+        if (!silent) Print("editor: no file open", ConsoleLevel::Warning);
+        return false;
+    }
+    return SaveEditorObject(*editor, reloadScript, silent);
+}
+
+void Console::CloseEditorTab(int index)
+{
+    if (index < 0 || index >= static_cast<int>(editors_.size())) return;
+    std::string name = editors_[static_cast<size_t>(index)]->RelativePath();
+    editors_[static_cast<size_t>(index)]->RemoveDraft();
+    editors_.erase(editors_.begin() + index);
+    if (editors_.empty()) activeEditor_ = -1;
+    else {
+        if (index <= activeEditor_) --activeEditor_;
+        activeEditor_ = std::clamp(activeEditor_, 0, static_cast<int>(editors_.size()) - 1);
+        editors_[static_cast<size_t>(activeEditor_)]->Focus();
+    }
+    editorTabRequest_ = activeEditor_;
+    Print("Closed editor tab " + name, ConsoleLevel::Info);
+}
+
+void Console::RequestCloseEditorTab(int index)
+{
+    if (index < 0 || index >= static_cast<int>(editors_.size())) return;
+    if (editors_[static_cast<size_t>(index)]->IsDirty()) {
+        confirmAction_ = ConfirmAction::CloseEditorTab;
+        confirmEditorIndex_ = index;
+        confirmPopupRequested_ = true;
+        return;
+    }
+    CloseEditorTab(index);
+}
+
+void Console::RequestReloadFromDisk(int index)
+{
+    if (index < 0 || index >= static_cast<int>(editors_.size())) return;
+    if (editors_[static_cast<size_t>(index)]->IsDirty()) {
+        confirmAction_ = ConfirmAction::ReloadFromDisk;
+        confirmEditorIndex_ = index;
+        confirmPopupRequested_ = true;
+        return;
+    }
+    DoReloadFromDisk(index);
+}
+
+void Console::DoReloadFromDisk(int index)
+{
+    if (index < 0 || index >= static_cast<int>(editors_.size())) return;
+    CodeEditor& editor = *editors_[static_cast<size_t>(index)];
+    std::string content;
+    std::string error;
+    if (!fs::ReadTextFile(editor.Path(), content, error)) {
+        Print("reload failed: " + error, ConsoleLevel::Error);
+        return;
+    }
+    bool crlf = content.find("\r\n") != std::string::npos;
+    editor.ReloadFromDisk(content, crlf);
+    editor.ValidateSyntax();
+    Print("Reloaded " + editor.RelativePath() + " from disk", ConsoleLevel::Info);
+    if (editor.HasError()) {
+        Print("Syntax error on line " + std::to_string(editor.ErrorLine()) + ": " + editor.ErrorMessage(),
+              ConsoleLevel::Error);
+    }
+    filesDirty_ = true;
 }
 
 void Console::RenderScriptsTab()
@@ -1654,9 +1832,279 @@ void Console::RenderNewScriptModal()
     (void)open;
 }
 
+void Console::RenderFindBar(CodeEditor& editor)
+{
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(6.0f, 6.0f));
+    ImGui::SetNextItemWidth(260.0f);
+    if (findFocus_) {
+        ImGui::SetKeyboardFocusHere();
+        findFocus_ = false;
+    }
+    bool enter = ImGui::InputTextWithHint("##find_query", "Find...", findInput_, sizeof(findInput_),
+                                          ImGuiInputTextFlags_EnterReturnsTrue);
+    editor.SetSearch(findInput_, findCaseSensitive_);
+    ImGui::SameLine();
+    ImGui::Checkbox("Aa", &findCaseSensitive_);
+    ImGui::SameLine();
+    if (AccentButton("Prev")) editor.FindPrev();
+    ImGui::SameLine();
+    if (AccentButton("Next") || enter) {
+        if (enter && ImGui::GetIO().KeyShift) editor.FindPrev();
+        else editor.FindNext();
+    }
+    ImGui::SameLine();
+    if (AccentButton("Replace...")) replaceVisible_ = !replaceVisible_;
+    ImGui::SameLine();
+    if (AccentButton("Close")) {
+        findVisible_ = false;
+        replaceVisible_ = false;
+        findFocus_ = false;
+        editor.SetSearch("", false);
+    }
+
+    int count = editor.SearchMatchCount();
+    int index = editor.SearchIndex();
+    char status[64] = {};
+    if (findInput_[0] == '\0') std::snprintf(status, sizeof(status), " ");
+    else if (count == 0) std::snprintf(status, sizeof(status), "No matches");
+    else if (index >= 0) std::snprintf(status, sizeof(status), "%d / %d", index + 1, count);
+    else std::snprintf(status, sizeof(status), "%d matches", count);
+    ImGui::SameLine();
+    ImGui::PushStyleColor(ImGuiCol_Text, Col(count == 0 && findInput_[0] ? kColRed : kColDim));
+    ImGui::TextUnformatted(status);
+    ImGui::PopStyleColor();
+
+    if (replaceVisible_) {
+        ImGui::SetNextItemWidth(260.0f);
+        bool replaceEnter = ImGui::InputTextWithHint("##replace_query", "Replace with...", replaceInput_,
+                                                     sizeof(replaceInput_), ImGuiInputTextFlags_EnterReturnsTrue);
+        ImGui::SameLine();
+        if (AccentButton("Replace") || replaceEnter) {
+            editor.ReplaceCurrent(replaceInput_);
+        }
+        ImGui::SameLine();
+        if (AccentButton("Replace All")) {
+            int replaced = editor.ReplaceAll(replaceInput_);
+            Print("Replaced " + std::to_string(replaced) + " occurrence(s)", ConsoleLevel::Info);
+        }
+    }
+    ImGui::PopStyleVar();
+}
+
+void Console::RenderEditorDiagnostics(CodeEditor& editor)
+{
+    if (!editor.HasError()) return;
+    std::string message = editor.ErrorMessage();
+    int line = editor.ErrorLine();
+    std::string full = line > 0
+        ? ("Syntax error on line " + std::to_string(line) + ": " + message)
+        : ("Error: " + message);
+    float availW = ImGui::GetContentRegionAvail().x;
+    float textW = std::max(availW - 24.0f, 80.0f);
+    float textH = ImGui::CalcTextSize(full.c_str(), nullptr, false, textW).y;
+    float boxH = textH + 16.0f;
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(10.0f, 7.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 8.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_ChildBorderSize, 1.0f);
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, Col(kColRed, 0.08f));
+    ImGui::PushStyleColor(ImGuiCol_Border, Col(kColRed, 0.60f));
+    if (ImGui::BeginChild("##editor_diagnostics", ImVec2(0.0f, boxH),
+                          ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding,
+                          ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
+        ImGui::PushStyleColor(ImGuiCol_Text, Col(kColRed));
+        ImGui::PushTextWrapPos(0.0f);
+        ImGui::TextUnformatted(full.c_str());
+        ImGui::PopTextWrapPos();
+        ImGui::PopStyleColor();
+        if (ImGui::IsWindowHovered() && ImGui::IsMouseClicked(ImGuiMouseButton_Left) && line > 0) {
+            editor.GoToLine(line);
+        }
+    }
+    ImGui::EndChild();
+    ImGui::PopStyleColor(2);
+    ImGui::PopStyleVar(3);
+    ImGui::Dummy(ImVec2(0.0f, 4.0f));
+}
+
+void Console::RenderGotoModal()
+{
+    if (gotoModalRequested_) {
+        ImGui::OpenPopup("Go to line##goto_modal");
+        gotoModalRequested_ = false;
+        gotoFocus_ = true;
+    }
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(18.0f, 18.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 14.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 1.0f);
+    ImGui::PushStyleColor(ImGuiCol_PopupBg, Col(kColPane, 0.99f));
+    ImGui::PushStyleColor(ImGuiCol_Border, Col(kColLine));
+    ImGui::SetNextWindowSizeConstraints(ImVec2(340.0f, 0.0f), ImVec2(340.0f, FLT_MAX));
+    bool open = true;
+    if (ImGui::BeginPopupModal("Go to line##goto_modal", &open,
+                               ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
+                               ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::PushFont(nullptr, 15.0f);
+        ImGui::TextUnformatted("Go to line");
+        ImGui::PopFont();
+        ImGui::Dummy(ImVec2(0.0f, 8.0f));
+        if (gotoFocus_) {
+            ImGui::SetKeyboardFocusHere();
+            gotoFocus_ = false;
+        }
+        ImGui::SetNextItemWidth(-FLT_MIN);
+        bool enter = ImGui::InputTextWithHint("##goto_input", "Line number", gotoInput_, sizeof(gotoInput_),
+                                              ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_CharsDecimal);
+        ImGui::Dummy(ImVec2(0.0f, 10.0f));
+        auto go = [&]() {
+            int line = std::atoi(gotoInput_);
+            if (CodeEditor* editor = ActiveEditor()) {
+                if (line >= 1 && line <= editor->LineCount()) {
+                    editor->GoToLine(line);
+                    ImGui::CloseCurrentPopup();
+                } else {
+                    Print("goto: line out of range (1.." + std::to_string(editor->LineCount()) + ")",
+                          ConsoleLevel::Warning);
+                }
+            }
+        };
+        float goW = ButtonTextWidth("Go");
+        float cancelW = ButtonTextWidth("Cancel");
+        ImGui::SameLine(std::max(ImGui::GetCursorPosX(),
+                                 ImGui::GetWindowWidth() - 18.0f - cancelW - 8.0f - goW));
+        if (AccentButton("Cancel")) ImGui::CloseCurrentPopup();
+        ImGui::SameLine();
+        if (AccentButton("Go", true) || enter) go();
+        ImGui::EndPopup();
+    }
+    ImGui::PopStyleColor(2);
+    ImGui::PopStyleVar(3);
+    (void)open;
+}
+
+void Console::RenderConfirmModal()
+{
+    if (confirmPopupRequested_) {
+        ImGui::OpenPopup("Unsaved changes##confirm_modal");
+        confirmPopupRequested_ = false;
+    }
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(18.0f, 18.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 14.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 1.0f);
+    ImGui::PushStyleColor(ImGuiCol_PopupBg, Col(kColPane, 0.99f));
+    ImGui::PushStyleColor(ImGuiCol_Border, Col(kColLine));
+    ImGui::SetNextWindowSizeConstraints(ImVec2(460.0f, 0.0f), ImVec2(460.0f, FLT_MAX));
+    bool open = true;
+    if (ImGui::BeginPopupModal("Unsaved changes##confirm_modal", &open,
+                               ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
+                               ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::PushFont(nullptr, 15.0f);
+        ImGui::TextUnformatted("Unsaved changes");
+        ImGui::PopFont();
+        ImGui::Dummy(ImVec2(0.0f, 8.0f));
+        auto cancel = [&]() {
+            confirmAction_ = ConfirmAction::None;
+            confirmEditorIndex_ = -1;
+            ImGui::CloseCurrentPopup();
+        };
+        if (confirmAction_ == ConfirmAction::CloseConsole) {
+            ImGui::TextWrapped("You have unsaved changes. Save them before closing the console?");
+            ImGui::Spacing();
+            for (const auto& editor : editors_) {
+                if (editor && editor->IsDirty()) {
+                    ImGui::Bullet();
+                    ImGui::SameLine();
+                    ImGui::TextUnformatted(editor->RelativePath().c_str());
+                }
+            }
+            ImGui::Dummy(ImVec2(0.0f, 10.0f));
+            float w1 = ButtonTextWidth("Save all & close");
+            float w2 = ButtonTextWidth("Discard & close");
+            float w3 = ButtonTextWidth("Cancel");
+            ImGui::SameLine(std::max(ImGui::GetCursorPosX(),
+                                     ImGui::GetWindowWidth() - 18.0f - w1 - 8.0f - w2 - 8.0f - w3));
+            if (AccentButton("Save all & close", true)) {
+                bool allOk = true;
+                for (auto& editor : editors_) {
+                    if (editor && editor->IsDirty()) {
+                        if (!SaveEditorObject(*editor, false, true)) { allOk = false; break; }
+                    }
+                }
+                if (allOk) {
+                    Close();
+                    cancel();
+                }
+            }
+            ImGui::SameLine(0.0f, 8.0f);
+            if (DangerButton("Discard & close")) {
+                for (auto& editor : editors_) if (editor && editor->IsDirty()) editor->DiscardChanges();
+                Close();
+                cancel();
+            }
+            ImGui::SameLine(0.0f, 8.0f);
+            if (AccentButton("Cancel")) cancel();
+        } else if (confirmAction_ == ConfirmAction::CloseEditorTab &&
+                   confirmEditorIndex_ >= 0 &&
+                   confirmEditorIndex_ < static_cast<int>(editors_.size())) {
+            CodeEditor& editor = *editors_[static_cast<size_t>(confirmEditorIndex_)];
+            ImGui::TextWrapped("Save changes to %s before closing?", editor.RelativePath().c_str());
+            ImGui::Dummy(ImVec2(0.0f, 10.0f));
+            float w1 = ButtonTextWidth("Save & close");
+            float w2 = ButtonTextWidth("Discard");
+            float w3 = ButtonTextWidth("Cancel");
+            ImGui::SameLine(std::max(ImGui::GetCursorPosX(),
+                                     ImGui::GetWindowWidth() - 18.0f - w1 - 8.0f - w2 - 8.0f - w3));
+            if (AccentButton("Save & close", true)) {
+                int index = confirmEditorIndex_;
+                if (SaveEditorObject(editor, false, false)) {
+                    CloseEditorTab(index);
+                    cancel();
+                }
+            }
+            ImGui::SameLine(0.0f, 8.0f);
+            if (DangerButton("Discard")) {
+                int index = confirmEditorIndex_;
+                CloseEditorTab(index);
+                cancel();
+            }
+            ImGui::SameLine(0.0f, 8.0f);
+            if (AccentButton("Cancel")) cancel();
+        } else if (confirmAction_ == ConfirmAction::ReloadFromDisk &&
+                   confirmEditorIndex_ >= 0 &&
+                   confirmEditorIndex_ < static_cast<int>(editors_.size())) {
+            CodeEditor& editor = *editors_[static_cast<size_t>(confirmEditorIndex_)];
+            ImGui::TextWrapped("Discard unsaved changes in %s and reload from disk?",
+                               editor.RelativePath().c_str());
+            ImGui::Dummy(ImVec2(0.0f, 10.0f));
+            float w1 = ButtonTextWidth("Reload");
+            float w2 = ButtonTextWidth("Cancel");
+            ImGui::SameLine(std::max(ImGui::GetCursorPosX(),
+                                     ImGui::GetWindowWidth() - 18.0f - w2 - 8.0f - w1));
+            if (AccentButton("Cancel")) cancel();
+            ImGui::SameLine(0.0f, 8.0f);
+            if (DangerButton("Reload")) {
+                int index = confirmEditorIndex_;
+                confirmAction_ = ConfirmAction::None;
+                confirmEditorIndex_ = -1;
+                ImGui::CloseCurrentPopup();
+                DoReloadFromDisk(index);
+            }
+        } else {
+            cancel();
+        }
+        ImGui::EndPopup();
+    }
+    ImGui::PopStyleColor(2);
+    ImGui::PopStyleVar(3);
+    (void)open;
+}
+
 void Console::RenderEditorTab()
 {
-    if (editorPath_.empty()) {
+    uint64_t now = GetTickCount64();
+    for (auto& editor : editors_) if (editor) editor->Tick();
+    if (now - lastDraftSaveTick_ > 1200) SaveAllDrafts();
+
+    if (editors_.empty()) {
         float availW = ImGui::GetContentRegionAvail().x;
         float availH = ImGui::GetContentRegionAvail().y;
         float blockH = 92.0f;
@@ -1672,111 +2120,114 @@ void Console::RenderEditorTab()
         return;
     }
 
-    ImGui::Dummy(ImVec2(0.0f, 6.0f));
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted(("scripts/" + editorRelative_).c_str());
-    ImGui::SameLine();
-    float pillW = 0.0f;
-    const char* pillText = editorDirty_ ? "modified" : "saved";
-    ImVec2 pillPos = ImGui::GetCursorScreenPos();
-    pillPos.y += 3.0f;
-    DrawPill(ImGui::GetWindowDrawList(), pillPos, pillText,
-             editorDirty_ ? kColAmber : kColDim, pillW);
+    const bool modalOpen = ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel);
+    if (!modalOpen) {
+        if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_F)) {
+            findVisible_ = true;
+            findFocus_ = true;
+        }
+        if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_H)) {
+            findVisible_ = true;
+            replaceVisible_ = true;
+            findFocus_ = true;
+        }
+        if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_G)) {
+            gotoModalRequested_ = true;
+            gotoFocus_ = true;
+            gotoInput_[0] = '\0';
+        }
+        if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_S)) SaveEditor(false);
+        if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_Enter)) SaveEditor(true);
+        if (findVisible_ && ImGui::IsKeyPressed(ImGuiKey_Escape, false) &&
+            !ImGui::IsAnyItemActive()) {
+            findVisible_ = false;
+            replaceVisible_ = false;
+            if (CodeEditor* editor = ActiveEditor()) editor->SetSearch("", false);
+        }
+    }
 
-    float buttonsWidth = ButtonTextWidth("Save") + 8.0f + ButtonTextWidth("Save & Reload") + 8.0f +
-                         ButtonTextWidth("Reload from disk") + 8.0f + ButtonTextWidth("Close");
-    float targetX = ImGui::GetWindowWidth() - 24.0f - buttonsWidth;
-    ImGui::SameLine(std::max(ImGui::GetCursorPosX(), targetX));
+    int pendingClose = -1;
+    if (ImGui::BeginTabBar("##editor_file_tabs", ImGuiTabBarFlags_AutoSelectNewTabs |
+                          ImGuiTabBarFlags_FittingPolicyScroll |
+                          ImGuiTabBarFlags_NoCloseWithMiddleMouseButton)) {
+        for (int i = 0; i < static_cast<int>(editors_.size()); ++i) {
+            CodeEditor& ed = *editors_[static_cast<size_t>(i)];
+            std::string label = ed.FileName();
+            if (ed.IsDirty()) label += " *";
+            label += "###" + ed.RelativePath();
+            bool tabOpen = true;
+            ImGuiTabItemFlags flags = (editorTabRequest_ == i) ? ImGuiTabItemFlags_SetSelected : 0;
+            if (ImGui::BeginTabItem(label.c_str(), &tabOpen, flags)) {
+                activeEditor_ = i;
+                ImGui::EndTabItem();
+            }
+            if (!tabOpen && pendingClose < 0) pendingClose = i;
+        }
+        ImGui::EndTabBar();
+    }
+    if (editorTabRequest_ >= 0) editorTabRequest_ = -1;
+    if (pendingClose >= 0) RequestCloseEditorTab(pendingClose);
+    if (activeEditor_ < 0 || activeEditor_ >= static_cast<int>(editors_.size())) activeEditor_ = 0;
+    CodeEditor* editor = ActiveEditor();
+    if (!editor) return;
+
+    if (editor->RequestFind()) { findVisible_ = true; findFocus_ = true; }
+    if (editor->RequestReplace()) { findVisible_ = true; replaceVisible_ = true; findFocus_ = true; }
+    if (editor->RequestGoto()) { gotoModalRequested_ = true; gotoFocus_ = true; gotoInput_[0] = '\0'; }
+
+    ImGui::Dummy(ImVec2(0.0f, 4.0f));
+    const float rowStartY = ImGui::GetCursorScreenPos().y;
+    const float contentRight = ImGui::GetWindowWidth() - ImGui::GetStyle().WindowPadding.x;
+    ImGui::AlignTextToFramePadding();
+    std::string pathText = "scripts/" + editor->RelativePath();
+    ImGui::TextUnformatted(pathText.c_str());
+    ImGui::SameLine(0.0f, 10.0f);
+    float pillHeight = ImGui::GetTextLineHeight() + 7.0f;
+    ImVec2 pillPos = ImGui::GetCursorScreenPos();
+    pillPos.y = rowStartY + (ImGui::GetFrameHeight() - pillHeight) * 0.5f;
+    float pillW = 0.0f;
+    DrawFileStatePill(ImGui::GetWindowDrawList(), pillPos, editor->IsDirty(), pillW);
+
+    const float wSave = ButtonTextWidth("Save");
+    const float wSaveReload = ButtonTextWidth("Save & Reload");
+    const float wReload = ButtonTextWidth("Reload from disk");
+    const float wClose = ButtonTextWidth("Close");
+    const float totalButtons = wSave + 8.0f + wSaveReload + 8.0f + wReload + 8.0f + wClose;
+    float targetX = std::max(ImGui::GetCursorPosX() + pillW + 12.0f, contentRight - totalButtons);
+    ImGui::SameLine(targetX);
+    if (!editor->IsDirty()) ImGui::BeginDisabled();
     if (AccentButton("Save", true)) SaveEditor(false);
-    ImGui::SameLine();
+    if (!editor->IsDirty()) ImGui::EndDisabled();
+    ImGui::SameLine(0.0f, 8.0f);
     if (AccentButton("Save & Reload")) SaveEditor(true);
-    ImGui::SameLine();
-    if (AccentButton("Reload from disk")) {
-        std::string path = editorPath_;
-        if (OpenEditorInternal(path)) Print("Reloaded " + editorRelative_ + " from disk", ConsoleLevel::Info);
+    ImGui::SameLine(0.0f, 8.0f);
+    if (DangerButton("Reload from disk")) RequestReloadFromDisk(activeEditor_);
+    ImGui::SameLine(0.0f, 8.0f);
+    if (DangerButton("Close")) RequestCloseEditorTab(activeEditor_);
+
+    if (findVisible_) {
+        ImGui::Dummy(ImVec2(0.0f, 2.0f));
+        RenderFindBar(*editor);
     }
-    ImGui::SameLine();
-    if (AccentButton("Close")) {
-        if (editorDirty_) Print("Editor closed with unsaved changes (not saved): " + editorRelative_, ConsoleLevel::Warning);
-        editorPath_.clear();
-        editorRelative_.clear();
-        editorSaved_.clear();
-        editorBuffer_.clear();
-        editorDirty_ = false;
-        editorStatus_.clear();
-    }
+    RenderEditorDiagnostics(*editor);
+
+    float bottomH = ImGui::GetTextLineHeightWithSpacing() + 2.0f;
+    float availH = ImGui::GetContentRegionAvail().y;
+    ImVec2 editorSize(ImGui::GetContentRegionAvail().x, std::max(availH - bottomH, 100.0f));
+    editor->Render(editorSize);
 
     ImGui::Dummy(ImVec2(0.0f, 2.0f));
-    if (!editorStatus_.empty()) {
-        ImGui::PushStyleColor(ImGuiCol_Text, Col(editorStatusLevel_ == ConsoleLevel::Success ? kColTeal :
-                                                 (editorStatusLevel_ == ConsoleLevel::Error ? kColRed : kColDim)));
-        ImGui::TextUnformatted(editorStatus_.c_str());
-        ImGui::PopStyleColor();
-    } else {
-        ImGui::Dummy(ImVec2(0.0f, ImGui::GetTextLineHeight()));
-    }
-
-    if (ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows)) {
-        if (ImGui::GetIO().KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_S, false)) SaveEditor(false);
-        if (ImGui::GetIO().KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_Enter, false)) SaveEditor(true);
-    }
-
-    float outerHeight = ImGui::GetContentRegionAvail().y;
-    if (outerHeight < 80.0f) outerHeight = 80.0f;
-
-    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 12.0f);
-    ImGui::PushStyleVar(ImGuiStyleVar_ChildBorderSize, 1.0f);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
-    ImGui::PushStyleColor(ImGuiCol_ChildBg, Col(kColBg));
-    ImGui::PushStyleColor(ImGuiCol_Border, Col(kColLine));
-    if (ImGui::BeginChild("##editor_scroll", ImVec2(0.0f, outerHeight), ImGuiChildFlags_Borders,
-                          ImGuiWindowFlags_HorizontalScrollbar)) {
-        ImDrawList* dl = ImGui::GetWindowDrawList();
-        ImGui::PushFont(nullptr, 14.0f);
-        float lineH = ImGui::GetFontSize();
-        const char* bufferText = editorBuffer_.data();
-        int lineCount = 1;
-        for (const char* c = bufferText; *c; ++c) if (*c == '\n') ++lineCount;
-        float contentH = std::max(lineCount * lineH + 24.0f, outerHeight - 4.0f);
-        float contentW = ImGui::GetContentRegionAvail().x;
-        ImVec2 origin = ImGui::GetCursorScreenPos();
-        const float gutterW = 48.0f;
-
-        dl->AddRectFilled(origin, ImVec2(origin.x + gutterW, origin.y + contentH), U32(kColPane));
-        dl->AddLine(ImVec2(origin.x + gutterW, origin.y), ImVec2(origin.x + gutterW, origin.y + contentH),
-                    U32(kColLine), 1.0f);
-        char number[16];
-        for (int i = 0; i < lineCount; ++i) {
-            std::snprintf(number, sizeof(number), "%d", i + 1);
-            float nw = ImGui::CalcTextSize(number).x;
-            dl->AddText(ImVec2(origin.x + gutterW - 10.0f - nw, origin.y + 12.0f + i * lineH),
-                        U32(kColMuted), number);
-        }
-
-        ImGui::SetCursorScreenPos(ImVec2(origin.x + gutterW, origin.y));
-        if (editorFocus_) {
-            ImGui::SetKeyboardFocusHere();
-            editorFocus_ = false;
-        }
-        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(12.0f, 12.0f));
-        ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0.0f);
-        ImGui::PushStyleColor(ImGuiCol_FrameBg, Col(kColBg, 0.0f));
-        ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, Col(kColBg, 0.0f));
-        ImGui::PushStyleColor(ImGuiCol_FrameBgActive, Col(kColBg, 0.0f));
-        bool edited = ImGui::InputTextMultiline("##script_editor", editorBuffer_.data(),
-                                                editorBuffer_.size(),
-                                                ImVec2(std::max(contentW - gutterW, 80.0f), contentH),
-                                                ImGuiInputTextFlags_AllowTabInput);
-        ImGui::PopStyleColor(3);
-        ImGui::PopStyleVar(2);
-        if (edited) {
-            editorDirty_ = std::strcmp(editorBuffer_.data(), editorSaved_.c_str()) != 0;
-        }
-        ImGui::PopFont();
-    }
-    ImGui::EndChild();
-    ImGui::PopStyleColor(2);
-    ImGui::PopStyleVar(3);
+    char info[256];
+    std::snprintf(info, sizeof(info), "Ln %d, Col %d   Sel %d   Spaces: 4   %s   Lua",
+                  editor->CursorLine() + 1, editor->CursorCol() + 1,
+                  editor->SelectionLength(), editor->IsCrlf() ? "CRLF" : "LF");
+    ImGui::TextDisabled("%s", info);
+    const char* syntaxText = editor->HasError() ? "Syntax error" : "Syntax OK";
+    float syntaxW = ImGui::CalcTextSize(syntaxText).x;
+    ImGui::SameLine(std::max(ImGui::GetCursorPosX(), contentRight - syntaxW));
+    ImGui::PushStyleColor(ImGuiCol_Text, Col(editor->HasError() ? kColRed : kColTeal));
+    ImGui::TextUnformatted(syntaxText);
+    ImGui::PopStyleColor();
 }
 
 void Console::RenderStatusBar()
@@ -1794,9 +2245,18 @@ void Console::RenderStatusBar()
     const ImU32 dim = U32(kColDim);
 
     char text[128];
-    std::snprintf(text, sizeof(text), "LuaJIT %s", LUAJIT_VERSION);
+    std::snprintf(text, sizeof(text), "%s", LUAJIT_VERSION);
     draw->AddText(p, dim, text);
     p.x += ImGui::CalcTextSize(text).x + 20.0f;
+
+    if (activeTab_ == 2) {
+        if (const CodeEditor* active = ActiveEditor()) {
+            std::snprintf(text, sizeof(text), "Ln %d, Col %d",
+                          active->CursorLine() + 1, active->CursorCol() + 1);
+            draw->AddText(p, dim, text);
+            p.x += ImGui::CalcTextSize(text).x + 20.0f;
+        }
+    }
 
     int paused = 0;
     std::vector<LuaScript*> scripts = engine_.GetScripts();

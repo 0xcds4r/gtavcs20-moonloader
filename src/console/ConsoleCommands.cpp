@@ -689,11 +689,11 @@ void RegisterGeneralCommands(Console& console)
             c.Print(text);
         });
     console.RegisterCommand("close", "", "Close the console (same as F1)", "General",
-        [](Console& c, const Console::Args&) { c.Close(); });
+        [](Console& c, const Console::Args&) { c.RequestCloseConsole(); });
     console.RegisterCommand("version", "", "Show MoonLoader, LuaJIT and ImGui versions", "General",
         [](Console& c, const Console::Args&) {
             c.Print("MoonLoader for GTA Vice City Stories 20th Anniversary Edition");
-            c.Print("  MoonLoader: 1.3.4");
+            c.Print("  MoonLoader: 1.4.0");
             c.Print("  LuaJIT: " + std::string(LUAJIT_VERSION) + " (JIT + FFI)");
             c.Print("  Dear ImGui: " + std::string(IMGUI_VERSION));
             c.Print("  Loader API: v3");

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "console/CodeEditor.hpp"
 #include "core/FileSystem.hpp"
 #include "core/GamePaths.hpp"
 #include "core/Logger.hpp"
@@ -87,7 +88,9 @@ public:
     void Open();
     void Close();
     void Toggle();
+    void RequestCloseConsole();
     bool IsOpen() const { return open_; }
+    bool HasDirtyEditors() const;
     void SelectTab(int tab);
     void OpenEditor(const std::string& pathOrQuery);
     bool SaveEditor(bool reloadScript, bool silent = false);
@@ -125,7 +128,19 @@ private:
     bool MatchesFilter(const std::string& text, const std::string& filter) const;
     LuaScript* FindScriptByQuery(const std::string& query) const;
     bool OpenEditorInternal(const std::string& fullPath);
-    void SetEditorStatus(const std::string& status, ConsoleLevel level);
+    CodeEditor* ActiveEditor();
+    const CodeEditor* ActiveEditor() const;
+    bool SaveEditorObject(CodeEditor& editor, bool reloadScript, bool silent);
+    void SaveAllDrafts();
+    void CloseEditorTab(int index);
+    void RequestCloseEditorTab(int index);
+    void RequestReloadFromDisk(int index);
+    void DoReloadFromDisk(int index);
+    void RenderFindBar(CodeEditor& editor);
+    void RenderEditorDiagnostics(CodeEditor& editor);
+    void RenderGotoModal();
+    void RenderConfirmModal();
+    std::string DraftPathFor(const std::string& fullPath) const;
     std::string RelativePathFor(const std::string& fullPath) const;
 
     Logger& logger_;
@@ -171,16 +186,30 @@ private:
     bool newScriptModal_ = false;
     char newScriptName_[256] = {};
 
-    std::string editorPath_;
-    std::string editorRelative_;
-    std::string editorSaved_;
-    std::vector<char> editorBuffer_;
-    bool editorDirty_ = false;
-    bool editorCrlf_ = false;
-    bool editorFocus_ = false;
+    std::vector<std::unique_ptr<CodeEditor>> editors_;
+    int activeEditor_ = -1;
+    int editorTabRequest_ = -1;
+    std::string draftsDir_;
+    uint64_t lastDraftSaveTick_ = 0;
+
+    bool findVisible_ = false;
+    bool replaceVisible_ = false;
+    bool findFocus_ = false;
+    bool findCaseSensitive_ = false;
+    char findInput_[256] = {};
+    char replaceInput_[256] = {};
+    std::string findStatus_;
+
+    bool gotoModalRequested_ = false;
+    bool gotoFocus_ = false;
+    char gotoInput_[32] = {};
+
+    enum class ConfirmAction { None, CloseConsole, CloseEditorTab, ReloadFromDisk };
+    ConfirmAction confirmAction_ = ConfirmAction::None;
+    int confirmEditorIndex_ = -1;
+    bool confirmPopupRequested_ = false;
+
     std::string lastRawLine_;
-    std::string editorStatus_;
-    ConsoleLevel editorStatusLevel_ = ConsoleLevel::Info;
 
     float lastFps_ = 0.0f;
 };
