@@ -32,7 +32,7 @@ namespace moonloader {
 
 namespace {
 
-constexpr const char* kBridgeVersion = "1.5.21";
+constexpr const char* kBridgeVersion = "1.5.22";
 constexpr uint16_t kDefaultPort = 38765;
 constexpr size_t kMaxBodySize = 4 * 1024 * 1024;
 
@@ -922,10 +922,10 @@ void AiBridge::HandleClient(uintptr_t clientRaw)
             for (LuaScript* script : engine_.GetScripts()) {
                 if (script && fs::EqualsIgnoreCase(script->Path(), full)) { wasLoaded = true; break; }
             }
-            if (wasLoaded) {
-                UnloadAllByPath(engine_, full);
+            if (wasLoaded) UnloadAllByPath(engine_, full);
+            if (fs::Exists(full) && !fs::IsDirectory(full)) {
                 reloaded = engine_.LoadScript(full) != nullptr;
-                if (!reloaded) reloadError = "failed to reload " + rel + " (see log)";
+                if (!reloaded) reloadError = "failed to load " + rel + " (syntax error? see log)";
             }
         }
         std::ostringstream out;
