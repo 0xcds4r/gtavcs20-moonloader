@@ -633,32 +633,37 @@ void Console::RenderWindow()
     dl->AddRectFilledMultiColor(ImVec2(winPos.x + winSize.x * 0.55f, winPos.y), ImVec2(winPos.x + winSize.x, winPos.y + 3.0f),
                                 U32(kColAmber), U32(kColTeal), U32(kColTeal), U32(kColAmber));
 
-    const float headerHeight = 42.0f;
+    const float headerHeight = 46.0f;
     const float statusHeight = 30.0f;
     const float bodyY = 3.0f + headerHeight;
 
     ImGui::SetCursorPos(ImVec2(0.0f, 3.0f));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(18.0f, 10.0f));
-    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(8.0f, 0.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0.0f, 0.0f));
     ImGui::PushStyleColor(ImGuiCol_ChildBg, Col(kColPane, 0.0f));
     ImGui::PushStyleVar(ImGuiStyleVar_ChildBorderSize, 0.0f);
     if (ImGui::BeginChild("##console_header", ImVec2(0.0f, headerHeight), ImGuiChildFlags_None,
                           ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
-        float lineH = ImGui::GetTextLineHeight();
-        ImVec2 cs = ImGui::GetCursorScreenPos();
-        float centerY = cs.y + lineH * 0.5f;
-        DrawMoon(dl, ImVec2(winPos.x + 18.0f + 8.0f, centerY), 8.0f, U32(kColAmber), U32(0x0f0b1b));
-        ImGui::Dummy(ImVec2(16.0f, lineH));
-        ImGui::SameLine(0.0f, 10.0f);
+        float centerY = winPos.y + 3.0f + headerHeight * 0.5f;
+        float textX = winPos.x + 18.0f;
+        DrawMoon(dl, ImVec2(textX + 8.0f, centerY), 8.0f, U32(kColAmber), U32(0x0f0b1b));
+        textX += 16.0f + 10.0f;
+
         ImGui::PushFont(nullptr, 14.0f);
+        float titleH = ImGui::GetFontSize();
+        ImGui::SetCursorScreenPos(ImVec2(textX, centerY - titleH * 0.5f - 1.0f));
         ImGui::TextUnformatted("MoonLoader");
+        float titleW = ImGui::CalcTextSize("MoonLoader").x;
         ImGui::PopFont();
-        ImGui::SameLine(0.0f, 10.0f);
+
         const char* crumb = activeTab_ == 0 ? "Console" : (activeTab_ == 1 ? "Scripts" : "Editor");
+        float crumbX = textX + titleW + 10.0f;
+        float crumbH = ImGui::GetFontSize();
+        ImGui::SetCursorScreenPos(ImVec2(crumbX, centerY - crumbH * 0.5f - 1.0f));
         ImGui::TextDisabled("%s", crumb);
 
         float rightEdge = winPos.x + winSize.x - 12.0f;
-        ImVec2 closePos(rightEdge - 28.0f, winPos.y + 3.0f + 7.0f);
+        ImVec2 closePos(rightEdge - 28.0f, centerY - 14.0f);
         ImGui::SetCursorScreenPos(closePos);
         ImGui::InvisibleButton("##console_close", ImVec2(28.0f, 28.0f));
         bool closeHovered = ImGui::IsItemHovered();
@@ -671,7 +676,7 @@ void Console::RenderWindow()
 
         float f1Width = KbdWidth("F1");
         float f1Height = ImGui::CalcTextSize("F1").y + 4.0f;
-        ImVec2 f1Pos(rightEdge - 28.0f - 10.0f - f1Width, winPos.y + 3.0f + (headerHeight - f1Height) * 0.5f);
+        ImVec2 f1Pos(rightEdge - 28.0f - 10.0f - f1Width, centerY - f1Height * 0.5f);
         DrawKbdAt(dl, f1Pos, "F1");
     }
     ImGui::EndChild();
