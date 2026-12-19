@@ -1262,9 +1262,24 @@ void CodeEditor::HandleMouse(bool hovered, const ImVec2& /*textOrigin*/, float t
     auto positionFromMouse = [&]() {
         int line = static_cast<int>(std::floor((mouse.y - textY) / lineHeight));
         line = std::clamp(line, 0, LineCount() - 1);
-        int col = static_cast<int>(std::round((mouse.x - textX) / std::max(charWidth, 1.0f)));
-        col = std::clamp(col, 0, LineLength(line));
-        return std::pair<int, int>(line, col);
+        int lineLen = LineLength(line);
+        float target = mouse.x - textX;
+        if (target <= 0.0f || lineLen == 0) return std::pair<int, int>(line, 0);
+        ImFont* font = ImGui::GetFont();
+        float fs = ImGui::GetFontSize();
+        const char* begin = text_.data() + lineStarts_[line];
+        int pos = 0;
+        float acc = 0.0f;
+        while (pos < lineLen) {
+            int globalPos = lineStarts_[line] + pos;
+            int nextGlobal = NextUtf8Pos(text_, globalPos);
+            int next = std::clamp(nextGlobal - lineStarts_[line], pos + 1, lineLen);
+            float w = font->CalcTextSizeA(fs, FLT_MAX, 0.0f, begin + pos, begin + next).x;
+            if (target < acc + w * 0.5f) break;
+            acc += w;
+            pos = next;
+        }
+        return std::pair<int, int>(line, std::clamp(pos, 0, lineLen));
     };
 
     if (hovered && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
@@ -1587,10 +1602,13 @@ void CodeEditor::Render(ImVec2 size)
                     if (ml > line) break;
                     if (ml < line) continue;
                     if (ml == line) {
-                        float x1 = textX + mc * charWidth;
-                        float x2 = (ml2 == line) ? textX + mc2 * charWidth : textX + LineLength(line) * charWidth;
+                        float x1 = textX + font->CalcTextSizeA(fs, FLT_MAX, 0.0f, lineBegin,
+                                                               lineBegin + std::clamp(mc, 0, LineLength(line))).x;
+                        int endCol = (ml2 == line) ? mc2 : LineLength(line);
+                        float x2 = textX + font->CalcTextSizeA(fs, FLT_MAX, 0.0f, lineBegin,
+                                                               lineBegin + std::clamp(endCol, 0, LineLength(line))).x;
                         float a = (searchIndex_ == mi) ? 0.32f : 0.16f;
-                        dl->AddRectFilled(ImVec2(x1, lineY), ImVec2(x2, lineY + lineHeight), U32(kColAmber, a));
+                        dl->AddRectFilled(ImVec2(x1, lineY), ImVec2(x2, lineY + fs + 1.0f), U32(kColAmber, a), 2.0f);
                     }
                 }
             }
@@ -1600,18 +1618,24 @@ void CodeEditor::Render(ImVec2 size)
                 int segStart = (line == selStartLine) ? selStartCol : 0;
                 int segEnd = (line == selEndLine) ? selEndCol : LineLength(line);
                 if (segEnd > segStart) {
-                    float x1 = textX + segStart * charWidth;
-                    float x2 = textX + segEnd * charWidth;
-                    dl->AddRectFilled(ImVec2(x1, lineY), ImVec2(x2, lineY + lineHeight), U32(kColBlue, 0.24f));
+                    int clampedStart = std::clamp(segStart, 0, LineLength(line));
+                    int clampedEnd = std::clamp(segEnd, 0, LineLength(line));
+                    float x1 = textX + font->CalcTextSizeA(fs, FLT_MAX, 0.0f, lineBegin,
+                                                           lineBegin + clampedStart).x;
+                    float x2 = textX + font->CalcTextSizeA(fs, FLT_MAX, 0.0f, lineBegin,
+                                                           lineBegin + clampedEnd).x;
+                    dl->AddRectFilled(ImVec2(x1, lineY), ImVec2(x2, lineY + fs + 1.0f), U32(kColBlue, 0.26f), 2.0f);
                 }
             }
 
             // Matched brackets / block keywords.
             for (const auto& mark : matchMarks) {
                 if (mark.line != line) continue;
-                float x1 = textX + mark.col * charWidth;
-                float x2 = textX + (mark.col + mark.length) * charWidth;
-                dl->AddRectFilled(ImVec2(x1 - 1.0f, lineY + 1.0f), ImVec2(x2 + 1.0f, lineY + lineHeight - 1.0f),
+                int c1 = std::clamp(mark.col, 0, LineLength(line));
+                int c2 = std::clamp(mark.col + mark.length, 0, LineLength(line));
+                float x1 = textX + font->CalcTextSizeA(fs, FLT_MAX, 0.0f, lineBegin, lineBegin + c1).x;
+                float x2 = textX + font->CalcTextSizeA(fs, FLT_MAX, 0.0f, lineBegin, lineBegin + c2).x;
+                dl->AddRectFilled(ImVec2(x1 - 1.0f, lineY - 0.5f), ImVec2(x2 + 1.0f, lineY + fs + 1.5f),
                                   U32(kColTeal, 0.22f), 3.0f);
             }
 
@@ -1641,7 +1665,9 @@ void CodeEditor::Render(ImVec2 size)
 
             // Current line caret.
             if (line == cursorLine_ && focused_) {
-                float caretX = textX + cursorCol_ * charWidth;
+                int clampedCursor = std::clamp(cursorCol_, 0, LineLength(line));
+                float caretX = textX + font->CalcTextSizeA(fs, FLT_MAX, 0.0f, lineBegin,
+                                                           lineBegin + clampedCursor).x;
                 dl->AddLine(ImVec2(caretX, lineY + 0.5f), ImVec2(caretX, lineY + fs),
                             U32(kColPink), 2.0f);
             }
@@ -1657,7 +1683,10 @@ void CodeEditor::Render(ImVec2 size)
                 boxW = std::max(boxW, w);
             }
             float boxH = completionCandidates_.size() * rowH + 8.0f;
-            float caretX = textX + cursorCol_ * charWidth + gutterWidth * 0.0f;
+            const char* caretLineBegin = text_.data() + lineStarts_[std::clamp(cursorLine_, 0, LineCount() - 1)];
+            int caretCol = std::clamp(cursorCol_, 0, LineLength(cursorLine_));
+            float caretX = textX + font->CalcTextSizeA(fs, FLT_MAX, 0.0f, caretLineBegin,
+                                                       caretLineBegin + caretCol).x;
             float caretY = textY + cursorLine_ * lineHeight + lineHeight + 2.0f;
             float boxX = std::clamp(caretX, windowPos.x + gutterWidth + 4.0f,
                                     std::max(windowPos.x + gutterWidth + 4.0f,
