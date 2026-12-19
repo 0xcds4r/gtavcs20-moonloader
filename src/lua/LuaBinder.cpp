@@ -2,6 +2,7 @@
 
 #include "core/SafePatch.hpp"
 #include "core/NativeHook.hpp"
+#include "core/WindowFocus.hpp"
 
 #include "LuaScript.hpp"
 #include "LuaThread.hpp"
@@ -298,6 +299,7 @@ void LuaBinder::Bind(ScriptEngine& engine, LuaScript& script)
     RegisterGlobal(state, "removeEventHandler", &LuaBinder::RemoveEventHandler, script);
     RegisterGlobal(state, "isKeyDown", &LuaBinder::IsKeyDown, script);
     RegisterGlobal(state, "isKeyPressed", &LuaBinder::IsKeyPressed, script);
+    RegisterGlobal(state, "isWindowFocused", &LuaBinder::IsWindowFocused, script);
     RegisterGlobal(state, "isMouseButtonDown", &LuaBinder::IsMouseButtonDown, script);
     RegisterGlobal(state, "isMouseButtonPressed", &LuaBinder::IsMouseButtonPressed, script);
     RegisterGlobal(state, "getMousePos", &LuaBinder::GetMousePos, script);
@@ -580,10 +582,16 @@ int LuaBinder::RemoveEventHandler(lua_State* state)
     return 0;
 }
 
+int LuaBinder::IsWindowFocused(lua_State* state)
+{
+    lua_pushboolean(state, IsOwnWindowFocused() ? 1 : 0);
+    return 1;
+}
+
 int LuaBinder::IsKeyDown(lua_State* state)
 {
     int key = static_cast<int>(luaL_checkinteger(state, 1));
-    lua_pushboolean(state, (GetAsyncKeyState(key) & 0x8000) != 0);
+    lua_pushboolean(state, IsOwnWindowFocused() && (GetAsyncKeyState(key) & 0x8000) != 0);
     return 1;
 }
 
@@ -592,6 +600,10 @@ int LuaBinder::IsKeyPressed(lua_State* state)
     static bool wasDown[256] = {};
     int key = static_cast<int>(luaL_checkinteger(state, 1));
     if (key < 0 || key > 255) {
+        lua_pushboolean(state, 0);
+        return 1;
+    }
+    if (!IsOwnWindowFocused()) {
         lua_pushboolean(state, 0);
         return 1;
     }
@@ -625,7 +637,7 @@ int ResolveMouseButton(lua_State* state, int index)
 int LuaBinder::IsMouseButtonDown(lua_State* state)
 {
     int vk = ResolveMouseButton(state, 1);
-    lua_pushboolean(state, vk != 0 && (GetAsyncKeyState(vk) & 0x8000) != 0);
+    lua_pushboolean(state, IsOwnWindowFocused() && vk != 0 && (GetAsyncKeyState(vk) & 0x8000) != 0);
     return 1;
 }
 
@@ -635,6 +647,10 @@ int LuaBinder::IsMouseButtonPressed(lua_State* state)
     int vk = ResolveMouseButton(state, 1);
     int slot = vk == VK_LBUTTON ? 0 : (vk == VK_RBUTTON ? 1 : (vk == VK_MBUTTON ? 2 : -1));
     if (slot < 0) {
+        lua_pushboolean(state, 0);
+        return 1;
+    }
+    if (!IsOwnWindowFocused()) {
         lua_pushboolean(state, 0);
         return 1;
     }

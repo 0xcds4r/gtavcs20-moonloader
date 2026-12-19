@@ -49,6 +49,7 @@ private:
     static int ReloadScripts(lua_State* state);
     static int AddEventHandler(lua_State* state);
     static int RemoveEventHandler(lua_State* state);
+    static int IsWindowFocused(lua_State* state);
     static int IsKeyDown(lua_State* state);
     static int IsKeyPressed(lua_State* state);
     static int IsMouseButtonDown(lua_State* state);

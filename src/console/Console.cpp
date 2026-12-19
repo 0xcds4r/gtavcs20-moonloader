@@ -1,4 +1,5 @@
 #include "core/SafePatch.hpp"
+#include "core/WindowFocus.hpp"
 #include "Console.hpp"
 #include "ai/AiBridge.hpp"
 
@@ -391,7 +392,7 @@ void Console::SelectTab(int tab)
 
 void Console::PollToggleKey()
 {
-    bool down = (GetAsyncKeyState(VK_F1) & 0x8000) != 0;
+    bool down = IsOwnWindowFocused() && (GetAsyncKeyState(VK_F1) & 0x8000) != 0;
     if (down && !prevF1Down_) Toggle();
     prevF1Down_ = down;
 }
