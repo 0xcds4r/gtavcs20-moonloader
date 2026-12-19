@@ -133,6 +133,8 @@ Available globally and through the `game`, `player`, `char` and `car` tables.
 
 ## SCM commands
 
+**[Searchable reference for all 1314 SCM commands →](../scm/)**
+
 All 1314 VCS commands are available in two ways:
 
 ```lua
