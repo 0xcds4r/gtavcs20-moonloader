@@ -459,7 +459,7 @@ bool ChipButton(const char* label, bool active, int count = -1)
         std::snprintf(countText, sizeof(countText), "%d", count);
         countWidth = ImGui::CalcTextSize(countText).x + 6.0f;
     }
-    ImVec2 size(textSize.x + 22.0f + countWidth, textSize.y + 9.0f);
+    ImVec2 size(textSize.x + 22.0f + countWidth, textSize.y + 12.0f);
     ImVec2 p = ImGui::GetCursorScreenPos();
     ImGui::InvisibleButton(id.c_str(), size);
     bool hovered = ImGui::IsItemHovered();
@@ -693,7 +693,7 @@ void Console::RenderWindow()
     ImGui::SetCursorPos(ImVec2(0.0f, bodyY));
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0.0f, 0.0f));
 
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(12.0f, 14.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(12.0f, 16.0f));
     ImGui::PushStyleColor(ImGuiCol_ChildBg, Col(kColPane, 0.0f));
     ImGui::PushStyleVar(ImGuiStyleVar_ChildBorderSize, 0.0f);
     if (ImGui::BeginChild("##console_nav", ImVec2(navWidth, bodyHeight), ImGuiChildFlags_None,
@@ -725,7 +725,7 @@ void Console::RenderWindow()
     ImGui::PopStyleColor();
 
     ImGui::SameLine(0.0f, 0.0f);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(16.0f, 14.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(16.0f, 18.0f));
     ImGui::PushStyleColor(ImGuiCol_ChildBg, Col(kColPane, 0.0f));
     ImGui::PushStyleVar(ImGuiStyleVar_ChildBorderSize, 0.0f);
     if (ImGui::BeginChild("##console_main", ImVec2(0.0f, bodyHeight), ImGuiChildFlags_None,
@@ -752,6 +752,7 @@ void Console::RenderWindow()
 
 void Console::RenderConsoleTab()
 {
+    ImGui::Dummy(ImVec2(0.0f, 6.0f));
     int warningCount = 0;
     int errorCount = 0;
     {
@@ -1275,6 +1276,7 @@ bool Console::SaveEditor(bool reloadScript, bool silent)
 void Console::RenderScriptsTab()
 {
     if (filesDirty_) RefreshFiles();
+    ImGui::Dummy(ImVec2(0.0f, 6.0f));
 
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(8.0f, 0.0f));
     if (AccentButton("Refresh")) {
@@ -1298,6 +1300,7 @@ void Console::RenderScriptsTab()
                   static_cast<int>(engine_.GetScripts().size()), static_cast<int>(files_.size()));
     float counterWidth = ImGui::CalcTextSize(counter).x;
     ImGui::SameLine(std::max(ImGui::GetCursorPosX(), ImGui::GetWindowWidth() - 16.0f - counterWidth));
+    ImGui::AlignTextToFramePadding();
     ImGui::TextDisabled("%s", counter);
     ImGui::PopStyleVar();
 
@@ -1669,6 +1672,8 @@ void Console::RenderEditorTab()
         return;
     }
 
+    ImGui::Dummy(ImVec2(0.0f, 6.0f));
+    ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted(("scripts/" + editorRelative_).c_str());
     ImGui::SameLine();
     float pillW = 0.0f;
