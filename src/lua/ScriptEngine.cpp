@@ -145,7 +145,7 @@ void ScriptEngine::RenderImGui()
                 if (script && !script->IsFinished()) script->RenderImGui();
             }
         }
-        if (console_ && console_->IsOpen()) console_->Render();
+        if (console_) console_->Render();
     }, gotLock, consoleOpen);
 
     if (gotLock) LeaveCriticalSection(&luaLock_);
