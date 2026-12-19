@@ -148,7 +148,7 @@ function main()
 end
 ```
 
-Примеры: `examples/hello.lua`, `examples/game_api.lua`, `examples/scm.lua`, `examples/imgui.lua`, `examples/ffi.lua`, `examples/voice_commands.lua`, `examples/input_demo.lua`, `examples/memory_demo.lua`. Все `examples/*.lua` попадают в `scripts/` релизного ZIP.
+Примеры: `examples/hello.lua`, `examples/game_api.lua`, `examples/scm.lua`, `examples/imgui.lua`, `examples/ffi.lua`, `examples/voice_commands.lua`, `examples/input_demo.lua`, `examples/memory_demo.lua`. В `scripts/` релизного ZIP попадают только `hello.lua` и `imgui.lua`; остальные примеры лежат в `examples/` репозитория.
 
 ## Поддерживаемый Lua API
 
