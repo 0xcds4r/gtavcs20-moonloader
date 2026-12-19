@@ -693,7 +693,7 @@ void RegisterGeneralCommands(Console& console)
     console.RegisterCommand("version", "", "Show MoonLoader, LuaJIT and ImGui versions", "General",
         [](Console& c, const Console::Args&) {
             c.Print("MoonLoader for GTA Vice City Stories 20th Anniversary Edition");
-            c.Print("  MoonLoader: 1.4.8");
+            c.Print("  MoonLoader: 1.5.0");
             c.Print("  LuaJIT: " + std::string(LUAJIT_VERSION) + " (JIT + FFI)");
             c.Print("  Dear ImGui: " + std::string(IMGUI_VERSION));
             c.Print("  Loader API: v3");
@@ -793,6 +793,14 @@ void RegisterDebugCommands(Console& console)
                 return;
             }
             c.Print("Player ped: " + FormatAddress(c.Game().GetPlayerPed()));
+            uint32_t handle = 0;
+            if (c.Game().GetPlayerHandle(handle)) {
+                char handleText[64];
+                std::snprintf(handleText, sizeof(handleText), "Script handle: 0x%X", handle);
+                c.Print(handleText);
+            } else {
+                c.Print("Script handle: unresolved", ConsoleLevel::Debug);
+            }
             float x = 0, y = 0, z = 0;
             if (c.Game().GetPlayerPosition(x, y, z)) {
                 char buffer[160];

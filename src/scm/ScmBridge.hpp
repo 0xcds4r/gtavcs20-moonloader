@@ -2,6 +2,8 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string>
+#include <vector>
 
 struct lua_State;
 
@@ -15,6 +17,37 @@ struct ScmCommandInfo {
     const char* name;
     const char* args;
     const char* types;
+    bool condition;
+};
+
+struct ScmInput {
+    enum class Kind { Integer, Floating, Text };
+    Kind kind = Kind::Integer;
+    int64_t intValue = 0;
+    double floatValue = 0.0;
+    std::string stringValue;
+
+    static ScmInput MakeInt(int64_t value)
+    {
+        ScmInput input;
+        input.kind = Kind::Integer;
+        input.intValue = value;
+        return input;
+    }
+    static ScmInput MakeFloat(double value)
+    {
+        ScmInput input;
+        input.kind = Kind::Floating;
+        input.floatValue = value;
+        return input;
+    }
+    static ScmInput MakeString(const std::string& value)
+    {
+        ScmInput input;
+        input.kind = Kind::Text;
+        input.stringValue = value;
+        return input;
+    }
 };
 
 class ScmBridge {
@@ -28,6 +61,10 @@ public:
     static int LuaMakeInt(lua_State* state);
     static int LuaMakeFloat(lua_State* state);
     static int LuaScriptSpace(lua_State* state);
+
+    static bool Invoke(const char* name, const std::vector<ScmInput>& inputs,
+                       std::vector<uint32_t>& outputs, std::string* error = nullptr,
+                       uint32_t timeoutMs = 5000, bool* conditionResult = nullptr);
 
 private:
     static int InputCount(const ScmCommandInfo& info);

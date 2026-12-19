@@ -136,6 +136,12 @@ Libraries:
 - `inicfg.load([defaultTable], [file])`, `inicfg.save(table, [file])` — files live in `scripts/config/`
 - `memory.read(address, size)`, `memory.write(address, value, size, [unprotect])`, typed `getint8/16/32`, `setint8/16/32`, `getfloat`, `setfloat`
 - `game.isPlayerPlaying()`, `game.getPlayerPos()`, `game.getPlayerPed()`, `game.print(...)`
+- MoonLoader-style game API (without SA-MP): namespaces `game`, `player`, `char`, `car` and global aliases:
+  - Player: `isPlayerPlaying`, `getPlayerPos`/`setPlayerPos`, `getPlayerCoordinates`/`setPlayerCoordinates`, `getPlayerPed`/`getPlayerPointer`, `getPlayerChar`/`getPlayerHandle`, `getPlayerHealth`/`setPlayerHealth`, `getPlayerArmour`, `getPlayerHeading`/`setPlayerHeading`, `getPlayerCar`, `isPlayerOnFoot`, `isPlayerInAnyCar`, `isPlayerDead`, `isPlayerAlive`, `getPlayerMoney`/`setPlayerMoney`/`addPlayerMoney`
+  - Characters: `getCharPos`/`setCharPos`, `getCharCoordinates`/`setCharCoordinates`, `getCharHealth`/`setCharHealth`, `getCharArmour`, `getCharHeading`/`setCharHeading`, `getCharCar`, `isCharOnFoot`, `isCharInAnyCar`, `isCharDead`, `isCharStillAlive`
+  - Cars: `getCarPos`/`setCarPos`, `getCarCoordinates`/`setCarCoordinates`, `getCarHealth`/`setCarHealth`, `getCarHeading`/`setCarHeading`, `getCarModel`, `getCarSpeed`, `deleteCar`, `markCarAsNoLongerNeeded`
+  - Misc: `getGameTimer`, `getGroundZ`
+  Player position and handle coordinates prefer the VCS SCM commands `get_char_coordinates`/`set_char_coordinates` (and `get_car_coordinates` for cars) through `ScmBridge::Invoke`; native memory access is only a fallback when the script runtime is unavailable. `getPlayerChar()` returns the SCM script handle resolved from the player ped. SCM condition commands now return a boolean result to Lua.
 - All SCM commands globally and in `scm.*` (e.g. `create_car(...)`, `scm.wait(...)`).
 
 ### SCM variable-length commands

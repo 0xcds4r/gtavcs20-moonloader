@@ -84,14 +84,15 @@ def main():
         for i,ch in enumerate(args):
             if (mask>>i)&1 and ch!='v':
                 raise SystemExit('bad output mask %04X %s args=%s mask=%x' % (opcode,name,args,mask))
-        rows.append((opcode,name,args,types,mask))
+        condition = bool((cmd.get('attrs') or {}).get('is_condition'))
+        rows.append((opcode,name,args,types,mask,condition))
 
     with open(out_path,'w',encoding='utf-8') as f:
         f.write('// Generated from include/vcsscripting.h and VCS command metadata.\n')
         f.write('// Do not edit by hand.\n')
         f.write('static const ScmCommandInfo g_scmCommands[] = {\n')
-        for opcode,name,args,types,mask in rows:
-            f.write('    { 0x%04x, 0x%04x, "%s", "%s", "%s" },\n' % (opcode,mask,name,args,types))
+        for opcode,name,args,types,mask,condition in rows:
+            f.write('    { 0x%04x, 0x%04x, "%s", "%s", "%s", %s },\n' % (opcode,mask,name,args,types,'true' if condition else 'false'))
         f.write('};\n')
         f.write('static const size_t g_scmCommandCount = sizeof(g_scmCommands) / sizeof(g_scmCommands[0]);\n')
     print('generated', len(rows), 'commands to', out_path)

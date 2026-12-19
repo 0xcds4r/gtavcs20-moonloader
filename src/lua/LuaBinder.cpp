@@ -3,6 +3,7 @@
 #include "LuaScript.hpp"
 #include "LuaThread.hpp"
 #include "ScriptEngine.hpp"
+#include "GameApi.hpp"
 #include "console/Console.hpp"
 #include "scm/ScmBridge.hpp"
 #include "ui/ImGuiBinder.hpp"
@@ -303,6 +304,7 @@ void LuaBinder::Bind(ScriptEngine& engine, LuaScript& script)
     RegisterMemoryLibrary(state, script);
     RegisterIniLibrary(state, script);
     RegisterGameLibrary(state, script);
+    GameApi::Bind(state, script);
     RegisterConsoleLibrary(state, script);
     ScmBridge::BindLua(state, script);
     ImGuiBinder::Bind(state, script);

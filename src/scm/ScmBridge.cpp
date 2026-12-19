@@ -15,6 +15,7 @@ extern "C" {
 #include <cstring>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace moonloader {
 
@@ -460,6 +461,41 @@ int ScmBridge::LuaDispatch(lua_State* state)
         }
     }
 
+    uint32_t conditionResult = 0;
+    if (info->condition && ok) {
+        if (slot->var_count >= VCS_SCRIPT_MAX_VARIABLES) {
+            ok = false;
+            encodeError = "too many variables for condition command";
+        } else {
+            int resultVar = slot->var_count++;
+            slot->vars[resultVar] = 0;
+            slot->out_ptrs[resultVar] = &conditionResult;
+            uint32_t condEnd = ip + static_cast<uint32_t>(p - (space + ip));
+            uint32_t falseLabel = condEnd + 22u;
+            uint32_t endLabel = condEnd + 30u;
+            auto emitOp = [&](uint16_t opcode) {
+                if (ok) { p = vcs_script_put_u16(p, end, opcode); if (!p) ok = false; }
+            };
+            auto emitImm = [&](uint32_t value) {
+                if (ok) { p = vcs_script_put_imm32(p, end, value); if (!p) ok = false; }
+            };
+            // goto_if_false falseLabel
+            emitOp(0x0022);
+            emitImm(falseLabel);
+            // set_var_int resultVar, 1
+            emitOp(0x0004);
+            if (ok && !PutByte(p, end, static_cast<uint8_t>(0x0D + resultVar))) ok = false;
+            emitImm(1);
+            // goto endLabel
+            emitOp(0x0002);
+            emitImm(endLabel);
+            // falseLabel: set_var_int resultVar, 0
+            emitOp(0x0004);
+            if (ok && !PutByte(p, end, static_cast<uint8_t>(0x0D + resultVar))) ok = false;
+            emitImm(0);
+        }
+    }
+
     if (ok) p = vcs_script_put_u16(p, end, kOpcodeDone);
     if (!p) ok = false;
     if (ok) p = vcs_script_put_imm32(p, end, static_cast<uint32_t>(slotId));
@@ -490,13 +526,200 @@ int ScmBridge::LuaDispatch(lua_State* state)
         Sleep(1);
     }
 
+    int returned = 0;
     for (int i = 0, out = 0; i < argCount; ++i) {
         if (((info->outputMask >> i) & 1) == 0) continue;
         char type = i < typeCount ? types[i] : 'i';
         uint32_t bits = outputValues[static_cast<size_t>(out++)];
         PushOutputValue(state, bits, type);
+        ++returned;
     }
-    return outputCount;
+    if (info->condition) {
+        lua_pushboolean(state, conditionResult ? 1 : 0);
+        ++returned;
+    }
+    return returned;
+}
+
+
+bool ScmBridge::Invoke(const char* name, const std::vector<ScmInput>& inputs,
+                       std::vector<uint32_t>& outputs, std::string* error,
+                       uint32_t timeoutMs, bool* conditionResult)
+{
+    outputs.clear();
+    auto fail = [&](const std::string& message) {
+        if (error) *error = message;
+        return false;
+    };
+    if (!name || !*name) return fail("empty SCM command name");
+    const ScmCommandInfo* info = nullptr;
+    for (size_t i = 0; i < g_scmCommandCount; ++i) {
+        if (_stricmp(g_scmCommands[i].name, name) == 0) { info = &g_scmCommands[i]; break; }
+    }
+    if (!info) return fail(std::string("unknown SCM command: ") + name);
+    if (std::strchr(info->args, 'a')) return fail(std::string(name) + ": variable-length SCM commands are not supported by Invoke");
+
+    int argCount = static_cast<int>(std::strlen(info->args));
+    int typeCount = static_cast<int>(std::strlen(info->types));
+    int inputCount = InputCount(*info);
+    if (static_cast<int>(inputs.size()) != inputCount) {
+        return fail(std::string(name) + ": expected " + std::to_string(inputCount) +
+                    " input(s), got " + std::to_string(inputs.size()));
+    }
+    int outputCount = 0;
+    for (int i = 0; i < argCount; ++i) if ((info->outputMask >> i) & 1) ++outputCount;
+
+    VCSScriptRuntime* rt = vcs_script_rt();
+    if (!rt || rt->initialized != 1 || !rt->start_new || !rt->scm_block_addr) {
+        return fail(std::string(name) + ": SCM script runtime is not initialized");
+    }
+    uint8_t* space = vcs_script_space();
+    if (!space) return fail(std::string(name) + ": script space is unavailable");
+
+    int slotId = -1;
+    for (int i = 0; i < VCS_SCRIPT_CALL_SLOTS; ++i) {
+        if (InterlockedCompareExchange(&rt->call_slots[i].busy, 1, 0) == 0) { slotId = i; break; }
+    }
+    if (slotId < 0) return fail(std::string(name) + ": no free SCM call slots");
+    VCSScriptCallSlot* slot = &rt->call_slots[slotId];
+    slot->var_count = 0;
+    std::memset(slot->vars, 0, sizeof(slot->vars));
+    std::memset(slot->out_ptrs, 0, sizeof(slot->out_ptrs));
+
+    uint32_t ip = VCS_SCRIPT_CALL_BASE + static_cast<uint32_t>(slotId) * VCS_SCRIPT_CALL_SLOT_SIZE;
+    if (ip + VCS_SCRIPT_CALL_SLOT_SIZE > vcs_script_space_size()) {
+        InterlockedExchange(&slot->busy, 0);
+        return fail(std::string(name) + ": script call slot is out of range");
+    }
+
+    std::unique_ptr<uint32_t[]> outputValues;
+    if (outputCount > 0) outputValues.reset(new uint32_t[static_cast<size_t>(outputCount)]());
+    uint8_t* p = space + ip;
+    uint8_t* end = p + VCS_SCRIPT_CALL_SLOT_SIZE;
+    bool ok = true;
+    p = vcs_script_put_u16(p, end, kOpcodeSetup);
+    if (!p) ok = false;
+    if (ok) p = vcs_script_put_imm32(p, end, static_cast<uint32_t>(slotId));
+    if (!p) ok = false;
+    if (ok) p = vcs_script_put_u16(p, end, info->opcode);
+    if (!p) ok = false;
+
+    int inputIndex = 0;
+    int outputIndex = 0;
+    auto encodeString = [&](const std::string& text) -> bool {
+        if (static_cast<size_t>(end - p) < text.size() + 2) return false;
+        *p++ = 0x0A;
+        std::memcpy(p, text.data(), text.size());
+        p += text.size();
+        *p++ = '\0';
+        return true;
+    };
+    for (int i = 0; ok && i < argCount; ++i) {
+        char arg = info->args[i];
+        char type = i < typeCount ? info->types[i] : 'i';
+        bool isOutput = ((info->outputMask >> i) & 1) != 0;
+        if (isOutput) {
+            if (slot->var_count >= VCS_SCRIPT_MAX_VARIABLES) { ok = false; break; }
+            int var = slot->var_count++;
+            slot->vars[var] = 0;
+            slot->out_ptrs[var] = &outputValues[static_cast<size_t>(outputIndex++)];
+            if (!PutByte(p, end, static_cast<uint8_t>(0x0D + var))) ok = false;
+            continue;
+        }
+        const ScmInput& input = inputs[static_cast<size_t>(inputIndex++)];
+        if (arg == 'v') {
+            if (slot->var_count >= VCS_SCRIPT_MAX_VARIABLES) { ok = false; break; }
+            int var = slot->var_count++;
+            uint32_t bits = 0;
+            if (type == 'f' || input.kind == ScmInput::Kind::Floating) {
+                float f = input.kind == ScmInput::Kind::Floating
+                    ? static_cast<float>(input.floatValue)
+                    : static_cast<float>(input.intValue);
+                std::memcpy(&bits, &f, sizeof(bits));
+            } else {
+                bits = static_cast<uint32_t>(input.kind == ScmInput::Kind::Integer
+                    ? input.intValue : static_cast<int64_t>(input.floatValue));
+            }
+            slot->vars[var] = bits;
+            slot->out_ptrs[var] = nullptr;
+            if (!PutByte(p, end, static_cast<uint8_t>(0x0D + var))) ok = false;
+        } else if (arg == 'i') {
+            int64_t value = input.kind == ScmInput::Kind::Floating
+                ? static_cast<int64_t>(input.floatValue)
+                : (input.kind == ScmInput::Kind::Integer ? input.intValue : 0);
+            p = vcs_script_put_imm32(p, end, static_cast<uint32_t>(value));
+            if (!p) ok = false;
+        } else if (arg == 'f') {
+            float f = input.kind == ScmInput::Kind::Floating
+                ? static_cast<float>(input.floatValue)
+                : static_cast<float>(input.intValue);
+            uint32_t bits = 0;
+            std::memcpy(&bits, &f, sizeof(bits));
+            p = vcs_script_put_imm32(p, end, bits);
+            if (!p) ok = false;
+        } else if (arg == 's') {
+            if (input.kind == ScmInput::Kind::Text) ok = encodeString(input.stringValue);
+            else ok = encodeString(std::to_string(input.intValue));
+        } else {
+            ok = false;
+        }
+    }
+
+    uint32_t conditionBits = 0;
+    if (info->condition && ok) {
+        if (slot->var_count >= VCS_SCRIPT_MAX_VARIABLES) {
+            ok = false;
+        } else {
+            int resultVar = slot->var_count++;
+            slot->vars[resultVar] = 0;
+            slot->out_ptrs[resultVar] = &conditionBits;
+            uint32_t condEnd = ip + static_cast<uint32_t>(p - (space + ip));
+            uint32_t falseLabel = condEnd + 22u;
+            uint32_t endLabel = condEnd + 30u;
+            auto emitOp = [&](uint16_t opcode) {
+                if (ok) { p = vcs_script_put_u16(p, end, opcode); if (!p) ok = false; }
+            };
+            auto emitImm = [&](uint32_t value) {
+                if (ok) { p = vcs_script_put_imm32(p, end, value); if (!p) ok = false; }
+            };
+            emitOp(0x0022); emitImm(falseLabel);
+            emitOp(0x0004);
+            if (ok && !PutByte(p, end, static_cast<uint8_t>(0x0D + resultVar))) ok = false;
+            emitImm(1);
+            emitOp(0x0002); emitImm(endLabel);
+            emitOp(0x0004);
+            if (ok && !PutByte(p, end, static_cast<uint8_t>(0x0D + resultVar))) ok = false;
+            emitImm(0);
+        }
+    }
+
+    if (ok) p = vcs_script_put_u16(p, end, kOpcodeDone);
+    if (!p) ok = false;
+    if (ok) p = vcs_script_put_imm32(p, end, static_cast<uint32_t>(slotId));
+    if (!p) ok = false;
+    if (ok) p = vcs_script_put_u16(p, end, kOpcodeTerminate);
+    if (!p) ok = false;
+    if (!ok) {
+        InterlockedExchange(&slot->busy, 0);
+        return fail(std::string(name) + ": failed to encode SCM command");
+    }
+    if (!vcs_script_queue_push(ip)) {
+        InterlockedExchange(&slot->busy, 0);
+        return fail(std::string(name) + ": SCM command queue is full");
+    }
+    const ULONGLONG start = GetTickCount64();
+    while (InterlockedCompareExchange(&slot->busy, 0, 0) != 0) {
+        if (GetTickCount64() - start > timeoutMs) {
+            outputValues.release();
+            return fail(std::string(name) + ": SCM command timed out");
+        }
+        Sleep(1);
+    }
+    if (outputCount > 0) {
+        outputs.assign(outputValues.get(), outputValues.get() + outputCount);
+    }
+    if (conditionResult) *conditionResult = conditionBits != 0;
+    return true;
 }
 
 } // namespace moonloader
