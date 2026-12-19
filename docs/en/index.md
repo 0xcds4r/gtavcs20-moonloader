@@ -68,7 +68,7 @@ function main()
 end
 ```
 
-More examples are in `examples/`: `hello.lua`, `game_api.lua`, `scm.lua`, `imgui.lua`, `ffi.lua`.
+More examples are in `examples/`: `hello.lua`, `game_api.lua`, `scm.lua`, `imgui.lua`, `ffi.lua`, `voice_commands.lua`, `input_demo.lua`, `memory_demo.lua`.
 
 ## Script structure
 
