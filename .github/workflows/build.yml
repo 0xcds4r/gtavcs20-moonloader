@@ -50,6 +50,7 @@ jobs:
           rm -rf dist/assistant/.venv dist/assistant/models dist/assistant/tools dist/assistant/config.json dist/assistant/__pycache__
           cd dist
           zip -r "../moonloader-${GITHUB_REF_NAME}.zip" .
+          cp "../moonloader-${GITHUB_REF_NAME}.zip" "../moonloader-latest.zip"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -67,3 +68,4 @@ jobs:
           files: |
             moonloader.dll
             moonloader-*.zip
+            moonloader-latest.zip
