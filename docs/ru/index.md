@@ -24,7 +24,7 @@ MoonLoader-совместимый Lua-плагин для **GTA Vice City Storie
 
 ## Установка
 
-1. Установите загрузчик плагинов `libmpg123-0.dll` (API v3, loader v0.5.17 или новее) в папку игры.
+1. Установите загрузчик плагинов `libmpg123-0.dll` (API v3, loader v0.5.17 или новее) в папку игры — [скачать последний релиз](https://github.com/0xcds4r/gtavcs20-plugin-loader/releases/latest).
 2. Скопируйте `moonloader.dll` в `<game>/plugins/`.
 3. Положите скрипты в `<game>/scripts/` (подпапки поддерживаются).
 4. Запустите игру и проверьте `<game>/scripts/moonloader.log`.
