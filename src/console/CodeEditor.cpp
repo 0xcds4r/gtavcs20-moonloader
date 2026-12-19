@@ -1642,7 +1642,7 @@ void CodeEditor::Render(ImVec2 size)
             // Current line caret.
             if (line == cursorLine_ && focused_) {
                 float caretX = textX + cursorCol_ * charWidth;
-                dl->AddLine(ImVec2(caretX, lineY + 1.0f), ImVec2(caretX, lineY + lineHeight - 1.0f),
+                dl->AddLine(ImVec2(caretX, lineY + 0.5f), ImVec2(caretX, lineY + fs),
                             U32(kColPink), 2.0f);
             }
         }
