@@ -22,6 +22,9 @@ public:
     static bool Initialize(uintptr_t gameBase);
     static void BindLua(lua_State* state, LuaScript& script);
     static int LuaDispatch(lua_State* state);
+    static int LuaMakeInt(lua_State* state);
+    static int LuaMakeFloat(lua_State* state);
+    static int LuaScriptSpace(lua_State* state);
 
 private:
     static int InputCount(const ScmCommandInfo& info);

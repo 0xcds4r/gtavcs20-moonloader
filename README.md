@@ -20,7 +20,7 @@ The `include/` directory is a git submodule pointing to the `include` branch of 
 - `memory.read` / `memory.write` and typed `getint8/16/32`, `setint8/16/32`, `getfloat`, `setfloat`.
 - `isKeyDown(vk)`, `getTickCount()`.
 - VCS player helpers: `isPlayerPlaying()`, `getPlayerPos()`, `getPlayerPed()` (also in the `game` table).
-- All 1314 VCS SCM commands are exposed as Lua functions (`create_object`, `create_car`, `get_car_coordinates`, `set_car_heading`, `delete_car`, ...), generated from `include/vcsscripting.h`. Commands whose names collide with Lua/core functions are available in the `scm` table (`scm.print`, `scm.wait`).
+- All 1314 VCS SCM commands are exposed as Lua functions (`create_object`, `create_car`, `get_car_coordinates`, `set_car_heading`, `delete_car`, `start_new_script`, `call`, `call_not`, ...), generated from `include/vcsscripting.h`. Commands whose names collide with Lua/core functions are available in the `scm` table (`scm.print`, `scm.wait`). Variable-length commands are supported too; see the SCM section below.
 - **ImGui 1.92** overlay (`imgui` table): D3D9 `EndScene` rendering, `Reset` handling, Win32 mouse/keyboard input with capture, windows, text, buttons, checkboxes, sliders, inputs, combos, tabs, child windows, trees and `imgui.on_draw(fn)` callbacks.
 - Lua scripts run on a dedicated worker thread; SCM wrappers block until the game script thread completes them and return output parameters as Lua results. ImGui draw callbacks run on the render thread under a lock, so script state stays consistent and a busy script never stalls rendering.
 - Frame ticking and overlay rendering via a minimal `Direct3DCreate9` / `IDirect3DDevice9::EndScene` / `Reset` hook.
@@ -133,6 +133,20 @@ Libraries:
 - `game.isPlayerPlaying()`, `game.getPlayerPos()`, `game.getPlayerPed()`, `game.print(...)`
 - All SCM commands globally and in `scm.*` (e.g. `create_car(...)`, `scm.wait(...)`).
 
+### SCM variable-length commands
+
+The three SCM commands with variable-length argument lists are supported:
+
+```lua
+-- label is an SCM bytecode offset (e.g. a main.scm label).
+start_new_script(label, arg1, arg2, ...)       -- 0x0024, 0x00 terminator is added automatically
+
+call(argsCount, outCount, localsBaseIndex, label, arg1, arg2, ...)       -- 0x037B
+call_not(argsCount, outCount, localsBaseIndex, label, arg1, arg2, ...)   -- 0x037A
+```
+
+`argsCount` must equal the number of trailing arguments. Lua numbers are encoded as 32-bit integers when they are integral and inside the signed 32-bit range, otherwise as 32-bit floats. Use `scm.int(value)` and `scm.float(value)` to force a type (for example `scm.float(1.0)`); strings are encoded as SCM strings, booleans as integer 0/1. `scm.script_space()` returns `baseAddress, size` of the SCM script space while the script VM is available (returns `nil` in the main menu before a save is loaded).
+
 ### ImGui API
 
 Register a render callback once; it is called every frame during D3D9 `EndScene`:
@@ -156,7 +170,7 @@ ImGui functions (except `on_draw`, `clear_draw`, `is_ready`) may only be called 
 
 ## Notes and limitations
 
-- SCM commands `start_new_script`, `call` and `call_not` are script-space control-flow opcodes that require SCM bytecode labels/arguments internal to a script; they raise an explicit Lua error. All other 1311 VCS SCM commands are available.
+- `start_new_script`, `call` and `call_not` operate on SCM bytecode labels inside the script space; use `scm.script_space()` or labels from `main.scm` as targets. All 1314 VCS SCM commands are exposed and encode their operands natively.
 - `onExitScript` / `onQuitGame` callbacks should not yield via `wait()`, since the script state is being torn down. Other event callbacks and `main()` can use `wait()`.
 - `getPlayerPos()` / `getPlayerPed()` return available data only during actual gameplay (in the main menu the player ped may not exist yet).
 - ImGui is rendered as an overlay in `EndScene`; mouse and keyboard messages are consumed only while an ImGui window wants capture. The game's own input still works otherwise.

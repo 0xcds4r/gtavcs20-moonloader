@@ -11,6 +11,7 @@ extern "C" {
 
 #include <windows.h>
 
+#include <cmath>
 #include <cstring>
 #include <memory>
 #include <string>
@@ -86,6 +87,90 @@ void PushOutputValue(lua_State* state, uint32_t bits, char type)
     }
 }
 
+bool EncodeTaggedValue(lua_State* state, int index, uint8_t*& p, uint8_t* end)
+{
+    if (index < 0) index = lua_gettop(state) + index + 1;
+    int type = lua_type(state, index);
+    if (type == LUA_TTABLE) {
+        lua_getfield(state, index, "__scm_type");
+        const char* tagPtr = lua_tostring(state, -1);
+        std::string tag = tagPtr ? tagPtr : "";
+        lua_pop(state, 1);
+        if (tag.empty()) return false;
+        lua_getfield(state, index, "value");
+        bool ok = true;
+        if (tag == "int") {
+            if (!lua_isnumber(state, -1)) {
+                ok = false;
+            } else {
+                double d = lua_tonumber(state, -1);
+                uint32_t bits = static_cast<uint32_t>(static_cast<int32_t>(d));
+                p = vcs_script_put_imm32(p, end, bits);
+                ok = p != nullptr;
+            }
+        } else if (tag == "float") {
+            if (!lua_isnumber(state, -1)) {
+                ok = false;
+            } else {
+                float f = static_cast<float>(lua_tonumber(state, -1));
+                uint32_t bits = 0;
+                std::memcpy(&bits, &f, sizeof(bits));
+                p = vcs_script_put_imm32(p, end, bits);
+                ok = p != nullptr;
+            }
+        } else if (tag == "string") {
+            if (!lua_isstring(state, -1)) {
+                ok = false;
+            } else {
+                size_t len = 0;
+                const char* text = lua_tolstring(state, -1, &len);
+                if (static_cast<size_t>(end - p) < len + 2) {
+                    ok = false;
+                } else {
+                    *p++ = 0x0A;
+                    std::memcpy(p, text, len);
+                    p += len;
+                    *p++ = '\0';
+                }
+            }
+        } else {
+            ok = false;
+        }
+        lua_pop(state, 1);
+        return ok;
+    }
+    if (type == LUA_TBOOLEAN) {
+        p = vcs_script_put_imm32(p, end, lua_toboolean(state, index) ? 1u : 0u);
+        return p != nullptr;
+    }
+    if (type == LUA_TNUMBER) {
+        double d = lua_tonumber(state, index);
+        double intPart = 0.0;
+        if (std::isfinite(d) && std::modf(d, &intPart) == 0.0 &&
+            intPart >= -2147483648.0 && intPart <= 2147483647.0) {
+            uint32_t bits = static_cast<uint32_t>(static_cast<int32_t>(intPart));
+            p = vcs_script_put_imm32(p, end, bits);
+        } else {
+            float f = static_cast<float>(d);
+            uint32_t bits = 0;
+            std::memcpy(&bits, &f, sizeof(bits));
+            p = vcs_script_put_imm32(p, end, bits);
+        }
+        return p != nullptr;
+    }
+    if (type == LUA_TSTRING) {
+        size_t len = 0;
+        const char* text = lua_tolstring(state, index, &len);
+        if (static_cast<size_t>(end - p) < len + 2) return false;
+        *p++ = 0x0A;
+        std::memcpy(p, text, len);
+        p += len;
+        *p++ = '\0';
+        return true;
+    }
+    return false;
+}
+
 } // namespace
 
 bool ScmBridge::Initialize(uintptr_t gameBase)
@@ -125,9 +210,48 @@ void ScmBridge::BindLua(lua_State* state, LuaScript& script)
         }
     }
 
+    lua_pushcfunction(state, &ScmBridge::LuaMakeInt);
+    lua_setfield(state, scmTable, "int");
+    lua_pushcfunction(state, &ScmBridge::LuaMakeFloat);
+    lua_setfield(state, scmTable, "float");
+    lua_pushcfunction(state, &ScmBridge::LuaScriptSpace);
+    lua_setfield(state, scmTable, "script_space");
+
     // Convenience table for commands whose names collide with Lua/core globals (print, wait, ...).
     lua_setglobal(state, "scm");
     (void)script;
+}
+
+int ScmBridge::LuaMakeInt(lua_State* state)
+{
+    lua_newtable(state);
+    lua_pushnumber(state, luaL_checknumber(state, 1));
+    lua_setfield(state, -2, "value");
+    lua_pushliteral(state, "int");
+    lua_setfield(state, -2, "__scm_type");
+    return 1;
+}
+
+int ScmBridge::LuaMakeFloat(lua_State* state)
+{
+    lua_newtable(state);
+    lua_pushnumber(state, luaL_checknumber(state, 1));
+    lua_setfield(state, -2, "value");
+    lua_pushliteral(state, "float");
+    lua_setfield(state, -2, "__scm_type");
+    return 1;
+}
+
+int ScmBridge::LuaScriptSpace(lua_State* state)
+{
+    uint8_t* space = vcs_script_space();
+    if (!space) {
+        lua_pushnil(state);
+        return 1;
+    }
+    lua_pushnumber(state, static_cast<lua_Number>(reinterpret_cast<uintptr_t>(space)));
+    lua_pushnumber(state, static_cast<lua_Number>(vcs_script_space_size()));
+    return 2;
 }
 
 int ScmBridge::LuaDispatch(lua_State* state)
@@ -139,18 +263,28 @@ int ScmBridge::LuaDispatch(lua_State* state)
     const char* types = info->types;
     int argCount = static_cast<int>(std::strlen(args));
     int typeCount = static_cast<int>(std::strlen(types));
-
-    if (std::strchr(args, 'a')) {
-        return luaL_error(state, "%s: variable-length SCM commands are not supported from Lua", info->name);
-    }
+    const char* variadic = std::strchr(args, 'a');
+    bool isVariadic = variadic != nullptr;
 
     int outputCount = 0;
     for (int i = 0; i < argCount; ++i) {
         if ((info->outputMask >> i) & 1) ++outputCount;
     }
     int inputCount = InputCount(*info);
+    int fixedInputs = inputCount;
+    if (isVariadic) {
+        fixedInputs = 0;
+        for (int i = 0; i < argCount && args[i] != 'a'; ++i) {
+            if (((info->outputMask >> i) & 1) == 0) ++fixedInputs;
+        }
+    }
     int provided = lua_gettop(state);
-    if (provided != inputCount) {
+    if (isVariadic) {
+        if (provided < fixedInputs) {
+            return luaL_error(state, "%s expects at least %d argument(s) (%s), got %d",
+                              info->name, fixedInputs, args, provided);
+        }
+    } else if (provided != inputCount) {
         return luaL_error(state, "%s expects %d argument(s) (%s), got %d",
                           info->name, inputCount, args, provided);
     }
@@ -195,6 +329,7 @@ int ScmBridge::LuaDispatch(lua_State* state)
     uint8_t* p = space + ip;
     uint8_t* end = p + VCS_SCRIPT_CALL_SLOT_SIZE;
     bool ok = true;
+    std::string encodeError;
     p = vcs_script_put_u16(p, end, kOpcodeSetup);
     if (!p) ok = false;
     if (ok) p = vcs_script_put_imm32(p, end, static_cast<uint32_t>(slotId));
@@ -204,46 +339,109 @@ int ScmBridge::LuaDispatch(lua_State* state)
 
     int inputIndex = 1;
     int outputIndex = 0;
-    for (int i = 0; ok && i < argCount; ++i) {
-        char arg = args[i];
-        char type = i < typeCount ? types[i] : 'i';
-        bool isOutput = ((info->outputMask >> i) & 1) != 0;
-        if (isOutput) {
-            if (slot->var_count >= VCS_SCRIPT_MAX_VARIABLES) { ok = false; break; }
-            int var = slot->var_count++;
-            slot->vars[var] = 0;
-            slot->out_ptrs[var] = &outputValues[static_cast<size_t>(outputIndex++)];
-            if (!PutByte(p, end, static_cast<uint8_t>(0x0D + var))) ok = false;
-        } else if (arg == 'v') {
-            if (slot->var_count >= VCS_SCRIPT_MAX_VARIABLES) { ok = false; break; }
-            int var = slot->var_count++;
-            slot->vars[var] = ReadIntegerBits(state, inputIndex++, type);
-            slot->out_ptrs[var] = nullptr;
-            if (!PutByte(p, end, static_cast<uint8_t>(0x0D + var))) ok = false;
-        } else if (arg == 'i') {
-            uint32_t bits = ReadIntegerBits(state, inputIndex++, type);
-            p = vcs_script_put_imm32(p, end, bits);
+    if (isVariadic && (info->opcode == 0x037A || info->opcode == 0x037B)) {
+        // CALL_NOT / CALL encoding: byte args, byte out, byte locals_base_index, label, args...
+        int extra = provided - 4;
+        if (!lua_isnumber(state, 1) || !lua_isnumber(state, 2) ||
+            !lua_isnumber(state, 3) || !lua_isnumber(state, 4)) {
+            ok = false;
+            encodeError = "expected numeric args, out, locals_base_index and label";
+        } else {
+            int argCountParam = static_cast<int>(lua_tonumber(state, 1));
+            int outParam = static_cast<int>(lua_tonumber(state, 2));
+            int localsBase = static_cast<int>(lua_tonumber(state, 3));
+            if (argCountParam != extra) {
+                ok = false;
+                encodeError = "args count must equal the number of trailing arguments (got " +
+                              std::to_string(argCountParam) + ", expected " + std::to_string(extra) + ")";
+            } else if (argCountParam < 0 || argCountParam > 255 ||
+                       outParam < 0 || outParam > 255 ||
+                       localsBase < 0 || localsBase > 255) {
+                ok = false;
+                encodeError = "args, out and locals_base_index must be in range 0..255";
+            } else {
+                if (!PutByte(p, end, static_cast<uint8_t>(argCountParam))) ok = false;
+                if (ok && !PutByte(p, end, static_cast<uint8_t>(outParam))) ok = false;
+                if (ok && !PutByte(p, end, static_cast<uint8_t>(localsBase))) ok = false;
+                if (ok) {
+                    int32_t label = static_cast<int32_t>(lua_tonumber(state, 4));
+                    p = vcs_script_put_imm32(p, end, static_cast<uint32_t>(label));
+                    if (!p) ok = false;
+                }
+                for (int i = 5; ok && i <= provided; ++i) {
+                    if (!EncodeTaggedValue(state, i, p, end)) {
+                        ok = false;
+                        encodeError = "unsupported argument #" + std::to_string(i - 4) +
+                                      " (use number, boolean, string, scm.int() or scm.float())";
+                    }
+                }
+            }
+        }
+    } else if (isVariadic && info->opcode == 0x0024) {
+        // START_NEW_SCRIPT encoding: label, tagged args..., 0x00 terminator
+        if (provided - 1 > 96) {
+            ok = false;
+            encodeError = "start_new_script accepts at most 96 trailing arguments";
+        } else if (!lua_isnumber(state, 1)) {
+            ok = false;
+            encodeError = "label must be a number";
+        } else {
+            int32_t label = static_cast<int32_t>(lua_tonumber(state, 1));
+            p = vcs_script_put_imm32(p, end, static_cast<uint32_t>(label));
             if (!p) ok = false;
-        } else if (arg == 'f') {
-            float value = static_cast<float>(luaL_checknumber(state, inputIndex++));
-            uint32_t bits = 0;
-            std::memcpy(&bits, &value, sizeof(bits));
-            p = vcs_script_put_imm32(p, end, bits);
-            if (!p) ok = false;
-        } else if (arg == 's') {
-            size_t len = 0;
-            const char* text = luaL_checklstring(state, inputIndex++, &len);
-            if (static_cast<size_t>(end - p) < len + 2) {
+            for (int i = 2; ok && i <= provided; ++i) {
+                if (!EncodeTaggedValue(state, i, p, end)) {
+                    ok = false;
+                    encodeError = "unsupported argument #" + std::to_string(i - 1) +
+                                  " (use number, boolean, string, scm.int() or scm.float())";
+                }
+            }
+            if (ok && !PutByte(p, end, 0x00)) ok = false;
+        }
+    } else if (isVariadic) {
+        ok = false;
+    } else {
+        for (int i = 0; ok && i < argCount; ++i) {
+            char arg = args[i];
+            char type = i < typeCount ? types[i] : 'i';
+            bool isOutput = ((info->outputMask >> i) & 1) != 0;
+            if (isOutput) {
+                if (slot->var_count >= VCS_SCRIPT_MAX_VARIABLES) { ok = false; break; }
+                int var = slot->var_count++;
+                slot->vars[var] = 0;
+                slot->out_ptrs[var] = &outputValues[static_cast<size_t>(outputIndex++)];
+                if (!PutByte(p, end, static_cast<uint8_t>(0x0D + var))) ok = false;
+            } else if (arg == 'v') {
+                if (slot->var_count >= VCS_SCRIPT_MAX_VARIABLES) { ok = false; break; }
+                int var = slot->var_count++;
+                slot->vars[var] = ReadIntegerBits(state, inputIndex++, type);
+                slot->out_ptrs[var] = nullptr;
+                if (!PutByte(p, end, static_cast<uint8_t>(0x0D + var))) ok = false;
+            } else if (arg == 'i') {
+                uint32_t bits = ReadIntegerBits(state, inputIndex++, type);
+                p = vcs_script_put_imm32(p, end, bits);
+                if (!p) ok = false;
+            } else if (arg == 'f') {
+                float value = static_cast<float>(luaL_checknumber(state, inputIndex++));
+                uint32_t bits = 0;
+                std::memcpy(&bits, &value, sizeof(bits));
+                p = vcs_script_put_imm32(p, end, bits);
+                if (!p) ok = false;
+            } else if (arg == 's') {
+                size_t len = 0;
+                const char* text = luaL_checklstring(state, inputIndex++, &len);
+                if (static_cast<size_t>(end - p) < len + 2) {
+                    ok = false;
+                    break;
+                }
+                *p++ = 0x0A;
+                std::memcpy(p, text, len);
+                p += len;
+                *p++ = '\0';
+            } else {
                 ok = false;
                 break;
             }
-            *p++ = 0x0A;
-            std::memcpy(p, text, len);
-            p += len;
-            *p++ = '\0';
-        } else {
-            ok = false;
-            break;
         }
     }
 
@@ -256,6 +454,9 @@ int ScmBridge::LuaDispatch(lua_State* state)
 
     if (!ok) {
         InterlockedExchange(&slot->busy, 0);
+        if (!encodeError.empty()) {
+            return luaL_error(state, "%s: %s", info->name, encodeError.c_str());
+        }
         return luaL_error(state, "%s: failed to encode SCM command", info->name);
     }
 
