@@ -1,0 +1,47 @@
+#include "MoonLoaderPlugin.hpp"
+
+#include "vcsplugin.h"
+#include "game/D3D9FrameHook.hpp"
+
+#include <windows.h>
+
+namespace moonloader {
+
+MoonLoaderPlugin& MoonLoaderPlugin::Instance()
+{
+    static MoonLoaderPlugin instance;
+    return instance;
+}
+
+int MoonLoaderPlugin::Initialize(const VCSPLUGIN_Context* context, const void* pluginAnchor)
+{
+    if (initialized_) return 1;
+    if (!context || context->api_version < 3) return 0;
+
+    if (!paths_.Initialize(pluginAnchor)) return 0;
+
+    HANDLE truncate = CreateFileA(paths_.LogPath().c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                                  nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (truncate != INVALID_HANDLE_VALUE) CloseHandle(truncate);
+    logger_.Initialize(paths_.LogPath());
+    logger_.Info("MoonLoader for GTA Vice City Stories 20th Anniversary Edition");
+    logger_.Info("Game directory: " + paths_.GameDir());
+    logger_.Info("Scripts directory: " + paths_.ScriptsDir());
+
+    if (!game_.Resolve(context->base)) {
+        logger_.Warning("player signature was not resolved; player helpers are unavailable");
+    }
+
+    auto frameHook = std::make_unique<D3D9FrameHook>(logger_, context->base);
+    engine_ = std::make_unique<ScriptEngine>(logger_, paths_, game_, std::move(frameHook));
+    if (!engine_->Initialize(context->base)) {
+        logger_.Error("failed to initialize script engine");
+        engine_.reset();
+        return 0;
+    }
+    engine_->Start();
+    initialized_ = true;
+    return 1;
+}
+
+} // namespace moonloader

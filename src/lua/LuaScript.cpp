@@ -1,0 +1,281 @@
+#include "LuaScript.hpp"
+
+#include "LuaBinder.hpp"
+#include "LuaThread.hpp"
+
+extern "C" {
+#include "lua.h"
+#include "lauxlib.h"
+}
+
+#include <windows.h>
+
+#include <algorithm>
+#include <cstring>
+
+namespace moonloader {
+
+namespace {
+
+std::string BaseName(const std::string& path)
+{
+    size_t slash = path.find_last_of("\\/");
+    return slash == std::string::npos ? path : path.substr(slash + 1);
+}
+
+std::string StripExtension(const std::string& filename)
+{
+    size_t dot = filename.find_last_of('.');
+    return dot == std::string::npos ? filename : filename.substr(0, dot);
+}
+
+} // namespace
+
+LuaScript::LuaScript(ScriptEngine& engine, uint32_t id, std::string path)
+    : engine_(engine), id_(id), path_(std::move(path)), filename_(BaseName(path_)),
+      name_(StripExtension(filename_))
+{
+    metadata_.name = name_;
+}
+
+LuaScript::~LuaScript()
+{
+    if (!finished_) {
+        finished_ = true;
+        state_.Close();
+    }
+}
+
+bool LuaScript::Load()
+{
+    if (loaded_) return true;
+    if (!state_.Open()) {
+        engine_.Log().Error("failed to create Lua state for " + filename_);
+        return false;
+    }
+
+    LuaBinder::Bind(engine_, *this);
+    std::string error;
+    if (!state_.LoadFile(path_, error)) {
+        engine_.Log().Error("[" + filename_ + "] " + error);
+        state_.Close();
+        return false;
+    }
+    if (!state_.PCall(0, 0, error)) {
+        engine_.Log().Error("[" + filename_ + "] " + error);
+        state_.Close();
+        return false;
+    }
+
+    if (metadata_.name.empty()) metadata_.name = StripExtension(filename_);
+    name_ = metadata_.name;
+    loaded_ = true;
+
+    CreateMainThread();
+    return true;
+}
+
+void LuaScript::CreateMainThread()
+{
+    lua_State* state = state_.Raw();
+    if (!state) return;
+    lua_getglobal(state, "main");
+    if (!lua_isfunction(state, -1)) {
+        lua_pop(state, 1);
+        return;
+    }
+    lua_State* co = lua_newthread(state);
+    int ref = luaL_ref(state, LUA_REGISTRYINDEX);
+    lua_xmove(state, co, 1);
+    auto thread = std::make_unique<LuaThread>(*this, co, ref, true, "main");
+    LuaThread* raw = thread.get();
+    threads_.push_back(std::move(thread));
+    raw->Resume();
+}
+
+LuaThread* LuaScript::SpawnThread(lua_State* callerState, int argumentCount)
+{
+    if (!callerState || argumentCount <= 0) return nullptr;
+    lua_State* co = lua_newthread(callerState);
+    if (!co) return nullptr;
+    int ref = luaL_ref(callerState, LUA_REGISTRYINDEX);
+    lua_xmove(callerState, co, argumentCount);
+    auto thread = std::make_unique<LuaThread>(*this, co, ref, false, "thread", argumentCount - 1);
+    LuaThread* raw = thread.get();
+    threads_.push_back(std::move(thread));
+    raw->Resume();
+    return raw;
+}
+
+void LuaScript::NotifyThreadFinished(LuaThread& thread)
+{
+    if (thread.IsMain()) mainFinished_ = true;
+}
+
+bool LuaScript::HasGlobalFunction(const char* functionName) const
+{
+    lua_State* state = const_cast<LuaScript*>(this)->state_.Raw();
+    if (!state) return false;
+    int top = lua_gettop(state);
+    lua_getglobal(state, functionName);
+    bool result = lua_isfunction(state, -1) != 0;
+    lua_settop(state, top);
+    return result;
+}
+
+bool LuaScript::HasEventBinding() const
+{
+    if (!eventHandlers_.empty()) return true;
+    static const char* kEvents[] = {
+        "onExitScript", "onQuitGame", "onScriptLoad", "onScriptTerminate",
+        "onSystemInitialized", "onScriptMessage", "onSystemMessage",
+        "onWindowMessage", "onStartNewGame", "onLoadGame", "onSaveGame"
+    };
+    for (const char* event : kEvents) {
+        if (HasGlobalFunction(event)) return true;
+    }
+    return false;
+}
+
+void LuaScript::AddEventHandler(const std::string& eventName, int functionIndex)
+{
+    lua_State* state = state_.Raw();
+    if (!state) return;
+    lua_pushvalue(state, functionIndex);
+    int ref = luaL_ref(state, LUA_REGISTRYINDEX);
+    eventHandlers_[eventName].push_back(ref);
+}
+
+int LuaScript::ReferenceFunction(int functionIndex)
+{
+    lua_State* state = state_.Raw();
+    if (!state) return LUA_NOREF;
+    lua_pushvalue(state, functionIndex);
+    return luaL_ref(state, LUA_REGISTRYINDEX);
+}
+
+void LuaScript::DispatchEvent(const std::string& eventName,
+                              const std::function<void(lua_State*)>& pushArguments,
+                              int argumentCount)
+{
+    if (!loaded_ || finished_) return;
+    lua_State* state = state_.Raw();
+    if (!state) return;
+
+    ScriptEngine::ExecutionContextGuard guard(engine_, this, nullptr);
+    int top = lua_gettop(state);
+
+    lua_getglobal(state, eventName.c_str());
+    if (lua_isfunction(state, -1)) {
+        if (pushArguments) pushArguments(state);
+        std::string error;
+        if (!state_.PCall(argumentCount, 0, error)) {
+            engine_.Log().Error("[" + name_ + "] event " + eventName + ": " + error);
+        }
+    } else {
+        lua_pop(state, 1);
+    }
+    lua_settop(state, top);
+
+    auto handlerIt = eventHandlers_.find(eventName);
+    if (handlerIt != eventHandlers_.end()) {
+        std::vector<int> handlers = handlerIt->second;
+        for (int ref : handlers) {
+            lua_rawgeti(state, LUA_REGISTRYINDEX, ref);
+            if (!lua_isfunction(state, -1)) {
+                lua_pop(state, 1);
+                continue;
+            }
+            if (pushArguments) pushArguments(state);
+            std::string error;
+            if (!state_.PCall(argumentCount, 0, error)) {
+                engine_.Log().Error("[" + name_ + "] handler " + eventName + ": " + error);
+            }
+            lua_settop(state, top);
+        }
+    }
+    lua_settop(state, top);
+}
+
+void LuaScript::Update(uint64_t now)
+{
+    if (!loaded_ || finished_) return;
+
+    if (reloadRequested_) {
+        reloadRequested_ = false;
+        engine_.RequestReload();
+        return;
+    }
+    if (unloadRequested_) {
+        Finish(false);
+        return;
+    }
+    if (paused_) return;
+
+    for (size_t i = 0; i < threads_.size();) {
+        LuaThread* thread = threads_[i].get();
+        if (!thread || thread->IsFinished()) {
+            threads_.erase(threads_.begin() + static_cast<std::ptrdiff_t>(i));
+            continue;
+        }
+        if (!thread->IsParked() && thread->WakeTick() <= now) {
+            thread->Resume();
+        }
+        if (thread->IsFinished()) {
+            threads_.erase(threads_.begin() + static_cast<std::ptrdiff_t>(i));
+            continue;
+        }
+        ++i;
+    }
+
+    if (mainFinished_) {
+        bool hasLiveThread = false;
+        for (const auto& thread : threads_) {
+            if (thread && !thread->IsFinished()) {
+                hasLiveThread = true;
+                break;
+            }
+        }
+        if (!hasLiveThread && !HasEventBinding()) {
+            Finish(false);
+        }
+    }
+}
+
+void LuaScript::Finish(bool quitGame)
+{
+    if (finished_) return;
+    if (loaded_) {
+        DispatchEvent("onExitScript", [quitGame](lua_State* state) {
+            lua_pushboolean(state, quitGame ? 1 : 0);
+        }, 1);
+    }
+    finished_ = true;
+    loaded_ = false;
+    threads_.clear();
+    state_.Close();
+}
+
+void LuaScript::Shutdown(bool quitGame)
+{
+    if (finished_) return;
+    if (loaded_) {
+        if (quitGame) {
+            DispatchEvent("onQuitGame", nullptr, 0);
+        }
+        DispatchEvent("onExitScript", [quitGame](lua_State* state) {
+            lua_pushboolean(state, quitGame ? 1 : 0);
+        }, 1);
+    }
+    finished_ = true;
+    loaded_ = false;
+    threads_.clear();
+    state_.Close();
+}
+
+void LuaScript::RequestReload()
+{
+    reloadRequested_ = true;
+}
+
+} // namespace moonloader

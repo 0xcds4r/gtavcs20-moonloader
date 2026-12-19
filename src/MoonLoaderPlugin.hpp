@@ -1,0 +1,33 @@
+#pragma once
+
+#include "core/GamePaths.hpp"
+#include "core/Logger.hpp"
+#include "game/GameMemory.hpp"
+#include "lua/ScriptEngine.hpp"
+
+#include <memory>
+
+struct VCSPLUGIN_Context;
+struct VCSPLUGIN_Context;
+
+namespace moonloader {
+
+class MoonLoaderPlugin {
+public:
+    static MoonLoaderPlugin& Instance();
+
+    int Initialize(const VCSPLUGIN_Context* context, const void* pluginAnchor);
+
+private:
+    MoonLoaderPlugin() = default;
+    MoonLoaderPlugin(const MoonLoaderPlugin&) = delete;
+    MoonLoaderPlugin& operator=(const MoonLoaderPlugin&) = delete;
+
+    Logger logger_;
+    GamePaths paths_;
+    GameMemory game_;
+    std::unique_ptr<ScriptEngine> engine_;
+    bool initialized_ = false;
+};
+
+} // namespace moonloader

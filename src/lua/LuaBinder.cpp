@@ -1,0 +1,955 @@
+#include "LuaBinder.hpp"
+
+#include "LuaScript.hpp"
+#include "LuaThread.hpp"
+#include "ScriptEngine.hpp"
+
+#include "vcsplugin.h"
+
+extern "C" {
+#include "lua.h"
+#include "lauxlib.h"
+#include "lualib.h"
+}
+
+#include <windows.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <fstream>
+#include <sstream>
+#include <string>
+#include <vector>
+
+namespace moonloader {
+
+namespace {
+
+struct ScriptReference {
+    ScriptEngine* engine;
+    uint32_t id;
+};
+
+struct ThreadReference {
+    LuaScript* script;
+    LuaThread* thread;
+};
+
+constexpr const char* kScriptMeta = "MoonLoader.Script";
+constexpr const char* kThreadMeta = "MoonLoader.Thread";
+
+LuaThread* ResolveThread(lua_State* state)
+{
+    auto* reference = static_cast<ThreadReference*>(luaL_checkudata(state, 1, kThreadMeta));
+    if (!reference || !reference->thread || !reference->script) return nullptr;
+    return reference->thread;
+}
+
+LuaScript* ResolveScript(lua_State* state, int index)
+{
+    auto* reference = static_cast<ScriptReference*>(luaL_checkudata(state, index, kScriptMeta));
+    if (!reference || !reference->engine) return nullptr;
+    return reference->engine->FindScriptById(reference->id);
+}
+
+std::string Trim(const std::string& value)
+{
+    size_t start = value.find_first_not_of(" \t\r\n");
+    if (start == std::string::npos) return {};
+    size_t end = value.find_last_not_of(" \t\r\n");
+    return value.substr(start, end - start + 1);
+}
+
+bool IsNumberString(const std::string& text)
+{
+    if (text.empty()) return false;
+    char* end = nullptr;
+    std::strtod(text.c_str(), &end);
+    return end && *end == '\0';
+}
+
+void SetIniValue(lua_State* state, const std::string& key, const std::string& raw, int tableIndex)
+{
+    if (raw == "true") {
+        lua_pushboolean(state, 1);
+    } else if (raw == "false") {
+        lua_pushboolean(state, 0);
+    } else if (IsNumberString(raw)) {
+        lua_pushnumber(state, std::strtod(raw.c_str(), nullptr));
+    } else {
+        lua_pushlstring(state, raw.data(), raw.size());
+    }
+    lua_setfield(state, tableIndex, key.c_str());
+}
+
+void ParseIniIntoTable(lua_State* state, const std::string& content, int tableIndex)
+{
+    std::istringstream input(content);
+    std::string line;
+    std::string section;
+    while (std::getline(input, line)) {
+        line = Trim(line);
+        if (line.empty() || line[0] == ';' || line[0] == '#') continue;
+        if (line.front() == '[' && line.back() == ']') {
+            section = Trim(line.substr(1, line.size() - 2));
+            if (!section.empty()) {
+                lua_getfield(state, tableIndex, section.c_str());
+                if (!lua_istable(state, -1)) {
+                    lua_pop(state, 1);
+                    lua_newtable(state);
+                    lua_pushvalue(state, -1);
+                    lua_setfield(state, tableIndex, section.c_str());
+                }
+                lua_pop(state, 1);
+            }
+            continue;
+        }
+        size_t eq = line.find('=');
+        if (eq == std::string::npos) continue;
+        std::string key = Trim(line.substr(0, eq));
+        std::string value = Trim(line.substr(eq + 1));
+        if (value.size() >= 2 &&
+            ((value.front() == '"' && value.back() == '"') ||
+             (value.front() == '\'' && value.back() == '\''))) {
+            value = value.substr(1, value.size() - 2);
+        }
+        if (key.empty()) continue;
+        if (!section.empty()) {
+            lua_getfield(state, tableIndex, section.c_str());
+            if (lua_istable(state, -1)) SetIniValue(state, key, value, lua_gettop(state));
+            lua_pop(state, 1);
+        } else {
+            SetIniValue(state, key, value, tableIndex);
+        }
+    }
+}
+
+void WriteIniTable(std::ostringstream& out, lua_State* state, int tableIndex, const std::string& prefix)
+{
+    lua_pushnil(state);
+    while (lua_next(state, tableIndex) != 0) {
+        if (lua_isstring(state, -2)) {
+            std::string key = lua_tostring(state, -2);
+            if (!lua_istable(state, -1)) {
+                if (prefix.empty()) {
+                    out << key << "=";
+                    if (lua_isboolean(state, -1)) {
+                        out << (lua_toboolean(state, -1) ? "true" : "false");
+                    } else {
+                        out << lua_tostring(state, -1);
+                    }
+                    out << "\r\n";
+                }
+            }
+        }
+        lua_pop(state, 1);
+    }
+}
+
+void WriteIniSections(std::ostringstream& out, lua_State* state, int tableIndex)
+{
+    lua_pushnil(state);
+    while (lua_next(state, tableIndex) != 0) {
+        if (lua_isstring(state, -2) && lua_istable(state, -1)) {
+            std::string section = lua_tostring(state, -2);
+            out << "[" << section << "]\r\n";
+            int sectionIndex = lua_gettop(state);
+            lua_pushnil(state);
+            while (lua_next(state, sectionIndex) != 0) {
+                if (lua_isstring(state, -2)) {
+                    std::string key = lua_tostring(state, -2);
+                    out << key << "=";
+                    if (lua_isboolean(state, -1)) {
+                        out << (lua_toboolean(state, -1) ? "true" : "false");
+                    } else if (lua_isnumber(state, -1)) {
+                        out << lua_tonumber(state, -1);
+                    } else if (lua_isstring(state, -1)) {
+                        out << lua_tostring(state, -1);
+                    }
+                    out << "\r\n";
+                }
+                lua_pop(state, 1);
+            }
+            out << "\r\n";
+        }
+        lua_pop(state, 1);
+    }
+}
+
+void CopyDefaults(lua_State* state, int defaultsIndex, int targetIndex)
+{
+    if (!lua_istable(state, defaultsIndex)) return;
+    lua_pushnil(state);
+    while (lua_next(state, defaultsIndex) != 0) {
+        if (lua_isstring(state, -2)) {
+            int top = lua_gettop(state);
+            lua_pushvalue(state, top - 1); /* key */
+            lua_pushvalue(state, top);     /* value */
+            lua_settable(state, targetIndex);
+        }
+        lua_pop(state, 1);
+    }
+}
+
+} // namespace
+
+LuaScript* LuaBinder::UpvalueScript(lua_State* state)
+{
+    return static_cast<LuaScript*>(lua_touserdata(state, lua_upvalueindex(1)));
+}
+
+void LuaBinder::PushScriptReference(lua_State* state, ScriptEngine& engine, LuaScript* script)
+{
+    if (!script) {
+        lua_pushnil(state);
+        return;
+    }
+    auto* reference = static_cast<ScriptReference*>(lua_newuserdata(state, sizeof(ScriptReference)));
+    reference->engine = &engine;
+    reference->id = script->Id();
+    luaL_getmetatable(state, kScriptMeta);
+    lua_setmetatable(state, -2);
+}
+
+void LuaBinder::PushThreadReference(lua_State* state, LuaScript* script, void* thread)
+{
+    if (!script || !thread) {
+        lua_pushnil(state);
+        return;
+    }
+    auto* reference = static_cast<ThreadReference*>(lua_newuserdata(state, sizeof(ThreadReference)));
+    reference->script = script;
+    reference->thread = static_cast<LuaThread*>(thread);
+    luaL_getmetatable(state, kThreadMeta);
+    lua_setmetatable(state, -2);
+}
+
+std::string LuaBinder::ValueToString(lua_State* state, int index)
+{
+    int type = lua_type(state, index);
+    switch (type) {
+    case LUA_TSTRING:
+    case LUA_TNUMBER:
+        return lua_tostring(state, index);
+    case LUA_TBOOLEAN:
+        return lua_toboolean(state, index) ? "true" : "false";
+    case LUA_TNIL:
+        return "nil";
+    default: {
+        const char* name = lua_typename(state, type);
+        int indexCopy = index;
+        if (indexCopy < 0) indexCopy = lua_gettop(state) + indexCopy + 1;
+        char buf[64];
+        std::snprintf(buf, sizeof(buf), "%s: %p", name ? name : "value",
+                      lua_topointer(state, indexCopy));
+        return buf;
+    }
+    }
+}
+
+void LuaBinder::RegisterGlobal(lua_State* state, const char* name, lua_CFunction function,
+                               LuaScript& script)
+{
+    lua_pushlightuserdata(state, &script);
+    lua_pushcclosure(state, function, 1);
+    lua_setglobal(state, name);
+}
+
+void LuaBinder::RegisterTableFunction(lua_State* state, int tableIndex, const char* name,
+                                      lua_CFunction function, LuaScript& script)
+{
+    if (tableIndex < 0 && tableIndex > LUA_REGISTRYINDEX) tableIndex = lua_gettop(state) + tableIndex + 1;
+    lua_pushstring(state, name);
+    lua_pushlightuserdata(state, &script);
+    lua_pushcclosure(state, function, 1);
+    lua_settable(state, tableIndex);
+}
+
+void LuaBinder::Bind(ScriptEngine& engine, LuaScript& script)
+{
+    lua_State* state = script.State();
+    if (!state) return;
+
+    RegisterGlobal(state, "script_name", &LuaBinder::ScriptName, script);
+    RegisterGlobal(state, "script_author", &LuaBinder::ScriptAuthor, script);
+    RegisterGlobal(state, "script_authors", &LuaBinder::ScriptAuthors, script);
+    RegisterGlobal(state, "script_version", &LuaBinder::ScriptVersion, script);
+    RegisterGlobal(state, "script_version_number", &LuaBinder::ScriptVersionNumber, script);
+    RegisterGlobal(state, "script_description", &LuaBinder::ScriptDescription, script);
+    RegisterGlobal(state, "script_dependencies", &LuaBinder::ScriptDependencies, script);
+    RegisterGlobal(state, "script_moonloader", &LuaBinder::ScriptMoonloader, script);
+    RegisterGlobal(state, "script_url", &LuaBinder::ScriptUrl, script);
+    RegisterGlobal(state, "script_properties", &LuaBinder::ScriptProperties, script);
+    RegisterGlobal(state, "wait", &LuaBinder::Wait, script);
+    RegisterGlobal(state, "print", &LuaBinder::Print, script);
+    RegisterGlobal(state, "thisScript", &LuaBinder::ThisScript, script);
+    RegisterGlobal(state, "reloadScripts", &LuaBinder::ReloadScripts, script);
+    RegisterGlobal(state, "addEventHandler", &LuaBinder::AddEventHandler, script);
+    RegisterGlobal(state, "removeEventHandler", &LuaBinder::RemoveEventHandler, script);
+    RegisterGlobal(state, "isKeyDown", &LuaBinder::IsKeyDown, script);
+    RegisterGlobal(state, "getTickCount", &LuaBinder::GetTickCount, script);
+    RegisterGlobal(state, "isPlayerPlaying", &LuaBinder::IsPlayerPlaying, script);
+    RegisterGlobal(state, "getPlayerPos", &LuaBinder::GetPlayerPosition, script);
+
+    RegisterScriptObject(state, script);
+    RegisterScriptLibrary(state, script);
+    RegisterLuaThreadLibrary(state, script);
+    RegisterMemoryLibrary(state, script);
+    RegisterIniLibrary(state, script);
+    RegisterGameLibrary(state, script);
+
+    (void)engine;
+}
+
+void LuaBinder::RegisterScriptObject(lua_State* state, LuaScript& script)
+{
+    if (luaL_newmetatable(state, kScriptMeta)) {
+        lua_pushcfunction(state, &LuaBinder::ScriptObjectIndex);
+        lua_setfield(state, -2, "__index");
+        lua_pushcfunction(state, &LuaBinder::ScriptObjectToString);
+        lua_setfield(state, -2, "__tostring");
+    }
+    lua_pop(state, 1);
+    (void)script;
+}
+
+void LuaBinder::RegisterScriptLibrary(lua_State* state, LuaScript& script)
+{
+    lua_newtable(state);
+    int table = lua_gettop(state);
+    RegisterTableFunction(state, table, "load", &LuaBinder::ScriptLoad, script);
+    RegisterTableFunction(state, table, "find", &LuaBinder::ScriptFind, script);
+    RegisterTableFunction(state, table, "list", &LuaBinder::ScriptList, script);
+    RegisterTableFunction(state, table, "get", &LuaBinder::ScriptGet, script);
+    if (script.State()) {
+        PushScriptReference(state, script.Engine(), &script);
+        lua_setfield(state, table, "this");
+    }
+    lua_setglobal(state, "script");
+}
+
+void LuaBinder::RegisterLuaThreadLibrary(lua_State* state, LuaScript& script)
+{
+    lua_newtable(state);
+    int table = lua_gettop(state);
+    RegisterTableFunction(state, table, "create", &LuaBinder::LuaThreadCreate, script);
+    lua_setglobal(state, "lua_thread");
+
+    if (luaL_newmetatable(state, kThreadMeta)) {
+        lua_pushcfunction(state, &LuaBinder::ThreadObjectIndex);
+        lua_setfield(state, -2, "__index");
+        lua_pushcfunction(state, &LuaBinder::ThreadObjectToString);
+        lua_setfield(state, -2, "__tostring");
+    }
+    lua_pop(state, 1);
+}
+
+void LuaBinder::RegisterMemoryLibrary(lua_State* state, LuaScript& script)
+{
+    lua_newtable(state);
+    int table = lua_gettop(state);
+    RegisterTableFunction(state, table, "read", &LuaBinder::MemoryRead, script);
+    RegisterTableFunction(state, table, "write", &LuaBinder::MemoryWrite, script);
+    RegisterTableFunction(state, table, "getint8", &LuaBinder::MemoryGetInt8, script);
+    RegisterTableFunction(state, table, "getint16", &LuaBinder::MemoryGetInt16, script);
+    RegisterTableFunction(state, table, "getint32", &LuaBinder::MemoryGetInt32, script);
+    RegisterTableFunction(state, table, "setint8", &LuaBinder::MemorySetInt8, script);
+    RegisterTableFunction(state, table, "setint16", &LuaBinder::MemorySetInt16, script);
+    RegisterTableFunction(state, table, "setint32", &LuaBinder::MemorySetInt32, script);
+    RegisterTableFunction(state, table, "getfloat", &LuaBinder::MemoryGetFloat, script);
+    RegisterTableFunction(state, table, "setfloat", &LuaBinder::MemorySetFloat, script);
+    lua_setglobal(state, "memory");
+}
+
+void LuaBinder::RegisterIniLibrary(lua_State* state, LuaScript& script)
+{
+    lua_newtable(state);
+    int table = lua_gettop(state);
+    RegisterTableFunction(state, table, "load", &LuaBinder::IniLoad, script);
+    RegisterTableFunction(state, table, "save", &LuaBinder::IniSave, script);
+    lua_setglobal(state, "inicfg");
+}
+
+void LuaBinder::RegisterGameLibrary(lua_State* state, LuaScript& script)
+{
+    lua_newtable(state);
+    int table = lua_gettop(state);
+    RegisterTableFunction(state, table, "isPlayerPlaying", &LuaBinder::GameIsPlayerPlaying, script);
+    RegisterTableFunction(state, table, "getPlayerPos", &LuaBinder::GameGetPlayerPos, script);
+    RegisterTableFunction(state, table, "print", &LuaBinder::GamePrint, script);
+    lua_setglobal(state, "game");
+}
+
+int LuaBinder::ScriptName(lua_State* state)
+{
+    LuaScript* script = UpvalueScript(state);
+    const char* value = luaL_optstring(state, 1, "");
+    script->SetDisplayName(value);
+    return 0;
+}
+
+int LuaBinder::ScriptAuthor(lua_State* state)
+{
+    LuaScript* script = UpvalueScript(state);
+    const char* value = luaL_optstring(state, 1, "");
+    script->MutableMetadata().author = value;
+    if (!value[0]) return 0;
+    auto& authors = script->MutableMetadata().authors;
+    if (std::find(authors.begin(), authors.end(), value) == authors.end())
+        authors.push_back(value);
+    return 0;
+}
+
+int LuaBinder::ScriptAuthors(lua_State* state)
+{
+    LuaScript* script = UpvalueScript(state);
+    int count = lua_gettop(state);
+    for (int i = 1; i <= count; i++) {
+        const char* value = luaL_optstring(state, i, "");
+        if (!value[0]) continue;
+        auto& authors = script->MutableMetadata().authors;
+        if (std::find(authors.begin(), authors.end(), value) == authors.end())
+            authors.push_back(value);
+    }
+    if (!script->MutableMetadata().authors.empty())
+        script->MutableMetadata().author = script->MutableMetadata().authors.front();
+    return 0;
+}
+
+int LuaBinder::ScriptVersion(lua_State* state)
+{
+    LuaScript* script = UpvalueScript(state);
+    script->MutableMetadata().version = luaL_optstring(state, 1, "");
+    return 0;
+}
+
+int LuaBinder::ScriptVersionNumber(lua_State* state)
+{
+    LuaScript* script = UpvalueScript(state);
+    script->MutableMetadata().versionNumber = static_cast<uint32_t>(luaL_optinteger(state, 1, 0));
+    return 0;
+}
+
+int LuaBinder::ScriptDescription(lua_State* state)
+{
+    LuaScript* script = UpvalueScript(state);
+    script->MutableMetadata().description = luaL_optstring(state, 1, "");
+    return 0;
+}
+
+int LuaBinder::ScriptDependencies(lua_State* state)
+{
+    LuaScript* script = UpvalueScript(state);
+    int count = lua_gettop(state);
+    for (int i = 1; i <= count; i++) {
+        const char* value = luaL_optstring(state, i, "");
+        if (value[0]) script->MutableMetadata().dependencies.push_back(value);
+    }
+    return 0;
+}
+
+int LuaBinder::ScriptMoonloader(lua_State* state)
+{
+    LuaScript* script = UpvalueScript(state);
+    script->MutableMetadata().moonloaderVersion = static_cast<int>(luaL_optinteger(state, 1, 0));
+    return 0;
+}
+
+int LuaBinder::ScriptUrl(lua_State* state)
+{
+    LuaScript* script = UpvalueScript(state);
+    script->MutableMetadata().url = luaL_optstring(state, 1, "");
+    return 0;
+}
+
+int LuaBinder::ScriptProperties(lua_State* state)
+{
+    LuaScript* script = UpvalueScript(state);
+    int count = lua_gettop(state);
+    for (int i = 1; i <= count; i++) {
+        const char* value = luaL_optstring(state, i, "");
+        if (value[0]) script->MutableMetadata().properties.push_back(value);
+    }
+    return 0;
+}
+
+int LuaBinder::Wait(lua_State* state)
+{
+    LuaScript* script = UpvalueScript(state);
+    if (!script) return 0;
+    int milliseconds = static_cast<int>(luaL_optinteger(state, 1, 0));
+    LuaThread* thread = script->Engine().CurrentThread();
+    if (!thread) return luaL_error(state, "wait() can only be used in main() or lua_thread");
+    thread->RequestWait(milliseconds);
+    return lua_yield(state, 0);
+}
+
+int LuaBinder::Print(lua_State* state)
+{
+    LuaScript* script = UpvalueScript(state);
+    if (!script) return 0;
+    int count = lua_gettop(state);
+    std::string message;
+    for (int i = 1; i <= count; i++) {
+        if (i > 1) message += "\t";
+        message += ValueToString(state, i);
+    }
+    script->Engine().OnLuaPrint(*script, message);
+    return 0;
+}
+
+int LuaBinder::ThisScript(lua_State* state)
+{
+    LuaScript* script = UpvalueScript(state);
+    if (!script) {
+        lua_pushnil(state);
+        return 1;
+    }
+    PushScriptReference(state, script->Engine(), script);
+    return 1;
+}
+
+int LuaBinder::ReloadScripts(lua_State* state)
+{
+    LuaScript* script = UpvalueScript(state);
+    if (script) script->Engine().RequestReload();
+    return 0;
+}
+
+int LuaBinder::AddEventHandler(lua_State* state)
+{
+    LuaScript* script = UpvalueScript(state);
+    if (!script) return 0;
+    const char* eventName = luaL_checkstring(state, 1);
+    luaL_checktype(state, 2, LUA_TFUNCTION);
+    script->AddEventHandler(eventName, 2);
+    return 0;
+}
+
+int LuaBinder::RemoveEventHandler(lua_State* state)
+{
+    (void)state;
+    return 0;
+}
+
+int LuaBinder::IsKeyDown(lua_State* state)
+{
+    int key = static_cast<int>(luaL_checkinteger(state, 1));
+    lua_pushboolean(state, (GetAsyncKeyState(key) & 0x8000) != 0);
+    return 1;
+}
+
+int LuaBinder::GetTickCount(lua_State* state)
+{
+    lua_pushnumber(state, static_cast<lua_Number>(GetTickCount64()));
+    return 1;
+}
+
+int LuaBinder::IsPlayerPlaying(lua_State* state)
+{
+    LuaScript* script = UpvalueScript(state);
+    bool playing = script && script->Engine().Game().IsPlayerAvailable();
+    lua_pushboolean(state, playing);
+    return 1;
+}
+
+int LuaBinder::GetPlayerPosition(lua_State* state)
+{
+    LuaScript* script = UpvalueScript(state);
+    float x = 0.0f, y = 0.0f, z = 0.0f;
+    if (!script || !script->Engine().Game().GetPlayerPosition(x, y, z)) {
+        lua_pushnil(state);
+        return 1;
+    }
+    lua_pushnumber(state, x);
+    lua_pushnumber(state, y);
+    lua_pushnumber(state, z);
+    return 3;
+}
+
+int LuaBinder::ScriptObjectIndex(lua_State* state)
+{
+    auto* reference = static_cast<ScriptReference*>(luaL_checkudata(state, 1, kScriptMeta));
+    if (!reference || !reference->engine) return 0;
+    LuaScript* target = reference->engine->FindScriptById(reference->id);
+    if (!target) {
+        lua_pushnil(state);
+        return 1;
+    }
+    const char* key = luaL_checkstring(state, 2);
+    if (std::strcmp(key, "name") == 0) {
+        lua_pushstring(state, target->Name().c_str());
+        return 1;
+    }
+    if (std::strcmp(key, "author") == 0) {
+        lua_pushstring(state, target->Metadata().author.c_str());
+        return 1;
+    }
+    if (std::strcmp(key, "version") == 0) {
+        lua_pushstring(state, target->Metadata().version.c_str());
+        return 1;
+    }
+    if (std::strcmp(key, "description") == 0) {
+        lua_pushstring(state, target->Metadata().description.c_str());
+        return 1;
+    }
+    if (std::strcmp(key, "path") == 0) {
+        lua_pushstring(state, target->Path().c_str());
+        return 1;
+    }
+    if (std::strcmp(key, "filename") == 0) {
+        lua_pushstring(state, target->Filename().c_str());
+        return 1;
+    }
+    if (std::strcmp(key, "id") == 0) {
+        lua_pushnumber(state, target->Id());
+        return 1;
+    }
+    if (std::strcmp(key, "status") == 0) {
+        lua_pushstring(state, target->IsFinished() ? "dead" : (target->IsPaused() ? "paused" : "running"));
+        return 1;
+    }
+    if (std::strcmp(key, "authors") == 0) {
+        lua_newtable(state);
+        int index = 1;
+        for (const auto& author : target->Metadata().authors) {
+            lua_pushstring(state, author.c_str());
+            lua_rawseti(state, -2, index++);
+        }
+        return 1;
+    }
+    if (std::strcmp(key, "pause") == 0) { lua_pushcfunction(state, &LuaBinder::ScriptMethodPause); return 1; }
+    if (std::strcmp(key, "resume") == 0) { lua_pushcfunction(state, &LuaBinder::ScriptMethodResume); return 1; }
+    if (std::strcmp(key, "unload") == 0) { lua_pushcfunction(state, &LuaBinder::ScriptMethodUnload); return 1; }
+    if (std::strcmp(key, "reload") == 0) { lua_pushcfunction(state, &LuaBinder::ScriptMethodReload); return 1; }
+    if (std::strcmp(key, "isValid") == 0) { lua_pushcfunction(state, &LuaBinder::ScriptMethodIsValid); return 1; }
+    lua_pushnil(state);
+    return 1;
+}
+
+int LuaBinder::ScriptObjectToString(lua_State* state)
+{
+    auto* reference = static_cast<ScriptReference*>(luaL_checkudata(state, 1, kScriptMeta));
+    if (!reference || !reference->engine) {
+        lua_pushstring(state, "LuaScript(?)");
+        return 1;
+    }
+    LuaScript* target = reference->engine->FindScriptById(reference->id);
+    std::string text = "LuaScript(" + (target ? target->Name() : std::string("dead")) + ")";
+    lua_pushstring(state, text.c_str());
+    return 1;
+}
+
+int LuaBinder::ScriptMethodPause(lua_State* state)
+{
+    LuaScript* target = ResolveScript(state, 1);
+    if (target) target->Pause();
+    return 0;
+}
+
+int LuaBinder::ScriptMethodResume(lua_State* state)
+{
+    LuaScript* target = ResolveScript(state, 1);
+    if (target) target->Resume();
+    return 0;
+}
+
+int LuaBinder::ScriptMethodUnload(lua_State* state)
+{
+    LuaScript* target = ResolveScript(state, 1);
+    if (target) target->RequestUnload();
+    return 0;
+}
+
+int LuaBinder::ScriptMethodReload(lua_State* state)
+{
+    LuaScript* target = ResolveScript(state, 1);
+    if (target) target->RequestReload();
+    return 0;
+}
+
+int LuaBinder::ScriptMethodIsValid(lua_State* state)
+{
+    LuaScript* target = ResolveScript(state, 1);
+    lua_pushboolean(state, target && !target->IsFinished());
+    return 1;
+}
+
+int LuaBinder::ScriptLoad(lua_State* state)
+{
+    LuaScript* script = UpvalueScript(state);
+    if (!script) return 1;
+    const char* filename = luaL_checkstring(state, 1);
+    std::string path = script->Engine().Paths().ResolveUnderScripts(filename);
+    LuaScript* loaded = script->Engine().LoadScript(path);
+    PushScriptReference(state, script->Engine(), loaded);
+    return 1;
+}
+
+int LuaBinder::ScriptFind(lua_State* state)
+{
+    LuaScript* script = UpvalueScript(state);
+    if (!script) return 1;
+    const char* name = luaL_checkstring(state, 1);
+    LuaScript* found = script->Engine().FindScriptByName(name);
+    PushScriptReference(state, script->Engine(), found);
+    return 1;
+}
+
+int LuaBinder::ScriptList(lua_State* state)
+{
+    LuaScript* script = UpvalueScript(state);
+    lua_newtable(state);
+    if (!script) return 1;
+    int index = 1;
+    for (LuaScript* item : script->Engine().GetScripts()) {
+        if (!item || item->IsFinished()) continue;
+        PushScriptReference(state, script->Engine(), item);
+        lua_rawseti(state, -2, index++);
+    }
+    return 1;
+}
+
+int LuaBinder::ScriptGet(lua_State* state)
+{
+    LuaScript* script = UpvalueScript(state);
+    if (!script) return 1;
+    int id = static_cast<int>(luaL_checkinteger(state, 1));
+    LuaScript* found = script->Engine().FindScriptById(static_cast<uint32_t>(id));
+    PushScriptReference(state, script->Engine(), found);
+    return 1;
+}
+
+int LuaBinder::LuaThreadCreate(lua_State* state)
+{
+    LuaScript* script = UpvalueScript(state);
+    if (!script) return 0;
+    if (!lua_isfunction(state, 1))
+        return luaL_error(state, "lua_thread.create expects a function as first argument");
+    int argumentCount = lua_gettop(state);
+    LuaThread* thread = script->SpawnThread(state, argumentCount);
+    PushThreadReference(state, script, thread);
+    return 1;
+}
+
+int LuaBinder::ThreadObjectIndex(lua_State* state)
+{
+    const char* key = luaL_checkstring(state, 2);
+    if (std::strcmp(key, "terminate") == 0) {
+        lua_pushcfunction(state, &LuaBinder::ThreadMethodTerminate);
+        return 1;
+    }
+    if (std::strcmp(key, "status") == 0) {
+        lua_pushcfunction(state, &LuaBinder::ThreadMethodStatus);
+        return 1;
+    }
+    lua_pushnil(state);
+    return 1;
+}
+
+int LuaBinder::ThreadObjectToString(lua_State* state)
+{
+    lua_pushstring(state, "LuaThread");
+    return 1;
+}
+
+int LuaBinder::ThreadMethodTerminate(lua_State* state)
+{
+    LuaThread* thread = ResolveThread(state);
+    if (thread) thread->Terminate();
+    return 0;
+}
+
+int LuaBinder::ThreadMethodStatus(lua_State* state)
+{
+    LuaThread* thread = ResolveThread(state);
+    if (!thread) {
+        lua_pushstring(state, "dead");
+    } else if (thread->IsFinished()) {
+        lua_pushstring(state, "dead");
+    } else if (thread->IsParked()) {
+        lua_pushstring(state, "paused");
+    } else {
+        lua_pushstring(state, "running");
+    }
+    return 1;
+}
+
+namespace {
+
+bool SafeRead(uintptr_t address, void* buffer, size_t size)
+{
+    if (!address || !size) return false;
+    if (vcs_memory_readable(address, size)) {
+        std::memcpy(buffer, reinterpret_cast<const void*>(address), size);
+        return true;
+    }
+    SIZE_T read = 0;
+    return ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(address), buffer, size, &read) && read == size;
+}
+
+bool SafeWrite(uintptr_t address, const void* buffer, size_t size, bool unprotect)
+{
+    if (!address || !size) return false;
+    if (unprotect) {
+        DWORD old = 0;
+        if (!VirtualProtect(reinterpret_cast<void*>(address), size, PAGE_EXECUTE_READWRITE, &old))
+            return false;
+        std::memcpy(reinterpret_cast<void*>(address), buffer, size);
+        DWORD tmp = 0;
+        VirtualProtect(reinterpret_cast<void*>(address), size, old, &tmp);
+        return true;
+    }
+    SIZE_T written = 0;
+    return WriteProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(address), buffer, size, &written) && written == size;
+}
+
+} // namespace
+
+int LuaBinder::MemoryRead(lua_State* state)
+{
+    uintptr_t address = static_cast<uintptr_t>(luaL_checknumber(state, 1));
+    int size = static_cast<int>(luaL_optinteger(state, 2, 4));
+    if (size <= 0 || size > 8) return luaL_error(state, "memory.read: size must be 1..8");
+    uint64_t value = 0;
+    if (!SafeRead(address, &value, static_cast<size_t>(size))) {
+        lua_pushnil(state);
+        return 1;
+    }
+    lua_pushnumber(state, static_cast<lua_Number>(value));
+    return 1;
+}
+
+int LuaBinder::MemoryWrite(lua_State* state)
+{
+    uintptr_t address = static_cast<uintptr_t>(luaL_checknumber(state, 1));
+    uint64_t value = static_cast<uint64_t>(luaL_checknumber(state, 2));
+    int size = static_cast<int>(luaL_optinteger(state, 3, 4));
+    bool unprotect = lua_toboolean(state, 4) != 0;
+    if (size <= 0 || size > 8) return luaL_error(state, "memory.write: size must be 1..8");
+    lua_pushboolean(state, SafeWrite(address, &value, static_cast<size_t>(size), unprotect));
+    return 1;
+}
+
+int LuaBinder::MemoryGetInt(lua_State* state, int size)
+{
+    uintptr_t address = static_cast<uintptr_t>(luaL_checknumber(state, 1));
+    uint64_t value = 0;
+    if (!SafeRead(address, &value, static_cast<size_t>(size))) {
+        lua_pushnil(state);
+        return 1;
+    }
+    lua_pushnumber(state, static_cast<lua_Number>(value));
+    return 1;
+}
+
+int LuaBinder::MemorySetInt(lua_State* state, int size)
+{
+    uintptr_t address = static_cast<uintptr_t>(luaL_checknumber(state, 1));
+    uint64_t value = static_cast<uint64_t>(luaL_checknumber(state, 2));
+    bool unprotect = lua_toboolean(state, 3) != 0;
+    lua_pushboolean(state, SafeWrite(address, &value, static_cast<size_t>(size), unprotect));
+    return 1;
+}
+
+int LuaBinder::MemoryGetInt8(lua_State* state) { return MemoryGetInt(state, 1); }
+int LuaBinder::MemoryGetInt16(lua_State* state) { return MemoryGetInt(state, 2); }
+int LuaBinder::MemoryGetInt32(lua_State* state) { return MemoryGetInt(state, 4); }
+int LuaBinder::MemorySetInt8(lua_State* state) { return MemorySetInt(state, 1); }
+int LuaBinder::MemorySetInt16(lua_State* state) { return MemorySetInt(state, 2); }
+int LuaBinder::MemorySetInt32(lua_State* state) { return MemorySetInt(state, 4); }
+
+int LuaBinder::MemoryGetFloat(lua_State* state)
+{
+    uintptr_t address = static_cast<uintptr_t>(luaL_checknumber(state, 1));
+    float value = 0.0f;
+    if (!SafeRead(address, &value, sizeof(value))) {
+        lua_pushnil(state);
+        return 1;
+    }
+    lua_pushnumber(state, value);
+    return 1;
+}
+
+int LuaBinder::MemorySetFloat(lua_State* state)
+{
+    uintptr_t address = static_cast<uintptr_t>(luaL_checknumber(state, 1));
+    float value = static_cast<float>(luaL_checknumber(state, 2));
+    bool unprotect = lua_toboolean(state, 3) != 0;
+    lua_pushboolean(state, SafeWrite(address, &value, sizeof(value), unprotect));
+    return 1;
+}
+
+int LuaBinder::IniLoad(lua_State* state)
+{
+    LuaScript* script = UpvalueScript(state);
+    if (!script) return 1;
+    int defaultsIndex = lua_istable(state, 1) ? 1 : 0;
+    std::string filename;
+    if (lua_isstring(state, 2)) filename = lua_tostring(state, 2);
+    else if (lua_isstring(state, 1)) filename = lua_tostring(state, 1);
+    if (filename.empty()) filename = script->Name() + ".ini";
+
+    lua_newtable(state);
+    int resultIndex = lua_gettop(state);
+    if (defaultsIndex) CopyDefaults(state, defaultsIndex, resultIndex);
+
+    std::string path = script->Engine().Paths().ResolveUnderConfig(filename);
+    std::ifstream input(path, std::ios::binary);
+    if (input) {
+        std::ostringstream buffer;
+        buffer << input.rdbuf();
+        ParseIniIntoTable(state, buffer.str(), resultIndex);
+    }
+    return 1;
+}
+
+int LuaBinder::IniSave(lua_State* state)
+{
+    LuaScript* script = UpvalueScript(state);
+    if (!script) {
+        lua_pushboolean(state, 0);
+        return 1;
+    }
+    luaL_checktype(state, 1, LUA_TTABLE);
+    int tableIndex = 1;
+    std::string filename;
+    if (lua_isstring(state, 2)) filename = lua_tostring(state, 2);
+    if (filename.empty()) filename = script->Name() + ".ini";
+    std::string path = script->Engine().Paths().ResolveUnderConfig(filename);
+
+    std::ostringstream out;
+    WriteIniTable(out, state, tableIndex, "");
+    WriteIniSections(out, state, tableIndex);
+    std::ofstream output(path, std::ios::binary | std::ios::trunc);
+    if (!output) {
+        lua_pushboolean(state, 0);
+        return 1;
+    }
+    std::string data = out.str();
+    output.write(data.data(), static_cast<std::streamsize>(data.size()));
+    output.flush();
+    bool ok = output.good();
+    output.close();
+    lua_pushboolean(state, ok ? 1 : 0);
+    return 1;
+}
+
+int LuaBinder::GameIsPlayerPlaying(lua_State* state)
+{
+    return IsPlayerPlaying(state);
+}
+
+int LuaBinder::GameGetPlayerPos(lua_State* state)
+{
+    return GetPlayerPosition(state);
+}
+
+int LuaBinder::GamePrint(lua_State* state)
+{
+    return Print(state);
+}
+
+} // namespace moonloader

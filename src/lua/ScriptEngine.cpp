@@ -1,0 +1,253 @@
+#include "ScriptEngine.hpp"
+
+#include "LuaBinder.hpp"
+#include "LuaScript.hpp"
+
+extern "C" {
+#include "lua.h"
+#include "lauxlib.h"
+}
+
+#include <windows.h>
+
+#include <algorithm>
+#include <cstring>
+
+namespace moonloader {
+
+ScriptEngine::ScriptEngine(Logger& logger, GamePaths& paths, GameMemory& game,
+                           std::unique_ptr<IFrameHook> frameHook)
+    : logger_(logger), paths_(paths), game_(game), frameHook_(std::move(frameHook))
+{
+}
+
+ScriptEngine::~ScriptEngine()
+{
+    if (started_) Shutdown(false);
+}
+
+ScriptEngine::ExecutionContextGuard::ExecutionContextGuard(ScriptEngine& engine, LuaScript* script,
+                                                           LuaThread* thread)
+    : engine_(engine), previousScript_(engine.currentScript_), previousThread_(engine.currentThread_)
+{
+    engine_.currentScript_ = script;
+    engine_.currentThread_ = thread;
+}
+
+ScriptEngine::ExecutionContextGuard::~ExecutionContextGuard()
+{
+    engine_.currentScript_ = previousScript_;
+    engine_.currentThread_ = previousThread_;
+}
+
+bool ScriptEngine::Initialize(uintptr_t gameBase)
+{
+    gameBase_ = gameBase;
+    initialized_ = true;
+    return true;
+}
+
+void ScriptEngine::Start()
+{
+    if (!initialized_ || started_) return;
+    started_ = true;
+
+    LoadInitialScripts();
+    BroadcastEvent("onSystemInitialized", nullptr, 0);
+
+    if (frameHook_) {
+        frameHook_->Install([this]() { Tick(); });
+    }
+}
+
+void ScriptEngine::Shutdown(bool quitGame)
+{
+    if (!started_) return;
+    started_ = false;
+    if (frameHook_) frameHook_->Uninstall();
+
+    for (auto& script : scripts_) {
+        if (script) script->Shutdown(quitGame);
+    }
+    scripts_.clear();
+}
+
+void ScriptEngine::RequestReload()
+{
+    reloadRequested_.store(true);
+}
+
+void ScriptEngine::LoadInitialScripts()
+{
+    LoadScriptsFromDirectory();
+    logger_.Info("MoonLoader initialized, scripts loaded: " + std::to_string(scripts_.size()));
+}
+
+void ScriptEngine::LoadScriptsFromDirectory()
+{
+    std::vector<std::string> paths;
+    const std::string& directory = paths_.ScriptsDir();
+    for (const char* extension : {"*.lua", "*.luac"}) {
+        std::string pattern = directory + "\\" + extension;
+        WIN32_FIND_DATAA data{};
+        HANDLE find = FindFirstFileA(pattern.c_str(), &data);
+        if (find == INVALID_HANDLE_VALUE) continue;
+        do {
+            if (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
+            paths.push_back(directory + "\\" + data.cFileName);
+        } while (FindNextFileA(find, &data));
+        FindClose(find);
+    }
+    std::sort(paths.begin(), paths.end());
+    for (const auto& path : paths) {
+        LoadScript(path);
+    }
+}
+
+LuaScript* ScriptEngine::LoadScript(const std::string& path)
+{
+    auto script = std::make_unique<LuaScript>(*this, NextScriptId(), path);
+    LuaScript* raw = script.get();
+    scripts_.push_back(std::move(script));
+    if (!raw->Load()) {
+        logger_.Error("failed to load script: " + path);
+        for (auto it = scripts_.begin(); it != scripts_.end(); ++it) {
+            if (it->get() == raw) {
+                scripts_.erase(it);
+                break;
+            }
+        }
+        return nullptr;
+    }
+    logger_.Info("Loaded script: " + raw->Name() + " (" + raw->Filename() + ")");
+    BroadcastEvent("onScriptLoad", [this, raw](lua_State* state) {
+        LuaBinder::PushScriptReference(state, *this, raw);
+    }, 1);
+    return raw;
+}
+
+void ScriptEngine::RemoveFinishedScripts()
+{
+    for (size_t i = 0; i < scripts_.size();) {
+        LuaScript* script = scripts_[i].get();
+        if (script && script->IsFinished()) {
+            LuaScript* finished = script;
+            BroadcastEvent("onScriptTerminate", [this, finished](lua_State* state) {
+                LuaBinder::PushScriptReference(state, *this, finished);
+                lua_pushboolean(state, 0);
+            }, 2);
+            scripts_.erase(scripts_.begin() + static_cast<std::ptrdiff_t>(i));
+            continue;
+        }
+        ++i;
+    }
+}
+
+void ScriptEngine::ReloadAll()
+{
+    logger_.Info("Reloading scripts");
+    for (auto& script : scripts_) {
+        if (script) script->Shutdown(false);
+    }
+    scripts_.clear();
+    LoadScriptsFromDirectory();
+    BroadcastEvent("onSystemInitialized", nullptr, 0);
+    logger_.Info("Scripts reloaded: " + std::to_string(scripts_.size()));
+}
+
+void ScriptEngine::Tick()
+{
+    if (!started_ || ticking_.exchange(true)) return;
+
+    if (reloadRequested_.exchange(false)) {
+        ReloadAll();
+    }
+
+    uint64_t now = GetTickCount64();
+    size_t count = scripts_.size();
+    for (size_t i = 0; i < count && i < scripts_.size(); ++i) {
+        LuaScript* script = scripts_[i].get();
+        if (!script) continue;
+        script->Update(now);
+        if (reloadRequested_.exchange(false)) {
+            break;
+        }
+    }
+    RemoveFinishedScripts();
+    ticking_.store(false);
+    if (reloadRequested_.exchange(false)) {
+        // Deferred to the next frame to avoid re-entrant script updates.
+        RequestReload();
+    }
+}
+
+LuaScript* ScriptEngine::FindScriptById(uint32_t id) const
+{
+    for (const auto& script : scripts_) {
+        if (script && script->Id() == id) return script.get();
+    }
+    return nullptr;
+}
+
+LuaScript* ScriptEngine::FindScriptByName(const std::string& name) const
+{
+    for (const auto& script : scripts_) {
+        if (script && (_stricmp(script->Name().c_str(), name.c_str()) == 0 ||
+                       _stricmp(script->Filename().c_str(), name.c_str()) == 0)) {
+            return script.get();
+        }
+    }
+    return nullptr;
+}
+
+std::vector<LuaScript*> ScriptEngine::GetScripts() const
+{
+    std::vector<LuaScript*> result;
+    result.reserve(scripts_.size());
+    for (const auto& script : scripts_) {
+        if (script) result.push_back(script.get());
+    }
+    return result;
+}
+
+void ScriptEngine::OnLuaPrint(LuaScript& source, const std::string& message)
+{
+    logger_.ScriptPrint(source.Name(), message);
+    if (dispatchingMessage_) return;
+    dispatchingMessage_ = true;
+    BroadcastEvent("onScriptMessage", [&](lua_State* state) {
+        lua_pushlstring(state, message.data(), message.size());
+        LuaBinder::PushScriptReference(state, *this, &source);
+    }, 2);
+    dispatchingMessage_ = false;
+}
+
+void ScriptEngine::SystemMessage(const std::string& message, int type)
+{
+    logger_.Info("System: " + message);
+    if (dispatchingMessage_) return;
+    dispatchingMessage_ = true;
+    BroadcastEvent("onSystemMessage", [&](lua_State* state) {
+        lua_pushlstring(state, message.data(), message.size());
+        lua_pushinteger(state, type);
+        lua_pushnil(state);
+    }, 3);
+    dispatchingMessage_ = false;
+}
+
+void ScriptEngine::BroadcastEvent(const std::string& eventName,
+                                  const std::function<void(lua_State*)>& pushArguments,
+                                  int argumentCount)
+{
+    std::vector<LuaScript*> snapshot;
+    snapshot.reserve(scripts_.size());
+    for (const auto& script : scripts_) {
+        if (script && !script->IsFinished()) snapshot.push_back(script.get());
+    }
+    for (LuaScript* script : snapshot) {
+        if (!script || script->IsFinished()) continue;
+        script->DispatchEvent(eventName, pushArguments, argumentCount);
+    }
+}
+
+} // namespace moonloader

@@ -1,0 +1,92 @@
+#pragma once
+
+#include "IScript.hpp"
+#include "core/GamePaths.hpp"
+#include "core/Logger.hpp"
+#include "game/GameMemory.hpp"
+#include "game/IFrameHook.hpp"
+
+#include <atomic>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <string>
+#include <vector>
+
+struct lua_State;
+
+namespace moonloader {
+
+class LuaScript;
+class LuaThread;
+
+class ScriptEngine {
+public:
+    ScriptEngine(Logger& logger, GamePaths& paths, GameMemory& game,
+                 std::unique_ptr<IFrameHook> frameHook);
+    ~ScriptEngine();
+
+    ScriptEngine(const ScriptEngine&) = delete;
+    ScriptEngine& operator=(const ScriptEngine&) = delete;
+
+    bool Initialize(uintptr_t gameBase);
+    void Start();
+    void Shutdown(bool quitGame);
+    void Tick();
+
+    void RequestReload();
+    void ReloadAll();
+    void LoadInitialScripts();
+
+    LuaScript* LoadScript(const std::string& path);
+    LuaScript* FindScriptById(uint32_t id) const;
+    LuaScript* FindScriptByName(const std::string& name) const;
+    std::vector<LuaScript*> GetScripts() const;
+
+    void OnLuaPrint(LuaScript& source, const std::string& message);
+    void SystemMessage(const std::string& message, int type = 0);
+    void BroadcastEvent(const std::string& eventName,
+                        const std::function<void(lua_State*)>& pushArguments,
+                        int argumentCount);
+
+    Logger& Log() { return logger_; }
+    const GamePaths& Paths() const { return paths_; }
+    GameMemory& Game() { return game_; }
+    uint32_t NextScriptId() { return nextScriptId_++; }
+
+    LuaScript* CurrentScript() const { return currentScript_; }
+    LuaThread* CurrentThread() const { return currentThread_; }
+
+    class ExecutionContextGuard {
+    public:
+        ExecutionContextGuard(ScriptEngine& engine, LuaScript* script, LuaThread* thread);
+        ~ExecutionContextGuard();
+        ExecutionContextGuard(const ExecutionContextGuard&) = delete;
+        ExecutionContextGuard& operator=(const ExecutionContextGuard&) = delete;
+    private:
+        ScriptEngine& engine_;
+        LuaScript* previousScript_;
+        LuaThread* previousThread_;
+    };
+
+private:
+    void LoadScriptsFromDirectory();
+    void RemoveFinishedScripts();
+
+    Logger& logger_;
+    GamePaths& paths_;
+    GameMemory& game_;
+    std::unique_ptr<IFrameHook> frameHook_;
+    std::vector<std::unique_ptr<LuaScript>> scripts_;
+    uintptr_t gameBase_ = 0;
+    uint32_t nextScriptId_ = 1;
+    bool initialized_ = false;
+    bool started_ = false;
+    bool dispatchingMessage_ = false;
+    std::atomic<bool> ticking_{false};
+    std::atomic<bool> reloadRequested_{false};
+    LuaScript* currentScript_ = nullptr;
+    LuaThread* currentThread_ = nullptr;
+};
+
+} // namespace moonloader
