@@ -51,6 +51,17 @@ LUALIB_CPP_SOURCES := \
 	third_party/luasocket/src/udp.c \
 	third_party/luasocket/src/wsocket.c
 LUALIB_CFLAGS := -DLUASOCKET_NODEBUG -DWINVER=0x600 -D_WIN32_WINNT=0x600
+
+LUASEC_SOURCES := \
+	third_party/luasec/src/options.c \
+	third_party/luasec/src/x509.c \
+	third_party/luasec/src/context.c \
+	third_party/luasec/src/ssl.c \
+	third_party/luasec/src/config.c \
+	third_party/luasec/src/ec.c
+LUASEC_CFLAGS := -DWIN32 -DWITH_LUASOCKET -DOPENSSL_API_COMPAT=0x10101000L -Ithird_party/openssl/include -Ithird_party/luasec/src
+LUASEC_OBJS := $(patsubst third_party/luasec/src/%.c,$(BUILD_DIR)/lualibs/luasec/%.o,$(LUASEC_SOURCES))
+OPENSSL_LIBS := third_party/openssl/lib/libssl.a third_party/openssl/lib/libcrypto.a
 LUALIB_OBJS := $(patsubst third_party/%.c,$(BUILD_DIR)/lualibs/%.o,$(LUALIB_CPP_SOURCES))
 
 CXXFLAGS := -std=c++17 -O2 -Wall -Wextra -MMD -MP -Iinclude -Isrc -I$(LUAJIT_DIR)/src \
@@ -58,11 +69,11 @@ CXXFLAGS := -std=c++17 -O2 -Wall -Wextra -MMD -MP -Iinclude -Isrc -I$(LUAJIT_DIR
 	-DIMGUI_IMPL_WIN32_DISABLE_GAMEPAD
 CFLAGS := -O2 -Wall -Wextra -MMD -MP -I$(MINHOOK_DIR)/include -I$(MINHOOK_DIR)/src
 LDFLAGS := -shared -Wl,--kill-at -static
-LDLIBS := -ld3d9 -lgdi32 -luser32 -limm32 -ldwmapi -lws2_32 -lwinmm
+LDLIBS := -ld3d9 -lgdi32 -luser32 -limm32 -ldwmapi -lws2_32 -lwinmm -lcrypt32 -ladvapi32
 
 CPP_SOURCES := $(wildcard src/*.cpp src/core/*.cpp src/game/*.cpp src/lua/*.cpp src/scm/*.cpp src/ui/*.cpp src/console/*.cpp src/input/*.cpp src/ai/*.cpp)
 CPP_OBJS := $(patsubst src/%.cpp,$(BUILD_DIR)/%.o,$(CPP_SOURCES))
-DEPS := $(CPP_OBJS:.o=.d) $(IMGUI_OBJS:.o=.d) $(MINHOOK_OBJS:.o=.d) $(LUALIB_OBJS:.o=.d)
+DEPS := $(CPP_OBJS:.o=.d) $(IMGUI_OBJS:.o=.d) $(MINHOOK_OBJS:.o=.d) $(LUALIB_OBJS:.o=.d) $(LUASEC_OBJS:.o=.d)
 
 all: moonloader.dll
 
@@ -88,8 +99,12 @@ $(BUILD_DIR)/lualibs/%.o: third_party/%.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) $(LUALIB_CFLAGS) -I$(LUAJIT_DIR)/src -c $< -o $@
 
-moonloader.dll: $(LUAJIT_LIB) $(IMGUI_OBJS) $(MINHOOK_OBJS) $(CPP_OBJS) $(LUALIB_OBJS)
-	$(CXX) $(LDFLAGS) -o $@ $(IMGUI_OBJS) $(MINHOOK_OBJS) $(CPP_OBJS) $(LUALIB_OBJS) $(LUAJIT_LIB) $(LDLIBS)
+$(BUILD_DIR)/lualibs/luasec/%.o: third_party/luasec/src/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) $(LUASEC_CFLAGS) -Ithird_party/luasocket/src -Ithird_party/luasec/src/luasocket -I$(LUAJIT_DIR)/src -c $< -o $@
+
+moonloader.dll: $(LUAJIT_LIB) $(IMGUI_OBJS) $(MINHOOK_OBJS) $(CPP_OBJS) $(LUALIB_OBJS) $(LUASEC_OBJS)
+	$(CXX) $(LDFLAGS) -o $@ $(IMGUI_OBJS) $(MINHOOK_OBJS) $(CPP_OBJS) $(LUALIB_OBJS) $(LUASEC_OBJS) $(OPENSSL_LIBS) $(LUAJIT_LIB) $(LDLIBS)
 
 install: all
 	@mkdir -p "$(GAME_DIR)/plugins" "$(GAME_DIR)/scripts"

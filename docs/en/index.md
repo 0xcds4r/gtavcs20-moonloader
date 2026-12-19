@@ -239,9 +239,11 @@ local ok, output = console.exec("player")
   - **LuaSocket 3.1** (`socket`): `socket.tcp`, `socket.udp`, `socket.connect`, `socket.bind`, `socket.select`, `socket.dns`, `socket.gettime`; modules `socket.http` (`http.request`), `socket.url`, `socket.headers`, `socket.ftp`, `socket.smtp`, `socket.tp`, `ltn12`, `mime` (base64/quoted-printable);
   - **Lua CJSON 2.1** (`cjson`, `cjson.safe`): `cjson.encode(value)`, `cjson.decode(str)`;
   - **LPeg 1.0.2** (`lpeg`): `lpeg.match(pattern, subject)`, `lpeg.P/R/S/C/Ct/Cc/V/Grammar`;
-  - **LuaFileSystem 1.9** (`lfs`): `lfs.currentdir`, `lfs.chdir`, `lfs.attributes`, `lfs.symlinkattributes`, `lfs.mkdir`, `lfs.rmdir`, `lfs.dir`, `lfs.touch`, `lfs.lock_dir`.
+  - **LuaFileSystem 1.9** (`lfs`): `lfs.currentdir`, `lfs.chdir`, `lfs.attributes`, `lfs.symlinkattributes`, `lfs.mkdir`, `lfs.rmdir`, `lfs.dir`, `lfs.touch`, `lfs.lock_dir`;
+  - **LuaSec 1.3.2 + OpenSSL 3.0.16** (`ssl`, `ssl.https`, `ssl.core`, `ssl.context`, `ssl.x509`, `ssl.config`): TLS/HTTPS, `https.request(url)`;
+  - **LuaSec 1.3.2 + OpenSSL 3.0.16** (`ssl`, `ssl.https`, `ssl.core`, `ssl.context`, `ssl.x509`, `ssl.config`): TLS/HTTPS, `https.request(url)`.
 - **Lua 5.2 compat**: `goto`, `__len` and some 5.2 standard functions.
-- TLS/HTTPS is not bundled (no LuaSec); use an external TLS proxy or FFI to WinHTTP/WinINet if needed.
+`ssl.https` defaults to `verify = "none"`; use `ssl.wrap`/`ssl.newcontext` with `verify = "peer"` and `cafile` for certificate verification (no CA bundle is bundled). HTTPS example: `local body, code = require("ssl.https").request("https://example.com/")`.
 
 Network/JSON example:
 
@@ -414,4 +416,6 @@ tools/
 - **Lua CJSON 2.1** — MIT, `third_party/lua-cjson` (JSON).
 - **LPeg 1.0.2** — MIT, `third_party/lpeg` (PEG parsers).
 - **LuaFileSystem 1.9** — MIT, `third_party/luafilesystem` (filesystem access).
+- **LuaSec 1.3.2** — MIT, `third_party/luasec` (TLS/HTTPS).
+- **OpenSSL 3.0.16** — Apache-2.0, `third_party/openssl` (statically linked).
 - Loader headers — `include/` (submodule `gtavcs20-plugin-loader`, branch `include`).

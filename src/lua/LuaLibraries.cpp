@@ -15,6 +15,10 @@ int luaopen_cjson(lua_State* state);
 int luaopen_cjson_safe(lua_State* state);
 int luaopen_socket_core(lua_State* state);
 int luaopen_mime_core(lua_State* state);
+int luaopen_ssl_core(lua_State* state);
+int luaopen_ssl_context(lua_State* state);
+int luaopen_ssl_x509(lua_State* state);
+int luaopen_ssl_config(lua_State* state);
 }
 
 namespace moonloader {
@@ -59,6 +63,10 @@ void RegisterLuaLibraries(lua_State* state)
     SetPreloadCFunction(state, "cjson.safe", &luaopen_cjson_safe);
     SetPreloadCFunction(state, "socket.core", &luaopen_socket_core);
     SetPreloadCFunction(state, "mime.core", &luaopen_mime_core);
+    SetPreloadCFunction(state, "ssl.core", &luaopen_ssl_core);
+    SetPreloadCFunction(state, "ssl.context", &luaopen_ssl_context);
+    SetPreloadCFunction(state, "ssl.x509", &luaopen_ssl_x509);
+    SetPreloadCFunction(state, "ssl.config", &luaopen_ssl_config);
 
     SetPreloadLuaModule(state, "socket", kLuaSocket);
     SetPreloadLuaModule(state, "mime", kLuaMime);
@@ -70,6 +78,8 @@ void RegisterLuaLibraries(lua_State* state)
     SetPreloadLuaModule(state, "socket.ftp", kLuaFtp);
     SetPreloadLuaModule(state, "socket.smtp", kLuaSmtp);
     SetPreloadLuaModule(state, "mbox", kLuaMbox);
+    SetPreloadLuaModule(state, "ssl", kLuaSsl);
+    SetPreloadLuaModule(state, "ssl.https", kLuaHttps);
 
     lua_pop(state, 2);
 }

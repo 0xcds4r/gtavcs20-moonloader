@@ -163,9 +163,20 @@ LuaJIT: модули `jit`, `bit`, `ffi` уже загружены; `require("ff
 - **LuaSocket 3.1** — `socket` (`tcp`, `udp`, `connect`, `bind`, `select`, `dns`, `gettime`), `socket.http` (`request`), `socket.url`, `socket.headers`, `socket.ftp`, `socket.smtp`, `socket.tp`, `ltn12`, `mime`;
 - **Lua CJSON 2.1** — `cjson`, `cjson.safe` (`encode`, `decode`);
 - **LPeg 1.0.2** — `lpeg` (`match`, `P`, `R`, `S`, `C`, `Ct`, `Cc`, `V`, `Grammar`);
-- **LuaFileSystem 1.9** — `lfs` (`currentdir`, `chdir`, `attributes`, `mkdir`, `rmdir`, `dir`, `touch`, `lock_dir`).
+- **LuaFileSystem 1.9** — `lfs` (`currentdir`, `chdir`, `attributes`, `mkdir`, `rmdir`, `dir`, `touch`, `lock_dir`);
+- **LuaSec 1.3.2** — `ssl`, `ssl.https` (`https.request`), `ssl.core`, `ssl.context`, `ssl.x509`, `ssl.config`.
 
-TLS/HTTPS не встроен (LuaSec не включён); для него используйте внешний TLS-прокси или FFI к WinHTTP/WinINet.
+- **LuaSec 1.3.2 + OpenSSL 3.0.16** — `ssl`, `ssl.https` (`https.request`), `ssl.core`, `ssl.context`, `ssl.x509`, `ssl.config`; TLS/HTTPS работает «из коробки».
+
+Пример HTTPS:
+
+```lua
+local https = require("ssl.https")
+local body, code = https.request("https://example.com/")
+print(code, body and #body)
+```
+
+`ssl.https` по умолчанию использует `verify = "none"`; для проверки сертификата используйте `ssl.wrap`/`ssl.newcontext` с `verify = "peer"` и `cafile = "путь/к/ca-bundle.pem"` (CA-бандл не встроен).
 
 Библиотеки:
 
@@ -306,4 +317,6 @@ curl http://127.0.0.1:38765/api/screenshot -o screenshot.png
 - Lua CJSON 2.1 (MIT) — `third_party/lua-cjson/`.
 - LPeg 1.0.2 (MIT) — `third_party/lpeg/`.
 - LuaFileSystem 1.9 (MIT) — `third_party/luafilesystem/`.
+- LuaSec 1.3.2 (MIT) — `third_party/luasec/`.
+- OpenSSL 3.0.16 (Apache-2.0) — `third_party/openssl/` (статически слинкован).
 - Заголовки загрузчика в `include/` — ветка `include` submodule gtavcs20-plugin-loader (включён только этот каталог; API v3).
