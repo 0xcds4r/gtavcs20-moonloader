@@ -756,7 +756,7 @@ void Console::RenderWindow()
 
     float bodyHeight = winSize.y - bodyY - statusHeight;
     if (bodyHeight < 100.0f) bodyHeight = 100.0f;
-    const float navWidth = 176.0f;
+    const float navWidth = 208.0f;
 
     ImGui::SetCursorPos(ImVec2(0.0f, bodyY));
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0.0f, 0.0f));
@@ -792,10 +792,13 @@ void Console::RenderWindow()
         ImVec2 hp = ImGui::GetCursorScreenPos();
         float maxKeyWidth = 0.0f;
         for (const auto& hint : hints) maxKeyWidth = std::max(maxKeyWidth, KbdWidth(hint.key));
+        float navContentWidth = ImGui::GetContentRegionAvail().x;
         for (size_t i = 0; i < hints.size(); ++i) {
             float y = hp.y + static_cast<float>(i) * rowH;
             DrawKbdAt(dl, ImVec2(hp.x, y), hints[i].key);
-            dl->AddText(ImVec2(hp.x + maxKeyWidth + 8.0f, y + 2.0f), U32(kColDim), hints[i].desc);
+            float descX = maxKeyWidth + 8.0f;
+            DrawRowText(dl, ImVec2(hp.x + descX, y + 2.0f), kColDim, hints[i].desc,
+                        std::max(navContentWidth - descX, 30.0f));
         }
     }
     ImGui::EndChild();
@@ -821,6 +824,9 @@ void Console::RenderWindow()
                 ImVec2(winPos.x + navWidth, headerBottom + bodyHeight), U32(kColLine), 1.0f);
 
     ImGui::SetCursorPos(ImVec2(0.0f, bodyY + bodyHeight));
+    RenderNewScriptModal();
+    RenderGotoModal();
+    RenderConfirmModal();
     RenderStatusBar();
 
     ImGui::End();
