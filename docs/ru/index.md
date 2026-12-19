@@ -19,13 +19,14 @@ MoonLoader-совместимый Lua-плагин для **GTA Vice City Storie
 - **LuaJIT 2.1**: JIT, `ffi`, `jit`, `bit`, совместимость с Lua 5.2.
 - **Изолированные скрипты**: у каждого скрипта свой `lua_State`, загружаются из `<game>/scripts/` рекурсивно (`*.lua`, `*.luac`).
 - **Корутины**: `main()` и `lua_thread` поддерживают `wait(ms)`, `wait(0)` (один кадр), `wait(-1)` (остановить до внешнего возобновления).
-- **Все 1314 SCM-команд VCS**: глобально и в таблице `scm`, включая вариативные `start_new_script`, `call`, `call_not`.
-- **Игровое API**: игрок, персонажи, машины, деньги, здоровье, координаты, условия. Координаты и параметры сущностей по возможности берутся через SCM-команды, нативный доступ к памяти используется как fallback. Есть `char.getPointer(handle)` и `game.offsets` для работы с нативной памятью.
+- **Все 1314 SCM-команд VCS**: глобально и в таблице `scm`, включая вариативные `start_new_script`, `call`, `call_not`; метаданные, поиск, описание и динамический вызов (`scm.find/describe/invoke`).
+- **Состояние игры**: `game.getState()`, `game.state`, `game.isGameLoaded()`, `game.isMenuActive()`, `game.skipIntro()`; `isPlayerPlaying()` учитывает реальную загрузку игры, а не только наличие педа.
+- **Игровое API**: игрок, персонажи, машины, деньги, здоровье, координаты, условия, розыск, оружие, блипы, время суток; `char.getPointer(handle)` и `game.offsets` для нативной памяти. Координаты и параметры сущностей по возможности берутся через SCM-команды, нативный доступ к памяти используется как fallback.
 - **Память и хуки**: `memory.read/write/scan/find/protect/alloc/free/call`, `readString/writeString`, `getdouble/setdouble`, `getint64/setint64`, `getpointer/setpointer`; `memory.hook` через MinHook (до 64 хуков, автоснятие при выгрузке скрипта).
-- **Ввод**: `isKeyDown/isKeyPressed`, `isMouseButtonDown/isMouseButtonPressed`, `getMousePos/setMousePos`, `setCursorVisible/isCursorVisible`; `imgui.get_io()` внутри `imgui.on_draw`.
+- **Ввод**: `isKeyDown/isKeyPressed/isKeyReleased/isKeyUp`, `isMouseButtonDown/isMouseButtonPressed/isMouseButtonReleased`, `getMousePos/setMousePos`, `setCursorVisible/isCursorVisible` и таблица `input` с `keyState`/`mouseButtonState`; снимок ввода обновляется раз за тик и общий для всех скриптов; `imgui.get_io()` внутри `imgui.on_draw`.
 - **ImGui 1.92**: окна, кнопки, слайдеры, вкладки, ввод текста, `imgui.on_draw(fn)`. Рендер в `EndScene` D3D9.
 - **Встроенная консоль (F1)**: лог, менеджер скриптов, Lua-редактор с подсветкой синтаксиса, автодополнением, поиском/заменой, переходами по строкам и автосохранением черновиков.
-- **Конфиги и события**: `inicfg`, `addEventHandler`, метаданные скриптов.
+- **Конфиги и события**: `inicfg`, `addEventHandler`, `removeEventHandler`, метаданные скриптов. `require()` подхватывает модули из `<game>/scripts/`.
 - **Логи**: `<game>/scripts/moonloader.log`.
 - **AI Bridge (выключен по умолчанию; включается в F1 → Live Edit → Start live edit или `MOONLOADER_AI_AUTOSTART=1`)**: локальный HTTP API на `http://127.0.0.1:38765/` для ИИ-агентов — запись/чтение/загрузка/перезагрузка/выгрузка скриптов, выполнение консоли/Lua, чтение логов и PNG-скриншоты.
 - **SAFE_PATCH защита от крашей**: нативные исключения (access violation, illegal instruction, деление на ноль), вызванные Lua-скриптами, неверным обращением к памяти, ImGui-колбэками или некорректными SCM-вызовами, перехватываются и логируются вместо краша игры. При возможности проблемный скрипт ставится на паузу.
@@ -70,7 +71,7 @@ function main()
 end
 ```
 
-Примеры лежат в `examples/`: `hello.lua`, `game_api.lua`, `scm.lua`, `imgui.lua`, `ffi.lua`, `input_demo.lua`, `memory_demo.lua`, `vice_sandbox.lua`, `libraries_demo.lua`, `draw_demo.lua`, `tic_tac_toe.lua`, `camhunt.lua` (свободная камера, F5), `vcs_fix_menu.lua` (меню фиксов, F6), `vcs_wayland_fix.lua` (фикс ресайза под Wayland).
+Примеры лежат в `examples/`: `hello.lua`, `game_api.lua`, `scm.lua`, `imgui.lua`, `ffi.lua`, `input_demo.lua`, `memory_demo.lua`, `vice_sandbox.lua`, `libraries_demo.lua`, `draw_demo.lua`, `tic_tac_toe.lua`, `camhunt.lua` (свободная камера, F5), `vcs_fix_menu.lua` (меню фиксов, F6), `vcs_wayland_fix.lua` (фикс ресайза под Wayland), `autoload.lua` (автозагрузка сохранения и пропуск вступлений).
 
 ## Структура скрипта
 
@@ -80,7 +81,7 @@ end
 
 ### События
 
-`onScriptLoad`, `onScriptTerminate`, `onSystemInitialized`, `onScriptMessage`, `onSystemMessage`, `onExitScript`, `onQuitGame`. Также доступен `addEventHandler(name, fn)`.
+`onScriptLoad`, `onScriptTerminate`, `onSystemInitialized`, `onScriptMessage`, `onSystemMessage`, `onExitScript`, `onQuitGame`. Также доступны `addEventHandler(name, fn)` и `removeEventHandler(name, fn)` (возвращает число удалённых обработчиков). Обработчики можно добавлять из `main()`, событий и `lua_thread`.
 
 ```lua
 function onScriptMessage(message, script)
@@ -111,7 +112,7 @@ end, 1, 2)
 
 | Функция | Описание |
 | --- | --- |
-| `isPlayerPlaying()` | Игрок существует и игра активна |
+| `isPlayerPlaying()` | Игра в состоянии `PLAYING_GAME` и пед игрока доступен (false в меню и во время загрузки) |
 | `getPlayerPos()`, `getPlayerCoordinates()` | `x, y, z` или `nil`. Приоритет — SCM `get_char_coordinates` |
 | `setPlayerPos(x, y, z)`, `setPlayerCoordinates(x, y, z)` | Телепорт, приоритет — SCM `set_char_coordinates` |
 | `getPlayerPed()`, `getPlayerPointer()` | Нативный указатель на педа |
@@ -128,11 +129,15 @@ end, 1, 2)
 | `player.setFastReload(bool)` / `setPlayerFastReload(bool)` | Быстрая перезарядка |
 | `player.setInfiniteSprint(bool)` / `setPlayerNeverTired(bool)` | Бесконечная выносливость |
 | `player.setControlEnabled(bool)` | Включить/выключить управление игроком |
-| `player.addArmour(n)` | Добавить броню |
+| `player.addArmour(n)` / `addArmor(n)` | Добавить броню |
+| `player.getWantedLevel()`, `setWantedLevel(n)`, `clearWantedLevel()` | Уровень розыска (`store_wanted_level` / `alter_wanted_level` / `clear_wanted_level`) |
+| `game.setMaxWantedLevel(n)` | Максимальный уровень розыска |
+| `player.giveWeapon(id, [ammo])`, `removeWeapons()`, `setCurrentWeapon(id)` | Оружие игрока |
+| `player.increaseMaxHealth(n)`, `increaseMaxArmour(n)` | Увеличить максимум здоровья/брони |
 
 ### Персонажи (`char`)
 
-`getCharPos(h)` / `setCharPos(h, x, y, z)`, `getCharCoordinates` / `setCharCoordinates`, `getCharHealth(h)` / `setCharHealth(h, v)`, `getCharArmour(h)`, `getCharHeading(h)` / `setCharHeading(h, v)`, `getCharCar(h)`, `isCharOnFoot(h)`, `isCharInAnyCar(h)`, `isCharDead(h)`, `isCharStillAlive(h)`, `getCharPointer(h)` → нативный указатель на `CPed` (или `nil`, если хендл невалиден). Дополнительно: `char.exists(h)`, `char.delete(h)`, `char.setAccuracy(h, n)`, `char.killOnFoot(h, target)`, `char.setForcedThreat(h, target)`, `char.addArmour(h, n)`.
+`getCharPos(h)` / `setCharPos(h, x, y, z)`, `getCharCoordinates` / `setCharCoordinates`, `getCharHealth(h)` / `setCharHealth(h, v)`, `getCharArmour(h)`, `getCharHeading(h)` / `setCharHeading(h, v)`, `getCharCar(h)`, `isCharOnFoot(h)`, `isCharInAnyCar(h)`, `isCharDead(h)`, `isCharStillAlive(h)`, `getCharPointer(h)` → нативный указатель на `CPed` (или `nil`, если хендл невалиден). Дополнительно: `char.exists(h)`, `char.delete(h)`, `char.setAccuracy(h, n)`, `char.killOnFoot(h, target)`, `char.setForcedThreat(h, target)`, `char.addArmour(h, n)`, `char.setMaxHealth(h, n)`, `char.giveWeapon(h, id, [ammo])`, `char.removeWeapons(h)`, `char.setFrozen(h, bool)`.
 
 ### Машины (`car`)
 
@@ -140,13 +145,16 @@ end, 1, 2)
 
 ### Прочее
 
-`getGameTimer()`, `getGroundZ(x, y, z)`, `game.requestModel(id)`, `game.clearArea(x, y, z, radius, [flags])`, `game.setTimeOfDay(hour, minute)`, `game.forceWeatherNow(id)`, `game.addExplosion(x, y, z, type)`.
+`getGameTimer()`, `getGroundZ(x, y, z)`, `game.requestModel(id)`, `game.isModelLoaded(id)`, `game.markModelAsNoLongerNeeded(id)` / `releaseModel(id)`, `game.clearArea(x, y, z, radius, [flags])`, `game.setTimeOfDay(hour, minute)`, `game.getTimeOfDay()` → `hour, minute`, `game.forceWeatherNow(id)`, `game.addExplosion(x, y, z, type)`, `game.playSoundAt(x, y, z, id)`, `game.getState()`, `game.isGameLoaded()` / `game.isLoaded()`, `game.isMenuActive()`, `game.skipIntro()`.
+
+`game.state`: `STARTUP=0`, `INIT_LOGO_MPEG=1`, `LOGO_MPEG=2`, `INIT_INTRO_MPEG=3`, `INTRO_MPEG=4`, `INIT_ONCE=5`, `INIT_FRONTEND=6`, `FRONTEND=7`, `INIT_PLAYING_GAME=8`, `PLAYING_GAME=9`. `game.isGameLoaded()` — состояние `PLAYING_GAME`, `m_bGameNotLoaded == false` и игрок доступен. `game.skipIntro()` выставляет `gbNoMovies` и флаг пропуска ожидания видео (вызывать как можно раньше, например из `main()` при загрузке скрипта).
 
 ### HUD и блипы
 
 - `hud.setVisible(bool)` — показать/скрыть HUD (`display_hud`);
 - `hud.setRadarVisible(bool)` — показать/скрыть радар (`display_radar`);
-- `blip.addForCar(car) -> blip|nil`, `blip.remove(blip)`, `blip.clearAll()` (также глобальные `addBlipForCar`, `removeBlip`, `clearAllRadarBlips`).
+- `blip.addForCar(car)`, `blip.addForCoord(x, y, z)`, `blip.addForChar(h)`, `blip.addForObject(h)`, `blip.addSpriteForCoord(x, y, z, icon)` → хендл блипа или `nil` (также глобальные `addBlipForCar`, `addBlipForCoord`);
+- `blip.setColor(blip, color)`, `blip.setScale(blip, scale)`, `blip.setDimmed(blip, bool)`, `blip.setDisplay(blip, mode)`, `blip.remove(blip)`, `blip.clearAll()` (также `removeBlip`, `clearAllRadarBlips`).
 
 ### Камера
 
@@ -186,6 +194,22 @@ if ok then print(x, y, z) else print("SCM error:", y) end
 ```
 
 `scm.safe.<команда>(...)` возвращает `true, результаты…` при успехе или `false, ошибка` при ошибке/исключении.
+
+### Метаданные, поиск и динамический вызов
+
+```lua
+print(scm.count)                         -- 1314
+local info = scm.describe("create_car")  -- или scm.describe(0x0048)
+print(info.description, info.inputCount, info.outputCount, info.variadic)
+for _, arg in ipairs(info.inputs) do print(arg.name, arg.type) end
+for _, out in ipairs(info.outputs) do print(out.name, out.type) end
+
+local hits = scm.find("wanted", 20)      -- поиск по имени/опкоду/описанию
+local ok, handle = scm.invokeSafe("create_car", 116, 0.0, 0.0, 10.0)
+local ok2, money = scm.safe.store_score(getPlayerChar())
+```
+
+`scm.describe` возвращает таблицу `{name, opcode, args, types, outputMask, condition, variadic, inputCount, outputCount, description, inputNames, inputTypes, outputNames, outputTypes, inputs = {{name, type}, ...}, outputs = {{name, type}, ...}}` или `nil, err`. `scm.invoke(name, ...)` вызывает команду по строковому имени (синтаксис аргументов как у одноимённой функции); `scm.invokeSafe` — безопасный вариант без `pcall`.
 
 Условия возвращают дополнительный `boolean`:
 
@@ -265,7 +289,8 @@ local ok, output = console.exec("player")
 - **`script`**: `script.load(file)`, `script.find(name)`, `script.list()`, `script.get(id)`, `script.this`; у скрипта есть свойства и методы `pause`, `resume`, `unload`, `reload`, `isValid`.
 - **`inicfg`**: `inicfg.load([defaultTable], [file])`, `inicfg.save(table, [file])`. Файлы хранятся в `scripts/config/`.
 - **ImGui-меню со свободным курсором**: `imgui.set_input_capture(true/false)` включает/выключает перехват мыши/клавиатуры и курсор для собственных меню; сбрасывается при выгрузке скрипта.
-- **Утилиты**: `print(...)`, `wait(ms)`, `thisScript()`, `reloadScripts()`, `addEventHandler(event, fn)`, `getTickCount()`.
+- **Утилиты**: `print(...)`, `wait(ms)`, `thisScript()`, `reloadScripts()`, `addEventHandler(event, fn)`, `removeEventHandler(event, fn)`, `getTickCount()`.
+- **Модули**: `package.path` уже включает `<game>/scripts/?.lua` и `<game>/scripts/?/init.lua`, поэтому `require("mymodule")` находит файл `scripts/mymodule.lua`.
 - **LuaJIT**: `require("ffi")`, `jit`, `bit` доступны сразу — через FFI можно работать с произвольными структурами и вызывать Win32/игровые функции по адресам.
 - **Встроенные Lua-библиотеки** (регистрируются в `package.preload` каждого скрипта, работают через обычный `require`):
   - **LuaSocket 3.1** (`socket`): `socket.tcp`, `socket.udp`, `socket.connect`, `socket.bind`, `socket.select`, `socket.dns`, `socket.gettime`; модули `socket.http` (`http.request`), `socket.url`, `socket.headers`, `socket.ftp`, `socket.smtp`, `socket.tp`, `ltn12`, `mime` (base64/quoted-printable);
@@ -297,12 +322,14 @@ print("lpeg:", lpeg.match(lpeg.P("48 8B") * lpeg.P(1)^0, "48 8B 05"))
 
 | Функция | Описание |
 | --- | --- |
-| `isKeyDown(vk)` | Клавиша зажата (`GetAsyncKeyState`, VK-код, например `0x45` для E) |
-| `isKeyPressed(vk)` | Фронт нажатия (true один раз при переходе из отпущено → зажато); состояние общее для всех скриптов, лучше опрашивать из одного места |
-| `isMouseButtonDown(btn)` / `isMouseButtonPressed(btn)` | Кнопки мыши: `0`/`"left"`, `1`/`"right"`, `2`/`"middle"` (также `"1"`, `"2"`, `"3"`) |
+| `isKeyDown(vk)` / `isKeyUp(vk)` | Клавиша зажата / отпущена (`GetAsyncKeyState`, VK-код, например `0x45` для E) |
+| `isKeyPressed(vk)` / `isKeyReleased(vk)` | Фронт нажатия / отпускания; снимок обновляется раз за тик Lua-движка и общий для всех скриптов (при потере фокуса окна сбрасывается) |
+| `isMouseButtonDown(btn)` / `isMouseButtonPressed(btn)` / `isMouseButtonReleased(btn)` | Кнопки мыши: `0`/`"left"`, `1`/`"right"`, `2`/`"middle"` (также `"1"`, `"2"`, `"3"`) |
 | `getMousePos()` → `x, y` | Позиция курсора в клиентских координатах окна игры (`nil`, если курсор недоступен) |
 | `setMousePos(x, y)` → `bool` | Переместить курсор в клиентские координаты окна |
 | `setCursorVisible(visible)`, `isCursorVisible()` | Показать/скрыть системный курсор и проверить видимость |
+
+Таблица `input` дублирует эти функции (`input.isKeyDown`, `input.isKeyPressed`, `input.isKeyReleased`, `input.isKeyUp`, `input.keyState(vk) -> down, pressed, released`, `input.isMouseButton*`, `input.mouseButtonState(btn) -> down, pressed, released`, `input.getMousePos/setMousePos`, `input.setCursorVisible/isCursorVisible`, `input.isWindowFocused`).
 
 Внутри `imgui.on_draw` также доступен `local io = imgui.get_io()`: `io.mouse_pos {x, y}`, `io.mouse_down {left, right, middle}`, `io.mouse_clicked`, `io.mouse_released`, `io.mouse_wheel`, `io.display_size {w, h}`, `io.delta_time`, `io.want_capture_mouse`, `io.want_capture_keyboard`.
 

@@ -32,6 +32,7 @@ private:
     static void RegisterGameLibrary(lua_State* state, LuaScript& script);
     static void RegisterConsoleLibrary(lua_State* state, LuaScript& script);
     static void RegisterCameraLibrary(lua_State* state, LuaScript& script);
+    static void RegisterInputLibrary(lua_State* state, LuaScript& script);
     static std::string ValueToString(lua_State* state, int index);
 
     static int ScriptName(lua_State* state);
@@ -57,8 +58,13 @@ private:
     static int CameraIsFree(lua_State* state);
     static int IsKeyDown(lua_State* state);
     static int IsKeyPressed(lua_State* state);
+    static int IsKeyReleased(lua_State* state);
+    static int IsKeyUp(lua_State* state);
+    static int KeyState(lua_State* state);
     static int IsMouseButtonDown(lua_State* state);
     static int IsMouseButtonPressed(lua_State* state);
+    static int IsMouseButtonReleased(lua_State* state);
+    static int MouseButtonState(lua_State* state);
     static int GetMousePos(lua_State* state);
     static int SetMousePos(lua_State* state);
     static int SetCursorVisible(lua_State* state);

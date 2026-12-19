@@ -20,6 +20,7 @@ extern "C" {
 #include <cstring>
 #include <memory>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace moonloader {
@@ -42,6 +43,24 @@ constexpr uint8_t kTagImmediate = common::ScmBytecode::TagImmediate;
 constexpr uint8_t kTagString = common::ScmBytecode::TagString;
 constexpr uint8_t kLocalVarBase = common::ScmBytecode::LocalVarBase;
 constexpr uint8_t kTagTerminator = common::ScmBytecode::TagTerminator;
+
+const std::unordered_map<std::string, const ScmCommandInfo*>& CommandIndex()
+{
+    static const auto index = []() {
+        std::unordered_map<std::string, const ScmCommandInfo*> map;
+        map.reserve(g_scmCommandCount * 2);
+        for (size_t i = 0; i < g_scmCommandCount; ++i) {
+            const ScmCommandInfo& info = g_scmCommands[i];
+            if (!info.name) continue;
+            map.emplace(info.name, &info);
+            std::string lower(info.name);
+            for (char& c : lower) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+            map.emplace(lower, &info);
+        }
+        return map;
+    }();
+    return index;
+}
 
 VCS_ProcessOneCommandFn g_originalProcessCmd = nullptr;
 uint32_t g_slotDoneOffset[VCS_SCRIPT_CALL_SLOTS] = {};
@@ -238,6 +257,89 @@ bool EncodeTaggedValue(lua_State* state, int index, uint8_t*& p, uint8_t* end)
     return false;
 }
 
+void PushTrimmed(lua_State* state, const std::string& text)
+{
+    size_t a = 0, b = text.size();
+    while (a < b && (text[a] == ' ' || text[a] == '\t')) ++a;
+    while (b > a && (text[b - 1] == ' ' || text[b - 1] == '\t')) --b;
+    lua_pushlstring(state, text.data() + a, b - a);
+}
+
+void PushNameTypeList(lua_State* state, const char* names, const char* types)
+{
+    lua_newtable(state);
+    if (!names) return;
+    std::string ns = names;
+    std::string ts = types ? types : "";
+    size_t npos = 0, tpos = 0;
+    int index = 1;
+    while (true) {
+        size_t ncomma = ns.find(',', npos);
+        size_t tcomma = ts.find(',', tpos);
+        std::string name = ncomma == std::string::npos ? ns.substr(npos) : ns.substr(npos, ncomma - npos);
+        std::string type = tcomma == std::string::npos ? ts.substr(tpos) : ts.substr(tpos, tcomma - tpos);
+        if (name.empty() && type.empty()) break;
+        lua_newtable(state);
+        PushTrimmed(state, name);
+        lua_setfield(state, -2, "name");
+        PushTrimmed(state, type);
+        lua_setfield(state, -2, "type");
+        lua_rawseti(state, -2, index++);
+        if (ncomma == std::string::npos) break;
+        npos = ncomma + 1;
+        tpos = tcomma == std::string::npos ? ts.size() : tcomma + 1;
+    }
+}
+
+void PushCommandDescriptor(lua_State* state, const ScmCommandInfo* info)
+{
+    if (!info) { lua_pushnil(state); return; }
+    lua_newtable(state);
+    lua_pushstring(state, info->name ? info->name : "");
+    lua_setfield(state, -2, "name");
+    lua_pushinteger(state, info->opcode);
+    lua_setfield(state, -2, "opcode");
+    lua_pushstring(state, info->args ? info->args : "");
+    lua_setfield(state, -2, "args");
+    lua_pushstring(state, info->types ? info->types : "");
+    lua_setfield(state, -2, "types");
+    lua_pushinteger(state, info->outputMask);
+    lua_setfield(state, -2, "outputMask");
+    lua_pushboolean(state, info->condition ? 1 : 0);
+    lua_setfield(state, -2, "condition");
+
+    int inputs = 0, outputs = 0;
+    bool variadic = false;
+    const char* args = info->args ? info->args : "";
+    for (size_t i = 0; args[i]; ++i) {
+        if (args[i] == 'a') { variadic = true; break; }
+        if ((info->outputMask >> i) & 1) ++outputs; else ++inputs;
+    }
+    lua_pushinteger(state, inputs);
+    lua_setfield(state, -2, "inputCount");
+    lua_pushinteger(state, outputs);
+    lua_setfield(state, -2, "outputCount");
+    lua_pushboolean(state, variadic ? 1 : 0);
+    lua_setfield(state, -2, "variadic");
+
+    ScmCommandMetadata meta{};
+    ScmBridge::GetCommandMetadata(info->opcode, meta);
+    lua_pushstring(state, meta.description ? meta.description : "");
+    lua_setfield(state, -2, "description");
+    lua_pushstring(state, meta.inputNames ? meta.inputNames : "");
+    lua_setfield(state, -2, "inputNames");
+    lua_pushstring(state, meta.inputTypes ? meta.inputTypes : "");
+    lua_setfield(state, -2, "inputTypes");
+    lua_pushstring(state, meta.outputNames ? meta.outputNames : "");
+    lua_setfield(state, -2, "outputNames");
+    lua_pushstring(state, meta.outputTypes ? meta.outputTypes : "");
+    lua_setfield(state, -2, "outputTypes");
+    PushNameTypeList(state, meta.inputNames, meta.inputTypes);
+    lua_setfield(state, -2, "inputs");
+    PushNameTypeList(state, meta.outputNames, meta.outputTypes);
+    lua_setfield(state, -2, "outputs");
+}
+
 } // namespace
 
 namespace {
@@ -362,6 +464,44 @@ std::vector<const ScmCommandInfo*> ScmBridge::SearchCommands(const std::string& 
     return result;
 }
 
+const ScmCommandInfo* ScmBridge::FindCommand(const std::string& name)
+{
+    if (name.empty()) return nullptr;
+    const auto& index = CommandIndex();
+    auto it = index.find(name);
+    if (it != index.end()) return it->second;
+    std::string lower = name;
+    for (char& c : lower) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    it = index.find(lower);
+    return it != index.end() ? it->second : nullptr;
+}
+
+const ScmCommandInfo* ScmBridge::FindCommandByOpcode(uint16_t opcode)
+{
+    size_t lo = 0, hi = g_scmCommandCount;
+    while (lo < hi) {
+        size_t mid = lo + (hi - lo) / 2;
+        uint16_t current = g_scmCommands[mid].opcode;
+        if (current == opcode) return &g_scmCommands[mid];
+        if (current < opcode) lo = mid + 1;
+        else hi = mid;
+    }
+    for (size_t i = 0; i < g_scmCommandCount; ++i) {
+        if (g_scmCommands[i].opcode == opcode) return &g_scmCommands[i];
+    }
+    return nullptr;
+}
+
+const ScmCommandInfo* ScmBridge::CommandAt(size_t index)
+{
+    return index < g_scmCommandCount ? &g_scmCommands[index] : nullptr;
+}
+
+size_t ScmBridge::CommandCount()
+{
+    return g_scmCommandCount;
+}
+
 bool ScmBridge::IsSafePatchActive()
 {
     VCSScriptRuntime* rt = vcs_script_rt();
@@ -421,6 +561,14 @@ void ScmBridge::BindLua(lua_State* state, LuaScript& script)
     lua_setfield(state, scmTable, "float");
     lua_pushcfunction(state, &ScmBridge::LuaScriptSpace);
     lua_setfield(state, scmTable, "script_space");
+    lua_pushcfunction(state, &ScmBridge::LuaFindCommands);
+    lua_setfield(state, scmTable, "find");
+    lua_pushcfunction(state, &ScmBridge::LuaDescribeCommand);
+    lua_setfield(state, scmTable, "describe");
+    lua_pushcfunction(state, &ScmBridge::LuaInvokeCommand);
+    lua_setfield(state, scmTable, "invoke");
+    lua_pushinteger(state, static_cast<lua_Integer>(g_scmCommandCount));
+    lua_setfield(state, scmTable, "count");
 
     // Convenience table for commands whose names collide with Lua/core globals (print, wait, ...).
     lua_setglobal(state, "scm");
@@ -429,7 +577,7 @@ void ScmBridge::BindLua(lua_State* state, LuaScript& script)
         "do\n"
         "  local scm = scm\n"
         "  local safe = {}\n"
-        "  local skip = { int = true, float = true, script_space = true }\n"
+        "  local skip = { int = true, float = true, script_space = true, find = true, describe = true, invoke = true }\n"
         "  local unpack = unpack or table.unpack\n"
         "  local function pack(...) return { n = select('#', ...), ... } end\n"
         "  for name, fn in pairs(scm) do\n"
@@ -442,6 +590,13 @@ void ScmBridge::BindLua(lua_State* state, LuaScript& script)
         "    end\n"
         "  end\n"
         "  scm.safe = safe\n"
+        "  scm.invokeSafe = function(name, ...)\n"
+        "    local fn = scm[name]\n"
+        "    if type(fn) ~= 'function' then return false, 'unknown SCM command: ' .. tostring(name) end\n"
+        "    local r = pack(pcall(fn, ...))\n"
+        "    if r[1] then return true, unpack(r, 2, r.n) end\n"
+        "    return false, r[2]\n"
+        "  end\n"
         "end\n";
     luaL_dostring(state, kSafeScmLua);
     (void)script;
@@ -477,6 +632,66 @@ int ScmBridge::LuaScriptSpace(lua_State* state)
     lua_pushnumber(state, static_cast<lua_Number>(reinterpret_cast<uintptr_t>(space)));
     lua_pushnumber(state, static_cast<lua_Number>(vcs_script_space_size()));
     return 2;
+}
+
+int ScmBridge::LuaFindCommands(lua_State* state)
+{
+    const char* query = luaL_optstring(state, 1, "");
+    size_t limit = static_cast<size_t>(luaL_optinteger(state, 2, 50));
+    if (limit == 0) limit = 50;
+    auto results = SearchCommands(query ? query : "", limit);
+    lua_newtable(state);
+    for (size_t i = 0; i < results.size(); ++i) {
+        PushCommandDescriptor(state, results[i]);
+        lua_rawseti(state, -2, static_cast<lua_Integer>(i + 1));
+    }
+    return 1;
+}
+
+int ScmBridge::LuaDescribeCommand(lua_State* state)
+{
+    const ScmCommandInfo* info = nullptr;
+    if (lua_isnumber(state, 1)) {
+        info = FindCommandByOpcode(static_cast<uint16_t>(lua_tointeger(state, 1)));
+    } else if (lua_isstring(state, 1)) {
+        info = FindCommand(lua_tostring(state, 1));
+    } else if (lua_istable(state, 1)) {
+        lua_getfield(state, 1, "name");
+        if (lua_isstring(state, -1)) info = FindCommand(lua_tostring(state, -1));
+        lua_pop(state, 1);
+    }
+    if (!info) {
+        if (lua_isnumber(state, 1)) {
+            lua_pushnil(state);
+            lua_pushfstring(state, "unknown SCM opcode: %d", static_cast<int>(lua_tointeger(state, 1)));
+        } else {
+            lua_pushnil(state);
+            lua_pushfstring(state, "unknown SCM command: %s", luaL_optstring(state, 1, "?"));
+        }
+        return 2;
+    }
+    PushCommandDescriptor(state, info);
+    return 1;
+}
+
+int ScmBridge::LuaInvokeCommand(lua_State* state)
+{
+    const char* name = luaL_checkstring(state, 1);
+    const ScmCommandInfo* info = FindCommand(name);
+    if (!info) {
+        lua_pushnil(state);
+        lua_pushfstring(state, "unknown SCM command: %s", name);
+        return 2;
+    }
+    int argumentCount = lua_gettop(state) - 1;
+    lua_pushlightuserdata(state, const_cast<ScmCommandInfo*>(info));
+    lua_pushcclosure(state, &ScmBridge::LuaDispatch, 1);
+    lua_remove(state, 1);
+    lua_insert(state, 1);
+    if (lua_pcall(state, argumentCount, LUA_MULTRET, 0) != 0) {
+        return lua_error(state);
+    }
+    return lua_gettop(state);
 }
 
 int ScmBridge::LuaDispatch(lua_State* state)
@@ -779,10 +994,7 @@ bool ScmBridge::Invoke(const char* name, const std::vector<ScmInput>& inputs,
         return false;
     };
     if (!name || !*name) return fail("empty SCM command name");
-    const ScmCommandInfo* info = nullptr;
-    for (size_t i = 0; i < g_scmCommandCount; ++i) {
-        if (_stricmp(g_scmCommands[i].name, name) == 0) { info = &g_scmCommands[i]; break; }
-    }
+    const ScmCommandInfo* info = FindCommand(name);
     if (!info) return fail(std::string("unknown SCM command: ") + name);
     if (std::strchr(info->args, 'a')) return fail(std::string(name) + ": variable-length SCM commands are not supported by Invoke");
 

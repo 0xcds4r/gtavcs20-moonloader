@@ -3,6 +3,7 @@
 #include "core/SafePatch.hpp"
 #include "core/NativeHook.hpp"
 #include "core/WindowFocus.hpp"
+#include "input/InputState.hpp"
 
 #include "LuaScript.hpp"
 #include "LuaThread.hpp"
@@ -299,10 +300,13 @@ void LuaBinder::Bind(ScriptEngine& engine, LuaScript& script)
     RegisterGlobal(state, "removeEventHandler", &LuaBinder::RemoveEventHandler, script);
     RegisterGlobal(state, "isKeyDown", &LuaBinder::IsKeyDown, script);
     RegisterGlobal(state, "isKeyPressed", &LuaBinder::IsKeyPressed, script);
+    RegisterGlobal(state, "isKeyReleased", &LuaBinder::IsKeyReleased, script);
+    RegisterGlobal(state, "isKeyUp", &LuaBinder::IsKeyUp, script);
     RegisterGlobal(state, "isWindowFocused", &LuaBinder::IsWindowFocused, script);
     RegisterGlobal(state, "setGameInputBlocked", &LuaBinder::SetGameInputBlocked, script);
     RegisterGlobal(state, "isMouseButtonDown", &LuaBinder::IsMouseButtonDown, script);
     RegisterGlobal(state, "isMouseButtonPressed", &LuaBinder::IsMouseButtonPressed, script);
+    RegisterGlobal(state, "isMouseButtonReleased", &LuaBinder::IsMouseButtonReleased, script);
     RegisterGlobal(state, "getMousePos", &LuaBinder::GetMousePos, script);
     RegisterGlobal(state, "setMousePos", &LuaBinder::SetMousePos, script);
     RegisterGlobal(state, "setCursorVisible", &LuaBinder::SetCursorVisible, script);
@@ -318,13 +322,28 @@ void LuaBinder::Bind(ScriptEngine& engine, LuaScript& script)
     RegisterMemoryLibrary(state, script);
     RegisterIniLibrary(state, script);
     RegisterGameLibrary(state, script);
+    RegisterInputLibrary(state, script);
     GameApi::Bind(state, script);
     RegisterConsoleLibrary(state, script);
     RegisterCameraLibrary(state, script);
     ScmBridge::BindLua(state, script);
     ImGuiBinder::Bind(state, script);
 
-    (void)engine;
+    // Allow require() of user modules next to scripts.
+    std::string scriptsDir = engine.Paths().ScriptsDir();
+    for (char& c : scriptsDir) if (c == '\\') c = '/';
+    lua_getglobal(state, "package");
+    if (lua_istable(state, -1)) {
+        lua_getfield(state, -1, "path");
+        const char* current = lua_tostring(state, -1);
+        std::string path = scriptsDir + "/?.lua;" + scriptsDir + "/?/init.lua;";
+        if (current && *current) path += current;
+        else path += "?.lua;?/init.lua";
+        lua_pop(state, 1);
+        lua_pushlstring(state, path.data(), path.size());
+        lua_setfield(state, -2, "path");
+    }
+    lua_pop(state, 1);
 }
 
 void LuaBinder::RegisterScriptObject(lua_State* state, LuaScript& script)
@@ -475,6 +494,27 @@ int LuaBinder::CameraIsFree(lua_State* state)
 {
     lua_pushboolean(state, g_cameraFree ? 1 : 0);
     return 1;
+}
+
+void LuaBinder::RegisterInputLibrary(lua_State* state, LuaScript& script)
+{
+    lua_newtable(state);
+    int table = lua_gettop(state);
+    RegisterTableFunction(state, table, "isKeyDown", &LuaBinder::IsKeyDown, script);
+    RegisterTableFunction(state, table, "isKeyPressed", &LuaBinder::IsKeyPressed, script);
+    RegisterTableFunction(state, table, "isKeyReleased", &LuaBinder::IsKeyReleased, script);
+    RegisterTableFunction(state, table, "isKeyUp", &LuaBinder::IsKeyUp, script);
+    RegisterTableFunction(state, table, "keyState", &LuaBinder::KeyState, script);
+    RegisterTableFunction(state, table, "isMouseButtonDown", &LuaBinder::IsMouseButtonDown, script);
+    RegisterTableFunction(state, table, "isMouseButtonPressed", &LuaBinder::IsMouseButtonPressed, script);
+    RegisterTableFunction(state, table, "isMouseButtonReleased", &LuaBinder::IsMouseButtonReleased, script);
+    RegisterTableFunction(state, table, "mouseButtonState", &LuaBinder::MouseButtonState, script);
+    RegisterTableFunction(state, table, "getMousePos", &LuaBinder::GetMousePos, script);
+    RegisterTableFunction(state, table, "setMousePos", &LuaBinder::SetMousePos, script);
+    RegisterTableFunction(state, table, "setCursorVisible", &LuaBinder::SetCursorVisible, script);
+    RegisterTableFunction(state, table, "isCursorVisible", &LuaBinder::IsCursorVisible, script);
+    RegisterTableFunction(state, table, "isWindowFocused", &LuaBinder::IsWindowFocused, script);
+    lua_setglobal(state, "input");
 }
 
 void LuaBinder::RegisterIniLibrary(lua_State* state, LuaScript& script)
@@ -639,14 +679,22 @@ int LuaBinder::AddEventHandler(lua_State* state)
     if (!script) return 0;
     const char* eventName = luaL_checkstring(state, 1);
     luaL_checktype(state, 2, LUA_TFUNCTION);
-    script->AddEventHandler(eventName, 2);
+    script->AddEventHandler(eventName, state, 2);
     return 0;
 }
 
 int LuaBinder::RemoveEventHandler(lua_State* state)
 {
-    (void)state;
-    return 0;
+    LuaScript* script = UpvalueScript(state);
+    if (!script) {
+        lua_pushinteger(state, 0);
+        return 1;
+    }
+    const char* eventName = luaL_checkstring(state, 1);
+    luaL_checktype(state, 2, LUA_TFUNCTION);
+    int removed = script->RemoveEventHandler(eventName, state, 2);
+    lua_pushinteger(state, removed);
+    return 1;
 }
 
 int LuaBinder::IsWindowFocused(lua_State* state)
@@ -658,27 +706,39 @@ int LuaBinder::IsWindowFocused(lua_State* state)
 int LuaBinder::IsKeyDown(lua_State* state)
 {
     int key = static_cast<int>(luaL_checkinteger(state, 1));
-    lua_pushboolean(state, IsOwnWindowFocused() && (GetAsyncKeyState(key) & 0x8000) != 0);
+    lua_pushboolean(state, InputState::Instance().IsKeyDown(key) ? 1 : 0);
     return 1;
 }
 
 int LuaBinder::IsKeyPressed(lua_State* state)
 {
-    static bool wasDown[256] = {};
     int key = static_cast<int>(luaL_checkinteger(state, 1));
-    if (key < 0 || key > 255) {
-        lua_pushboolean(state, 0);
-        return 1;
-    }
-    if (!IsOwnWindowFocused()) {
-        lua_pushboolean(state, 0);
-        return 1;
-    }
-    bool down = (GetAsyncKeyState(key) & 0x8000) != 0;
-    bool pressed = down && !wasDown[key];
-    wasDown[key] = down;
-    lua_pushboolean(state, pressed);
+    lua_pushboolean(state, InputState::Instance().IsKeyPressed(key) ? 1 : 0);
     return 1;
+}
+
+int LuaBinder::IsKeyReleased(lua_State* state)
+{
+    int key = static_cast<int>(luaL_checkinteger(state, 1));
+    lua_pushboolean(state, InputState::Instance().IsKeyReleased(key) ? 1 : 0);
+    return 1;
+}
+
+int LuaBinder::IsKeyUp(lua_State* state)
+{
+    int key = static_cast<int>(luaL_checkinteger(state, 1));
+    lua_pushboolean(state, InputState::Instance().IsFocused() && !InputState::Instance().IsKeyDown(key) ? 1 : 0);
+    return 1;
+}
+
+int LuaBinder::KeyState(lua_State* state)
+{
+    int key = static_cast<int>(luaL_checkinteger(state, 1));
+    const InputState& input = InputState::Instance();
+    lua_pushboolean(state, input.IsKeyDown(key) ? 1 : 0);
+    lua_pushboolean(state, input.IsKeyPressed(key) ? 1 : 0);
+    lua_pushboolean(state, input.IsKeyReleased(key) ? 1 : 0);
+    return 3;
 }
 
 namespace {
@@ -704,28 +764,32 @@ int ResolveMouseButton(lua_State* state, int index)
 int LuaBinder::IsMouseButtonDown(lua_State* state)
 {
     int vk = ResolveMouseButton(state, 1);
-    lua_pushboolean(state, IsOwnWindowFocused() && vk != 0 && (GetAsyncKeyState(vk) & 0x8000) != 0);
+    lua_pushboolean(state, InputState::Instance().IsMouseDown(vk) ? 1 : 0);
     return 1;
 }
 
 int LuaBinder::IsMouseButtonPressed(lua_State* state)
 {
-    static bool wasDown[3] = {};
     int vk = ResolveMouseButton(state, 1);
-    int slot = vk == VK_LBUTTON ? 0 : (vk == VK_RBUTTON ? 1 : (vk == VK_MBUTTON ? 2 : -1));
-    if (slot < 0) {
-        lua_pushboolean(state, 0);
-        return 1;
-    }
-    if (!IsOwnWindowFocused()) {
-        lua_pushboolean(state, 0);
-        return 1;
-    }
-    bool down = (GetAsyncKeyState(vk) & 0x8000) != 0;
-    bool pressed = down && !wasDown[slot];
-    wasDown[slot] = down;
-    lua_pushboolean(state, pressed);
+    lua_pushboolean(state, InputState::Instance().IsMousePressed(vk) ? 1 : 0);
     return 1;
+}
+
+int LuaBinder::IsMouseButtonReleased(lua_State* state)
+{
+    int vk = ResolveMouseButton(state, 1);
+    lua_pushboolean(state, InputState::Instance().IsMouseReleased(vk) ? 1 : 0);
+    return 1;
+}
+
+int LuaBinder::MouseButtonState(lua_State* state)
+{
+    int vk = ResolveMouseButton(state, 1);
+    const InputState& input = InputState::Instance();
+    lua_pushboolean(state, input.IsMouseDown(vk) ? 1 : 0);
+    lua_pushboolean(state, input.IsMousePressed(vk) ? 1 : 0);
+    lua_pushboolean(state, input.IsMouseReleased(vk) ? 1 : 0);
+    return 3;
 }
 
 int LuaBinder::GetMousePos(lua_State* state)
@@ -780,7 +844,7 @@ int LuaBinder::GetTickCount(lua_State* state)
 int LuaBinder::IsPlayerPlaying(lua_State* state)
 {
     LuaScript* script = UpvalueScript(state);
-    bool playing = script && script->Engine().Game().IsPlayerAvailable();
+    bool playing = script && script->Engine().Game().IsGamePlaying();
     lua_pushboolean(state, playing);
     return 1;
 }

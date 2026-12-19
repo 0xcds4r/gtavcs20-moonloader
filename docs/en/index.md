@@ -19,11 +19,13 @@ The [`assistant/`](https://github.com/0xcds4r/gtavcs20-moonloader/tree/main/assi
 - **LuaJIT 2.1**: JIT, `ffi`, `jit`, `bit`, Lua 5.2 compatibility.
 - **Isolated scripts**: each script has its own `lua_State`; scripts load recursively from `<game>/scripts/` (`*.lua`, `*.luac`).
 - **Coroutines**: `main()` and `lua_thread` support `wait(ms)`, `wait(0)` (one frame), `wait(-1)` (park until resumed).
-- **All 1314 VCS SCM commands**: available globally and in the `scm` table, including variadic `start_new_script`, `call`, `call_not`.
-- **Game API**: player, characters, cars, money, health, coordinates, conditions. Coordinates and entity parameters use SCM commands when possible, with direct memory access as a fallback.
+- **All 1314 VCS SCM commands**: available globally and in the `scm` table, including variadic `start_new_script`, `call`, `call_not`; metadata, search, describe and dynamic invoke (`scm.find/describe/invoke`).
+- **Game state**: `game.getState()`, `game.state`, `game.isGameLoaded()`, `game.isMenuActive()`, `game.skipIntro()`; `isPlayerPlaying()` reflects actual game loading, not just a non-null player ped.
+- **Game API**: player, characters, cars, money, health, coordinates, conditions, wanted level, weapons, blips, time of day; `char.getPointer(handle)` and `game.offsets` for native memory. Coordinates and entity parameters use SCM commands when possible, with direct memory access as a fallback.
+- **Input**: `isKeyDown/isKeyPressed/isKeyReleased/isKeyUp`, `isMouseButtonDown/isMouseButtonPressed/isMouseButtonReleased`, `getMousePos/setMousePos`, `setCursorVisible/isCursorVisible` and the `input` table (`keyState`/`mouseButtonState`); input is sampled once per Lua tick and shared by all scripts.
 - **ImGui 1.92**: windows, buttons, sliders, tabs, text inputs, `imgui.on_draw(fn)`. Rendered in D3D9 `EndScene`.
 - **Built-in console (F1)**: log, script manager and a Lua editor with syntax highlighting, autocomplete, find/replace, go-to-line and draft autosave.
-- **Configs and events**: `inicfg`, `addEventHandler`, script metadata.
+- **Configs and events**: `inicfg`, `addEventHandler`, `removeEventHandler`, script metadata. `require()` resolves modules from `<game>/scripts/`.
 - **Logging**: `<game>/scripts/moonloader.log`.
 - **AI Bridge (disabled by default; enable via F1 → Live Edit → Start live edit or `MOONLOADER_AI_AUTOSTART=1`)**: local HTTP API on `http://127.0.0.1:38765/` for AI agents — write/read/load/reload/unload scripts, execute console/Lua, read logs and capture PNG screenshots.
 - **SAFE_PATCH crash guard**: native exceptions (access violations, illegal instructions, division by zero) caused by Lua scripts, bad memory access, ImGui callbacks or invalid SCM calls are caught and logged instead of crashing the game. The affected script is paused when possible.
@@ -68,7 +70,7 @@ function main()
 end
 ```
 
-More examples are in `examples/`: `hello.lua`, `game_api.lua`, `scm.lua`, `imgui.lua`, `ffi.lua`, `input_demo.lua`, `memory_demo.lua`, `vice_sandbox.lua`, `libraries_demo.lua`, `draw_demo.lua`, `tic_tac_toe.lua`, `camhunt.lua` (free camera, F5), `vcs_fix_menu.lua` (fix menu, F6), `vcs_wayland_fix.lua` (Wayland resize crash fix).
+More examples are in `examples/`: `hello.lua`, `game_api.lua`, `scm.lua`, `imgui.lua`, `ffi.lua`, `input_demo.lua`, `memory_demo.lua`, `vice_sandbox.lua`, `libraries_demo.lua`, `draw_demo.lua`, `tic_tac_toe.lua`, `camhunt.lua` (free camera, F5), `vcs_fix_menu.lua` (fix menu, F6), `vcs_wayland_fix.lua` (Wayland resize crash fix), `autoload.lua` (auto-load first save and skip intro movies).
 
 ## Script structure
 
@@ -78,7 +80,7 @@ More examples are in `examples/`: `hello.lua`, `game_api.lua`, `scm.lua`, `imgui
 
 ### Events
 
-`onScriptLoad`, `onScriptTerminate`, `onSystemInitialized`, `onScriptMessage`, `onSystemMessage`, `onExitScript`, `onQuitGame`. `addEventHandler(name, fn)` is also available.
+`onScriptLoad`, `onScriptTerminate`, `onSystemInitialized`, `onScriptMessage`, `onSystemMessage`, `onExitScript`, `onQuitGame`. `addEventHandler(name, fn)` and `removeEventHandler(name, fn)` (returns the number of removed handlers) are also available; handlers may be registered from `main()`, event callbacks and `lua_thread`.
 
 ```lua
 function onScriptMessage(message, script)
@@ -109,7 +111,7 @@ Available globally and through the `game`, `player`, `char` and `car` tables.
 
 | Function | Description |
 | --- | --- |
-| `isPlayerPlaying()` | Player exists and the game is active |
+| `isPlayerPlaying()` | Game is in `PLAYING_GAME` and the player ped is available (false in menus and while loading) |
 | `getPlayerPos()`, `getPlayerCoordinates()` | `x, y, z` or `nil`. Prefers SCM `get_char_coordinates` |
 | `setPlayerPos(x, y, z)`, `setPlayerCoordinates(x, y, z)` | Teleport; prefers SCM `set_char_coordinates` |
 | `getPlayerPed()`, `getPlayerPointer()` | Native ped pointer |
@@ -126,11 +128,15 @@ Available globally and through the `game`, `player`, `char` and `car` tables.
 | `player.setFastReload(bool)` / `setPlayerFastReload(bool)` | Fast reload |
 | `player.setInfiniteSprint(bool)` / `setPlayerNeverTired(bool)` | Infinite sprint stamina |
 | `player.setControlEnabled(bool)` | Enable/disable player control |
-| `player.addArmour(n)` | Add armour |
+| `player.addArmour(n)` / `addArmor(n)` | Add armour |
+| `player.getWantedLevel()`, `setWantedLevel(n)`, `clearWantedLevel()` | Wanted level (`store_wanted_level` / `alter_wanted_level` / `clear_wanted_level`) |
+| `game.setMaxWantedLevel(n)` | Maximum wanted level |
+| `player.giveWeapon(id, [ammo])`, `removeWeapons()`, `setCurrentWeapon(id)` | Player weapons |
+| `player.increaseMaxHealth(n)`, `increaseMaxArmour(n)` | Increase max health/armour |
 
 ### Characters (`char`)
 
-`getCharPos(h)` / `setCharPos(h, x, y, z)`, `getCharCoordinates` / `setCharCoordinates`, `getCharHealth(h)` / `setCharHealth(h, v)`, `getCharArmour(h)`, `getCharHeading(h)` / `setCharHeading(h, v)`, `getCharCar(h)`, `isCharOnFoot(h)`, `isCharInAnyCar(h)`, `isCharDead(h)`, `isCharStillAlive(h)`, `getCharPointer(h)` → native `CPed*` pointer (or `nil` if the handle is invalid).
+`getCharPos(h)` / `setCharPos(h, x, y, z)`, `getCharCoordinates` / `setCharCoordinates`, `getCharHealth(h)` / `setCharHealth(h, v)`, `getCharArmour(h)`, `getCharHeading(h)` / `setCharHeading(h, v)`, `getCharCar(h)`, `isCharOnFoot(h)`, `isCharInAnyCar(h)`, `isCharDead(h)`, `isCharStillAlive(h)`, `getCharPointer(h)` → native `CPed*` pointer (or `nil` if the handle is invalid). Also: `char.exists(h)`, `char.delete(h)`, `char.setAccuracy(h, n)`, `char.killOnFoot(h, target)`, `char.setForcedThreat(h, target)`, `char.addArmour(h, n)`, `char.setMaxHealth(h, n)`, `char.giveWeapon(h, id, [ammo])`, `char.removeWeapons(h)`, `char.setFrozen(h, bool)`.
 
 ### Cars (`car`)
 
@@ -138,12 +144,15 @@ Available globally and through the `game`, `player`, `char` and `car` tables.
 
 ### Misc
 
-`getGameTimer()`, `getGroundZ(x, y, z)`, `game.requestModel(id)`, `game.clearArea(x, y, z, radius, [flags])`, `game.setTimeOfDay(hour, minute)`, `game.forceWeatherNow(id)`, `game.addExplosion(x, y, z, type)`.
+`getGameTimer()`, `getGroundZ(x, y, z)`, `game.requestModel(id)`, `game.isModelLoaded(id)`, `game.markModelAsNoLongerNeeded(id)` / `releaseModel(id)`, `game.clearArea(x, y, z, radius, [flags])`, `game.setTimeOfDay(hour, minute)`, `game.getTimeOfDay()` → `hour, minute`, `game.forceWeatherNow(id)`, `game.addExplosion(x, y, z, type)`, `game.playSoundAt(x, y, z, id)`, `game.getState()`, `game.isGameLoaded()` / `game.isLoaded()`, `game.isMenuActive()`, `game.skipIntro()`.
+
+`game.state`: `STARTUP=0`, `INIT_LOGO_MPEG=1`, `LOGO_MPEG=2`, `INIT_INTRO_MPEG=3`, `INTRO_MPEG=4`, `INIT_ONCE=5`, `INIT_FRONTEND=6`, `FRONTEND=7`, `INIT_PLAYING_GAME=8`, `PLAYING_GAME=9`. `game.isGameLoaded()` means state `PLAYING_GAME`, `m_bGameNotLoaded == false` and the player is available. `game.skipIntro()` sets `gbNoMovies` and the movie-wait skip flag; call it as early as possible (e.g. from script `main()` during load).
 
 ### HUD and blips
 
 - `hud.setVisible(bool)`, `hud.setRadarVisible(bool)`;
-- `blip.addForCar(car) -> blip|nil`, `blip.remove(blip)`, `blip.clearAll()` (also globals `addBlipForCar`, `removeBlip`, `clearAllRadarBlips`).
+- `blip.addForCar(car)`, `blip.addForCoord(x, y, z)`, `blip.addForChar(h)`, `blip.addForObject(h)`, `blip.addSpriteForCoord(x, y, z, icon)` → blip handle or `nil` (also globals `addBlipForCar`, `addBlipForCoord`);
+- `blip.setColor(blip, color)`, `blip.setScale(blip, scale)`, `blip.setDimmed(blip, bool)`, `blip.setDisplay(blip, mode)`, `blip.remove(blip)`, `blip.clearAll()` (also `removeBlip`, `clearAllRadarBlips`).
 
 ### Camera
 
@@ -253,7 +262,8 @@ local ok, output = console.exec("player")
 - **`script`**: `script.load(file)`, `script.find(name)`, `script.list()`, `script.get(id)`, `script.this`; script objects expose properties and `pause`, `resume`, `unload`, `reload`, `isValid` methods.
 - **`inicfg`**: `inicfg.load([defaultTable], [file])`, `inicfg.save(table, [file])`. Files live in `scripts/config/`.
 - **ImGui menus with free cursor**: `imgui.set_input_capture(true/false)` toggles mouse/keyboard capture and cursor for custom menus; cleared when the script unloads.
-- **Utilities**: `print(...)`, `wait(ms)`, `thisScript()`, `reloadScripts()`, `addEventHandler(event, fn)`, `getTickCount()`.
+- **Utilities**: `print(...)`, `wait(ms)`, `thisScript()`, `reloadScripts()`, `addEventHandler(event, fn)`, `removeEventHandler(event, fn)`, `getTickCount()`.
+- **Modules**: `package.path` already contains `<game>/scripts/?.lua` and `<game>/scripts/?/init.lua`, so `require("mymodule")` finds `scripts/mymodule.lua`.
 - **LuaJIT**: `require("ffi")`, `jit`, `bit` are available out of the box — FFI can work with arbitrary structures and call Win32/game functions by address.
 - **Bundled Lua libraries** (registered in `package.preload` for every script, available via regular `require`):
   - **LuaSocket 3.1** (`socket`): `socket.tcp`, `socket.udp`, `socket.connect`, `socket.bind`, `socket.select`, `socket.dns`, `socket.gettime`; modules `socket.http` (`http.request`), `socket.url`, `socket.headers`, `socket.ftp`, `socket.smtp`, `socket.tp`, `ltn12`, `mime` (base64/quoted-printable);
@@ -285,12 +295,14 @@ print("lpeg:", lpeg.match(lpeg.P("48 8B") * lpeg.P(1)^0, "48 8B 05"))
 
 | Function | Description |
 | --- | --- |
-| `isKeyDown(vk)` | Key is held (`GetAsyncKeyState`, VK code, e.g. `0x45` for E) |
-| `isKeyPressed(vk)` | Key press edge (true once on released → held); state is shared by all scripts, poll from one place |
-| `isMouseButtonDown(btn)` / `isMouseButtonPressed(btn)` | Mouse buttons: `0`/`"left"`, `1`/`"right"`, `2`/`"middle"` (also `"1"`, `"2"`, `"3"`) |
+| `isKeyDown(vk)` / `isKeyUp(vk)` | Key held / released (`GetAsyncKeyState`, VK code, e.g. `0x45` for E) |
+| `isKeyPressed(vk)` / `isKeyReleased(vk)` | Press / release edge; the snapshot is updated once per Lua tick and shared by all scripts (reset when the game window loses focus) |
+| `isMouseButtonDown(btn)` / `isMouseButtonPressed(btn)` / `isMouseButtonReleased(btn)` | Mouse buttons: `0`/`"left"`, `1`/`"right"`, `2`/`"middle"` (also `"1"`, `"2"`, `"3"`) |
 | `getMousePos()` → `x, y` | Cursor position in game window client coordinates (`nil` if unavailable) |
 | `setMousePos(x, y)` → `bool` | Move cursor to client coordinates |
 | `setCursorVisible(visible)`, `isCursorVisible()` | Show/hide system cursor and query visibility |
+
+The `input` table mirrors these functions (`input.isKeyDown`, `input.isKeyPressed`, `input.isKeyReleased`, `input.isKeyUp`, `input.keyState(vk) -> down, pressed, released`, `input.isMouseButton*`, `input.mouseButtonState(btn) -> down, pressed, released`, `input.getMousePos/setMousePos`, `input.setCursorVisible/isCursorVisible`, `input.isWindowFocused`).
 
 Inside `imgui.on_draw`, `local io = imgui.get_io()` also provides: `io.mouse_pos {x, y}`, `io.mouse_down {left, right, middle}`, `io.mouse_clicked`, `io.mouse_released`, `io.mouse_wheel`, `io.display_size {w, h}`, `io.delta_time`, `io.want_capture_mouse`, `io.want_capture_keyboard`.
 

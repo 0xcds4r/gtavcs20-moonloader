@@ -10,6 +10,11 @@ public:
     uintptr_t Base() const { return base_; }
 
     bool IsPlayerAvailable() const;
+    bool IsGamePlaying() const;
+    bool IsGameLoaded() const;
+    bool IsMenuActive() const;
+    int32_t GameState() const;
+    bool SkipIntro() const;
     uintptr_t GetPlayerPed() const;
     bool GetPlayerHandle(uint32_t& handle) const;
     bool GetCharPointer(uint32_t handle, uintptr_t& out) const;

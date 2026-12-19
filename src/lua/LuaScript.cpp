@@ -142,18 +142,44 @@ bool LuaScript::HasEventBinding() const
     return false;
 }
 
-void LuaScript::AddEventHandler(const std::string& eventName, int functionIndex)
+void LuaScript::AddEventHandler(const std::string& eventName, lua_State* callerState, int functionIndex)
 {
-    lua_State* state = state_.Raw();
+    lua_State* state = callerState ? callerState : state_.Raw();
     if (!state) return;
     lua_pushvalue(state, functionIndex);
     int ref = luaL_ref(state, LUA_REGISTRYINDEX);
     eventHandlers_[eventName].push_back(ref);
 }
 
-int LuaScript::ReferenceFunction(int functionIndex)
+int LuaScript::RemoveEventHandler(const std::string& eventName, lua_State* callerState, int functionIndex)
 {
-    lua_State* state = state_.Raw();
+    lua_State* state = callerState ? callerState : state_.Raw();
+    if (!state) return 0;
+    auto it = eventHandlers_.find(eventName);
+    if (it == eventHandlers_.end()) return 0;
+    int removed = 0;
+    auto& refs = it->second;
+    for (size_t i = 0; i < refs.size();) {
+        int top = lua_gettop(state);
+        lua_rawgeti(state, LUA_REGISTRYINDEX, refs[i]);
+        lua_pushvalue(state, functionIndex);
+        bool same = lua_rawequal(state, -1, -2) != 0;
+        lua_settop(state, top);
+        if (same) {
+            luaL_unref(state, LUA_REGISTRYINDEX, refs[i]);
+            refs.erase(refs.begin() + static_cast<std::ptrdiff_t>(i));
+            ++removed;
+        } else {
+            ++i;
+        }
+    }
+    if (refs.empty()) eventHandlers_.erase(it);
+    return removed;
+}
+
+int LuaScript::ReferenceFunction(lua_State* callerState, int functionIndex)
+{
+    lua_State* state = callerState ? callerState : state_.Raw();
     if (!state) return LUA_NOREF;
     lua_pushvalue(state, functionIndex);
     return luaL_ref(state, LUA_REGISTRYINDEX);
@@ -204,9 +230,9 @@ void LuaScript::DispatchEvent(const std::string& eventName,
     lua_settop(state, top);
 }
 
-void LuaScript::AddImGuiCallback(int functionIndex)
+void LuaScript::AddImGuiCallback(lua_State* callerState, int functionIndex)
 {
-    lua_State* state = state_.Raw();
+    lua_State* state = callerState ? callerState : state_.Raw();
     if (!state) return;
     lua_pushvalue(state, functionIndex);
     int ref = luaL_ref(state, LUA_REGISTRYINDEX);

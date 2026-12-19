@@ -52,6 +52,63 @@ bool GameMemory::IsPlayerAvailable() const
     return getPlayerPed_() != nullptr;
 }
 
+namespace {
+
+bool ReadByte(uintptr_t address, uint8_t& out)
+{
+    if (!address || !vcs_memory_readable(address, 1)) return false;
+    out = *reinterpret_cast<volatile uint8_t*>(address);
+    return true;
+}
+
+bool WriteByte(uintptr_t address, uint8_t value)
+{
+    if (!address || !vcs_memory_readable(address, 1)) return false;
+    *reinterpret_cast<volatile uint8_t*>(address) = value;
+    return true;
+}
+
+} // namespace
+
+int32_t GameMemory::GameState() const
+{
+    const uintptr_t address = base_ + common::GameOffsets::GameState;
+    if (!base_ || !vcs_memory_readable(address, sizeof(int32_t))) return -1;
+    return *reinterpret_cast<volatile int32_t*>(address);
+}
+
+bool GameMemory::IsMenuActive() const
+{
+    uint8_t value = 0;
+    if (!base_ || !ReadByte(base_ + common::GameOffsets::MenuActive, value)) return false;
+    return value != 0;
+}
+
+bool GameMemory::IsGamePlaying() const
+{
+    return GameState() == static_cast<int32_t>(common::GameState::PlayingGame) && IsPlayerAvailable();
+}
+
+bool GameMemory::IsGameLoaded() const
+{
+    if (GameState() != static_cast<int32_t>(common::GameState::PlayingGame)) return false;
+    uint8_t notLoaded = 0;
+    if (base_ && ReadByte(base_ + common::GameOffsets::GameNotLoaded, notLoaded) && notLoaded) return false;
+    return IsPlayerAvailable();
+}
+
+bool GameMemory::SkipIntro() const
+{
+    if (!base_) return false;
+    bool ok = WriteByte(base_ + common::GameOffsets::NoMovies, 1);
+    const uintptr_t skipAddress = base_ + common::GameOffsets::MovieSkipFlag;
+    if (vcs_memory_readable(skipAddress, sizeof(int32_t)) &&
+        *reinterpret_cast<volatile int32_t*>(skipAddress) == 0) {
+        *reinterpret_cast<volatile int32_t*>(skipAddress) = 1;
+    }
+    return ok;
+}
+
 uintptr_t GameMemory::GetPlayerPed() const
 {
     if (!getPlayerPed_) return 0;

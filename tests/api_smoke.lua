@@ -1,0 +1,113 @@
+script_name("API Test")
+script_author("0xcds4r")
+script_version("1.0")
+
+function main()
+    local errors = 0
+    local function check(name, cond, detail)
+        print("API_TEST " .. (cond and "PASS" or "FAIL") .. " " .. name ..
+            (detail ~= nil and (" :: " .. tostring(detail)) or ""))
+        if not cond then errors = errors + 1 end
+    end
+
+    local waited = 0
+    while not (isPlayerPlaying() and game.isGameLoaded() and getPlayerChar()) and waited < 30000 do
+        wait(100)
+        waited = waited + 100
+    end
+    wait(300)
+
+    check("game state", game.getState() == game.state.PLAYING_GAME and game.isGameLoaded() and
+        not game.isMenuActive(), tostring(game.getState()))
+    check("input table", type(input) == "table" and type(input.keyState) == "function" and
+        type(input.mouseButtonState) == "function")
+    check("isKeyReleased global", type(isKeyReleased) == "function" and type(isKeyUp) == "function")
+    local down, pressed, released = input.keyState(0x41)
+    check("keyState types", type(down) == "boolean" and type(pressed) == "boolean" and
+        type(released) == "boolean")
+    local md, mp, mr = input.mouseButtonState("left")
+    check("mouseButtonState types", type(md) == "boolean" and type(mp) == "boolean" and
+        type(mr) == "boolean")
+
+    check("scm.count", type(scm.count) == "number" and scm.count > 1000, scm.count)
+    local desc = scm.describe("get_char_coordinates")
+    check("scm.describe", desc ~= nil and desc.name == "get_char_coordinates" and
+        desc.outputCount == 3 and desc.outputs and desc.outputs[1] and
+        desc.outputs[1].name == "x", desc and (desc.inputCount .. "/" .. desc.outputCount))
+    local desc2 = scm.describe(0x0043)
+    check("scm.describe opcode", desc2 ~= nil and desc2.name == "get_char_coordinates")
+    local desc3, err3 = scm.describe("no_such_scm_command")
+    check("scm.describe unknown", desc3 == nil and type(err3) == "string")
+    local list = scm.find("wanted", 50)
+    check("scm.find", type(list) == "table" and #list > 0 and list[1].name ~= nil, #list)
+
+    local ok, x, y, z = scm.invokeSafe("get_char_coordinates", getPlayerChar())
+    check("scm.invokeSafe", ok == true and type(x) == "number" and type(y) == "number" and
+        type(z) == "number", tostring(ok) .. " " .. tostring(x))
+    local invOk, invMoney = scm.invokeSafe("store_score", getPlayerChar())
+    check("scm.invoke direct", invOk == true and type(invMoney) == "number")
+    local ok2, err2 = scm.invokeSafe("definitely_not_a_command")
+    check("scm.invokeSafe unknown", ok2 == false and type(err2) == "string")
+    local ok3, money = scm.safe.store_score(getPlayerChar())
+    check("scm.safe.store_score", ok3 == true and type(money) == "number")
+
+    local mx = input.getMousePos()
+    check("input.getMousePos", mx == nil or type(mx) == "number")
+
+    local removed = removeEventHandler("onScriptMessage", function() end)
+    check("removeEventHandler missing", removed == 0, removed)
+
+    local eventCalls = 0
+    local function handler() eventCalls = eventCalls + 1 end
+    addEventHandler("onScriptMessage", handler)
+    print("API_TEST event probe")
+    local callsBefore = eventCalls
+    local removed2 = removeEventHandler("onScriptMessage", handler)
+    print("API_TEST event probe after")
+    check("event handler add/remove", callsBefore >= 1 and removed2 == 1 and eventCalls == callsBefore,
+        tostring(callsBefore) .. "/" .. tostring(removed2) .. "/" .. tostring(eventCalls))
+
+    local hour, minute = game.getTimeOfDay()
+    check("game.getTimeOfDay", type(hour) == "number" and type(minute) == "number" and
+        hour >= 0 and hour <= 23 and minute >= 0 and minute <= 59, tostring(hour) .. ":" .. tostring(minute))
+
+    local wanted = player.getWantedLevel()
+    check("player.getWantedLevel", type(wanted) == "number", wanted)
+    check("player API functions", type(player.giveWeapon) == "function" and
+        type(player.removeWeapons) == "function" and type(player.setCurrentWeapon) == "function" and
+        type(player.setWantedLevel) == "function" and type(player.clearWantedLevel) == "function" and
+        type(player.increaseMaxHealth) == "function" and type(player.increaseMaxArmour) == "function")
+    check("char API functions", type(char.setMaxHealth) == "function" and
+        type(char.giveWeapon) == "function" and type(char.removeWeapons) == "function" and
+        type(char.setFrozen) == "function")
+    check("game API extra", type(game.isModelLoaded) == "function" and
+        type(game.markModelAsNoLongerNeeded) == "function" and type(game.playSoundAt) == "function")
+    local modelLoaded = game.isModelLoaded(0)
+    check("game.isModelLoaded", type(modelLoaded) == "boolean", modelLoaded)
+
+    local px2, py2, pz2 = getPlayerPos()
+    if px2 then
+        local handle = blip.addForCoord(px2, py2, pz2)
+        check("blip.addForCoord", handle ~= nil)
+        if handle then
+            check("blip setters", blip.setColor(handle, 0) and blip.setScale(handle, 1) and
+                blip.setDimmed(handle, false) and blip.setDisplay(handle, 0))
+            check("blip.remove", blip.remove(handle))
+        end
+    else
+        check("blip.addForCoord", false, "no player pos")
+    end
+
+    local path = package.path or ""
+    check("package.path scripts", path:find("scripts", 1, true) ~= nil, path)
+
+    local frok = player.setFastReload(true)
+    local irok = player.setInfiniteSprint(true)
+    local cok = player.setControlEnabled(true)
+    player.setFastReload(false)
+    player.setInfiniteSprint(false)
+    check("player toggles", frok and irok and cok,
+        tostring(frok) .. "/" .. tostring(irok) .. "/" .. tostring(cok))
+    print("API_TEST_DONE errors=" .. errors)
+    wait(300)
+end

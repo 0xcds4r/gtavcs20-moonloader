@@ -167,24 +167,33 @@ int LuaSetPlayerFrozen(lua_State* state)
 
 int LuaSetPlayerFastReload(lua_State* state)
 {
+    ScriptEngine* engine = UpvalueEngine(state);
     bool enabled = lua_toboolean(state, 1) != 0;
-    bool ok = InvokeCommand("set_player_fast_reload", { ScmInput::MakeInt(0), ScmInput::MakeInt(enabled ? 1 : 0) });
+    uint32_t handle = 0;
+    bool ok = GetPlayerHandle(engine, handle) &&
+        InvokeCommand("set_player_fast_reload", { ScmInput::MakeInt(handle), ScmInput::MakeInt(enabled ? 1 : 0) });
     lua_pushboolean(state, ok ? 1 : 0);
     return 1;
 }
 
 int LuaSetPlayerInfiniteSprint(lua_State* state)
 {
+    ScriptEngine* engine = UpvalueEngine(state);
     bool enabled = lua_toboolean(state, 1) != 0;
-    bool ok = InvokeCommand("set_player_never_gets_tired", { ScmInput::MakeInt(0), ScmInput::MakeInt(enabled ? 1 : 0) });
+    uint32_t handle = 0;
+    bool ok = GetPlayerHandle(engine, handle) &&
+        InvokeCommand("set_player_never_gets_tired", { ScmInput::MakeInt(handle), ScmInput::MakeInt(enabled ? 1 : 0) });
     lua_pushboolean(state, ok ? 1 : 0);
     return 1;
 }
 
 int LuaSetPlayerControlEnabled(lua_State* state)
 {
+    ScriptEngine* engine = UpvalueEngine(state);
     bool enabled = lua_toboolean(state, 1) != 0;
-    bool ok = InvokeCommand("set_player_control", { ScmInput::MakeInt(0), ScmInput::MakeInt(enabled ? 1 : 0) });
+    uint32_t handle = 0;
+    bool ok = GetPlayerHandle(engine, handle) &&
+        InvokeCommand("set_player_control", { ScmInput::MakeInt(handle), ScmInput::MakeInt(enabled ? 1 : 0) });
     lua_pushboolean(state, ok ? 1 : 0);
     return 1;
 }
@@ -381,6 +390,296 @@ int LuaAddExplosion(lua_State* state)
     return 1;
 }
 
+int LuaGetGameState(lua_State* state)
+{
+    ScriptEngine* engine = UpvalueEngine(state);
+    lua_pushinteger(state, engine ? static_cast<lua_Integer>(engine->Game().GameState()) : -1);
+    return 1;
+}
+
+int LuaIsGameLoaded(lua_State* state)
+{
+    ScriptEngine* engine = UpvalueEngine(state);
+    lua_pushboolean(state, engine && engine->Game().IsGameLoaded() ? 1 : 0);
+    return 1;
+}
+
+int LuaIsMenuActive(lua_State* state)
+{
+    ScriptEngine* engine = UpvalueEngine(state);
+    lua_pushboolean(state, engine && engine->Game().IsMenuActive() ? 1 : 0);
+    return 1;
+}
+
+int LuaSkipIntro(lua_State* state)
+{
+    ScriptEngine* engine = UpvalueEngine(state);
+    lua_pushboolean(state, engine && engine->Game().SkipIntro() ? 1 : 0);
+    return 1;
+}
+
+bool InvokeConditionInt(const char* command, int value, bool& result)
+{
+    result = false;
+    if (!ScmBridge::IsAvailable()) return false;
+    std::vector<uint32_t> outputs;
+    std::string error;
+    return ScmBridge::Invoke(command, { ScmInput::MakeInt(value) }, outputs, &error, 5000, &result);
+}
+
+int LuaGetPlayerWantedLevel(lua_State* state)
+{
+    ScriptEngine* engine = UpvalueEngine(state);
+    uint32_t handle = 0;
+    int32_t value = 0;
+    if (!GetPlayerHandle(engine, handle) || !CallGetInt("store_wanted_level", handle, value)) {
+        lua_pushnil(state);
+        return 1;
+    }
+    lua_pushinteger(state, value);
+    return 1;
+}
+
+int LuaSetPlayerWantedLevel(lua_State* state)
+{
+    ScriptEngine* engine = UpvalueEngine(state);
+    int32_t value = static_cast<int32_t>(luaL_checknumber(state, 1));
+    uint32_t handle = 0;
+    bool ok = GetPlayerHandle(engine, handle) &&
+        InvokeBool("alter_wanted_level", { ScmInput::MakeInt(handle), ScmInput::MakeInt(value) });
+    lua_pushboolean(state, ok ? 1 : 0);
+    return 1;
+}
+
+int LuaClearPlayerWantedLevel(lua_State* state)
+{
+    ScriptEngine* engine = UpvalueEngine(state);
+    uint32_t handle = 0;
+    bool ok = GetPlayerHandle(engine, handle) &&
+        InvokeBool("clear_wanted_level", { ScmInput::MakeInt(handle) });
+    lua_pushboolean(state, ok ? 1 : 0);
+    return 1;
+}
+
+int LuaSetMaxWantedLevel(lua_State* state)
+{
+    int value = static_cast<int>(luaL_checkinteger(state, 1));
+    lua_pushboolean(state, InvokeBool("set_max_wanted_level", { ScmInput::MakeInt(value) }) ? 1 : 0);
+    return 1;
+}
+
+int LuaPlayerGiveWeapon(lua_State* state)
+{
+    ScriptEngine* engine = UpvalueEngine(state);
+    int weapon = static_cast<int>(luaL_checkinteger(state, 1));
+    int ammo = static_cast<int>(luaL_optinteger(state, 2, 100));
+    uint32_t handle = 0;
+    bool ok = GetPlayerHandle(engine, handle) &&
+        InvokeBool("give_weapon_to_char", { ScmInput::MakeInt(handle), ScmInput::MakeInt(weapon), ScmInput::MakeInt(ammo) });
+    lua_pushboolean(state, ok ? 1 : 0);
+    return 1;
+}
+
+int LuaPlayerRemoveWeapons(lua_State* state)
+{
+    ScriptEngine* engine = UpvalueEngine(state);
+    uint32_t handle = 0;
+    bool ok = GetPlayerHandle(engine, handle) &&
+        InvokeBool("remove_all_char_weapons", { ScmInput::MakeInt(handle) });
+    lua_pushboolean(state, ok ? 1 : 0);
+    return 1;
+}
+
+int LuaPlayerSetCurrentWeapon(lua_State* state)
+{
+    ScriptEngine* engine = UpvalueEngine(state);
+    int weapon = static_cast<int>(luaL_checkinteger(state, 1));
+    uint32_t handle = 0;
+    bool ok = GetPlayerHandle(engine, handle) &&
+        InvokeBool("set_current_char_weapon", { ScmInput::MakeInt(handle), ScmInput::MakeInt(weapon) });
+    lua_pushboolean(state, ok ? 1 : 0);
+    return 1;
+}
+
+int LuaIncreasePlayerMaxHealth(lua_State* state)
+{
+    ScriptEngine* engine = UpvalueEngine(state);
+    int value = static_cast<int>(luaL_checkinteger(state, 1));
+    uint32_t handle = 0;
+    bool ok = GetPlayerHandle(engine, handle) &&
+        InvokeBool("increase_player_max_health", { ScmInput::MakeInt(handle), ScmInput::MakeInt(value) });
+    lua_pushboolean(state, ok ? 1 : 0);
+    return 1;
+}
+
+int LuaIncreasePlayerMaxArmour(lua_State* state)
+{
+    ScriptEngine* engine = UpvalueEngine(state);
+    int value = static_cast<int>(luaL_checkinteger(state, 1));
+    uint32_t handle = 0;
+    bool ok = GetPlayerHandle(engine, handle) &&
+        InvokeBool("increase_player_max_armour", { ScmInput::MakeInt(handle), ScmInput::MakeInt(value) });
+    lua_pushboolean(state, ok ? 1 : 0);
+    return 1;
+}
+
+int LuaCharSetMaxHealth(lua_State* state)
+{
+    uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    int value = static_cast<int>(luaL_checkinteger(state, 2));
+    lua_pushboolean(state, InvokeBool("set_char_max_health", { ScmInput::MakeInt(handle), ScmInput::MakeInt(value) }) ? 1 : 0);
+    return 1;
+}
+
+int LuaCharGiveWeapon(lua_State* state)
+{
+    uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    int weapon = static_cast<int>(luaL_checkinteger(state, 2));
+    int ammo = static_cast<int>(luaL_optinteger(state, 3, 100));
+    lua_pushboolean(state, InvokeBool("give_weapon_to_char", { ScmInput::MakeInt(handle), ScmInput::MakeInt(weapon), ScmInput::MakeInt(ammo) }) ? 1 : 0);
+    return 1;
+}
+
+int LuaCharRemoveWeapons(lua_State* state)
+{
+    uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    lua_pushboolean(state, InvokeBool("remove_all_char_weapons", { ScmInput::MakeInt(handle) }) ? 1 : 0);
+    return 1;
+}
+
+int LuaCharSetFrozen(lua_State* state)
+{
+    uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    bool frozen = lua_toboolean(state, 2) != 0;
+    lua_pushboolean(state, InvokeBool("freeze_char_position", { ScmInput::MakeInt(handle), ScmInput::MakeInt(frozen ? 1 : 0) }) ? 1 : 0);
+    return 1;
+}
+
+int LuaBlipAddForCoord(lua_State* state)
+{
+    float x = static_cast<float>(luaL_checknumber(state, 1));
+    float y = static_cast<float>(luaL_checknumber(state, 2));
+    float z = static_cast<float>(luaL_checknumber(state, 3));
+    std::vector<uint32_t> outputs;
+    if (!InvokeOutputs("add_blip_for_coord", { ScmInput::MakeFloat(x), ScmInput::MakeFloat(y), ScmInput::MakeFloat(z) }, outputs) || outputs.empty()) {
+        lua_pushnil(state);
+        return 1;
+    }
+    lua_pushnumber(state, static_cast<lua_Number>(outputs[0]));
+    return 1;
+}
+
+int LuaBlipAddForChar(lua_State* state)
+{
+    uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    std::vector<uint32_t> outputs;
+    if (!InvokeOutputs("add_blip_for_char", { ScmInput::MakeInt(handle) }, outputs) || outputs.empty()) {
+        lua_pushnil(state);
+        return 1;
+    }
+    lua_pushnumber(state, static_cast<lua_Number>(outputs[0]));
+    return 1;
+}
+
+int LuaBlipAddForObject(lua_State* state)
+{
+    uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    std::vector<uint32_t> outputs;
+    if (!InvokeOutputs("add_blip_for_object", { ScmInput::MakeInt(handle) }, outputs) || outputs.empty()) {
+        lua_pushnil(state);
+        return 1;
+    }
+    lua_pushnumber(state, static_cast<lua_Number>(outputs[0]));
+    return 1;
+}
+
+int LuaBlipAddSpriteForCoord(lua_State* state)
+{
+    float x = static_cast<float>(luaL_checknumber(state, 1));
+    float y = static_cast<float>(luaL_checknumber(state, 2));
+    float z = static_cast<float>(luaL_checknumber(state, 3));
+    int icon = static_cast<int>(luaL_checkinteger(state, 4));
+    std::vector<uint32_t> outputs;
+    if (!InvokeOutputs("add_sprite_blip_for_coord", { ScmInput::MakeFloat(x), ScmInput::MakeFloat(y), ScmInput::MakeFloat(z), ScmInput::MakeInt(icon) }, outputs) || outputs.empty()) {
+        lua_pushnil(state);
+        return 1;
+    }
+    lua_pushnumber(state, static_cast<lua_Number>(outputs[0]));
+    return 1;
+}
+
+int LuaBlipSetColor(lua_State* state)
+{
+    uint32_t blip = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    int color = static_cast<int>(luaL_checkinteger(state, 2));
+    lua_pushboolean(state, InvokeBool("change_blip_colour", { ScmInput::MakeInt(blip), ScmInput::MakeInt(color) }) ? 1 : 0);
+    return 1;
+}
+
+int LuaBlipSetScale(lua_State* state)
+{
+    uint32_t blip = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    int scale = static_cast<int>(luaL_checkinteger(state, 2));
+    lua_pushboolean(state, InvokeBool("change_blip_scale", { ScmInput::MakeInt(blip), ScmInput::MakeInt(scale) }) ? 1 : 0);
+    return 1;
+}
+
+int LuaBlipSetDimmed(lua_State* state)
+{
+    uint32_t blip = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    bool dimmed = lua_toboolean(state, 2) != 0;
+    lua_pushboolean(state, InvokeBool("dim_blip", { ScmInput::MakeInt(blip), ScmInput::MakeInt(dimmed ? 1 : 0) }) ? 1 : 0);
+    return 1;
+}
+
+int LuaBlipSetDisplay(lua_State* state)
+{
+    uint32_t blip = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    int display = static_cast<int>(luaL_checkinteger(state, 2));
+    lua_pushboolean(state, InvokeBool("change_blip_display", { ScmInput::MakeInt(blip), ScmInput::MakeInt(display) }) ? 1 : 0);
+    return 1;
+}
+
+int LuaGetTimeOfDay(lua_State* state)
+{
+    if (!ScmBridge::IsAvailable()) { lua_pushnil(state); return 1; }
+    std::vector<uint32_t> outputs;
+    std::string error;
+    if (!ScmBridge::Invoke("get_time_of_day", {}, outputs, &error, 5000) || outputs.size() < 2) {
+        lua_pushnil(state);
+        return 1;
+    }
+    lua_pushinteger(state, BitsToInt(outputs[0]));
+    lua_pushinteger(state, BitsToInt(outputs[1]));
+    return 2;
+}
+
+int LuaIsModelLoaded(lua_State* state)
+{
+    int model = static_cast<int>(luaL_checkinteger(state, 1));
+    bool loaded = false;
+    bool ok = InvokeConditionInt("has_model_loaded", model, loaded);
+    lua_pushboolean(state, (ok && loaded) ? 1 : 0);
+    return 1;
+}
+
+int LuaMarkModelAsNoLongerNeeded(lua_State* state)
+{
+    int model = static_cast<int>(luaL_checkinteger(state, 1));
+    lua_pushboolean(state, InvokeBool("mark_model_as_no_longer_needed", { ScmInput::MakeInt(model) }) ? 1 : 0);
+    return 1;
+}
+
+int LuaPlaySoundAt(lua_State* state)
+{
+    float x = static_cast<float>(luaL_checknumber(state, 1));
+    float y = static_cast<float>(luaL_checknumber(state, 2));
+    float z = static_cast<float>(luaL_checknumber(state, 3));
+    int soundId = static_cast<int>(luaL_checkinteger(state, 4));
+    lua_pushboolean(state, InvokeBool("add_one_off_sound", { ScmInput::MakeFloat(x), ScmInput::MakeFloat(y), ScmInput::MakeFloat(z), ScmInput::MakeInt(soundId) }) ? 1 : 0);
+    return 1;
+}
+
 void RegisterGlobal(lua_State* state, const char* name, lua_CFunction function, ScriptEngine* engine)
 {
     lua_pushlightuserdata(state, engine);
@@ -399,7 +698,7 @@ void RegisterField(lua_State* state, int tableIndex, const char* name, lua_CFunc
 int LuaIsPlayerPlaying(lua_State* state)
 {
     ScriptEngine* engine = UpvalueEngine(state);
-    lua_pushboolean(state, engine && engine->Game().IsPlayerAvailable() ? 1 : 0);
+    lua_pushboolean(state, engine && engine->Game().IsGamePlaying() ? 1 : 0);
     return 1;
 }
 
@@ -928,6 +1227,17 @@ void GameApi::Bind(lua_State* state, LuaScript& script)
     RegisterField(state, hudTable, "setVisible", &LuaHudSetVisible, engine);
     RegisterField(state, hudTable, "setRadarVisible", &LuaHudSetRadarVisible, engine);
 
+    RegisterField(state, playerTable, "getWantedLevel", &LuaGetPlayerWantedLevel, engine);
+    RegisterField(state, playerTable, "setWantedLevel", &LuaSetPlayerWantedLevel, engine);
+    RegisterField(state, playerTable, "clearWantedLevel", &LuaClearPlayerWantedLevel, engine);
+    RegisterField(state, playerTable, "giveWeapon", &LuaPlayerGiveWeapon, engine);
+    RegisterField(state, playerTable, "removeWeapons", &LuaPlayerRemoveWeapons, engine);
+    RegisterField(state, playerTable, "setCurrentWeapon", &LuaPlayerSetCurrentWeapon, engine);
+    RegisterField(state, playerTable, "increaseMaxHealth", &LuaIncreasePlayerMaxHealth, engine);
+    RegisterField(state, playerTable, "increaseMaxArmour", &LuaIncreasePlayerMaxArmour, engine);
+    RegisterField(state, playerTable, "increaseMaxArmor", &LuaIncreasePlayerMaxArmour, engine);
+    RegisterField(state, gameTable, "setMaxWantedLevel", &LuaSetMaxWantedLevel, engine);
+
     bind("requestModel", &LuaRequestModel, -1);
     bind("clearArea", &LuaClearArea, -1);
     bind("setTimeOfDay", &LuaSetTimeOfDay, -1);
@@ -942,6 +1252,10 @@ void GameApi::Bind(lua_State* state, LuaScript& script)
     RegisterField(state, charTable, "setForcedThreat", &LuaCharForcedThreat, engine);
     RegisterField(state, charTable, "addArmour", &LuaCharAddArmour, engine);
     RegisterField(state, charTable, "addArmor", &LuaCharAddArmour, engine);
+    RegisterField(state, charTable, "setMaxHealth", &LuaCharSetMaxHealth, engine);
+    RegisterField(state, charTable, "giveWeapon", &LuaCharGiveWeapon, engine);
+    RegisterField(state, charTable, "removeWeapons", &LuaCharRemoveWeapons, engine);
+    RegisterField(state, charTable, "setFrozen", &LuaCharSetFrozen, engine);
 
     RegisterField(state, carTable, "exists", &LuaCarExists, engine);
     RegisterField(state, carTable, "delete", &LuaCarDelete, engine);
@@ -950,14 +1264,53 @@ void GameApi::Bind(lua_State* state, LuaScript& script)
     RegisterField(state, playerTable, "addArmor", &LuaPlayerAddArmour, engine);
 
     RegisterField(state, blipTable, "addForCar", &LuaAddBlipForCar, engine);
+    RegisterField(state, blipTable, "addForCoord", &LuaBlipAddForCoord, engine);
+    RegisterField(state, blipTable, "addForChar", &LuaBlipAddForChar, engine);
+    RegisterField(state, blipTable, "addForObject", &LuaBlipAddForObject, engine);
+    RegisterField(state, blipTable, "addSpriteForCoord", &LuaBlipAddSpriteForCoord, engine);
+    RegisterField(state, blipTable, "setColor", &LuaBlipSetColor, engine);
+    RegisterField(state, blipTable, "setScale", &LuaBlipSetScale, engine);
+    RegisterField(state, blipTable, "setDimmed", &LuaBlipSetDimmed, engine);
+    RegisterField(state, blipTable, "setDisplay", &LuaBlipSetDisplay, engine);
     RegisterField(state, blipTable, "remove", &LuaRemoveBlip, engine);
     RegisterField(state, blipTable, "clearAll", &LuaClearAllBlips, engine);
     bind("addBlipForCar", &LuaAddBlipForCar, -1);
+    bind("addBlipForCoord", &LuaBlipAddForCoord, -1);
     bind("removeBlip", &LuaRemoveBlip, -1);
     bind("clearAllRadarBlips", &LuaClearAllBlips, -1);
 
     bind("getGameTimer", &LuaGetGameTimer, -1);
     bind("getGroundZ", &LuaGetGroundZ, -1);
+
+    RegisterField(state, gameTable, "getState", &LuaGetGameState, engine);
+    RegisterField(state, gameTable, "getGameState", &LuaGetGameState, engine);
+    RegisterField(state, gameTable, "isGameLoaded", &LuaIsGameLoaded, engine);
+    RegisterField(state, gameTable, "isLoaded", &LuaIsGameLoaded, engine);
+    RegisterField(state, gameTable, "isMenuActive", &LuaIsMenuActive, engine);
+    RegisterField(state, gameTable, "skipIntro", &LuaSkipIntro, engine);
+    RegisterField(state, gameTable, "getTimeOfDay", &LuaGetTimeOfDay, engine);
+    RegisterField(state, gameTable, "isModelLoaded", &LuaIsModelLoaded, engine);
+    RegisterField(state, gameTable, "markModelAsNoLongerNeeded", &LuaMarkModelAsNoLongerNeeded, engine);
+    RegisterField(state, gameTable, "releaseModel", &LuaMarkModelAsNoLongerNeeded, engine);
+    RegisterField(state, gameTable, "playSoundAt", &LuaPlaySoundAt, engine);
+
+    lua_newtable(state);
+    int gameStateTable = lua_gettop(state);
+    auto gs = [&](const char* name, int value) {
+        lua_pushinteger(state, value);
+        lua_setfield(state, gameStateTable, name);
+    };
+    gs("STARTUP", 0);
+    gs("INIT_LOGO_MPEG", 1);
+    gs("LOGO_MPEG", 2);
+    gs("INIT_INTRO_MPEG", 3);
+    gs("INTRO_MPEG", 4);
+    gs("INIT_ONCE", 5);
+    gs("INIT_FRONTEND", 6);
+    gs("FRONTEND", 7);
+    gs("INIT_PLAYING_GAME", 8);
+    gs("PLAYING_GAME", 9);
+    lua_setfield(state, gameTable, "state");
 
     lua_pushvalue(state, playerTable);
     lua_setglobal(state, "player");

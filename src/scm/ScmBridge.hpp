@@ -64,6 +64,10 @@ public:
     static bool IsAvailable();
     static bool IsSafePatchActive();
     static std::vector<const ScmCommandInfo*> SearchCommands(const std::string& query, size_t limit = 50);
+    static const ScmCommandInfo* FindCommand(const std::string& name);
+    static const ScmCommandInfo* FindCommandByOpcode(uint16_t opcode);
+    static const ScmCommandInfo* CommandAt(size_t index);
+    static size_t CommandCount();
     static bool GetCommandMetadata(uint16_t opcode, ScmCommandMetadata& out);
     static uintptr_t ScriptSpaceBase();
     static uint32_t ScriptSpaceSize();
@@ -72,6 +76,9 @@ public:
     static int LuaMakeInt(lua_State* state);
     static int LuaMakeFloat(lua_State* state);
     static int LuaScriptSpace(lua_State* state);
+    static int LuaFindCommands(lua_State* state);
+    static int LuaDescribeCommand(lua_State* state);
+    static int LuaInvokeCommand(lua_State* state);
 
     static bool Invoke(const char* name, const std::vector<ScmInput>& inputs,
                        std::vector<uint32_t>& outputs, std::string* error = nullptr,

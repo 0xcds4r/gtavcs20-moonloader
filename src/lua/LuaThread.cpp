@@ -20,7 +20,14 @@ LuaThread::LuaThread(LuaScript& script, lua_State* state, int registryRef, bool 
 {
 }
 
-LuaThread::~LuaThread() = default;
+LuaThread::~LuaThread()
+{
+    if (registryRef_ != LUA_NOREF) {
+        lua_State* state = script_.State();
+        if (state) luaL_unref(state, LUA_REGISTRYINDEX, registryRef_);
+        registryRef_ = LUA_NOREF;
+    }
+}
 
 void LuaThread::RequestWait(int milliseconds)
 {

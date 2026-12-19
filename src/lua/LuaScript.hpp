@@ -47,13 +47,14 @@ public:
     bool IsReloadRequested() const { return reloadRequested_; }
     void ClearReloadRequest() { reloadRequested_ = false; }
 
-    void AddEventHandler(const std::string& eventName, int functionIndex);
-    int ReferenceFunction(int functionIndex);
+    void AddEventHandler(const std::string& eventName, lua_State* callerState, int functionIndex);
+    int RemoveEventHandler(const std::string& eventName, lua_State* callerState, int functionIndex);
+    int ReferenceFunction(lua_State* callerState, int functionIndex);
     void DispatchEvent(const std::string& eventName,
                        const std::function<void(lua_State*)>& pushArguments,
                        int argumentCount);
     bool HasEventBinding() const;
-    void AddImGuiCallback(int functionIndex);
+    void AddImGuiCallback(lua_State* callerState, int functionIndex);
     void ClearImGuiCallbacks();
     void RenderImGui();
 

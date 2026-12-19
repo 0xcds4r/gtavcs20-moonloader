@@ -190,3 +190,15 @@ end
 - VCS-хелперы: `char.getPointer(handle)` -> адрес CPed (native pointer) или nil; `player.getPointer()`/`getPlayerPed()` -> адрес игрока; `game.offsets` = {positionX=0x38, positionY=0x3C, positionZ=0x40, pedInVehicleFlag=0x4E0, pedVehiclePointer=0x4D8, poolEntityStride=0x970}.
 
 - API камеры: `camera.set_free(x,y,z,yawDeg,pitchDeg)` / `camera.set_pose`, `camera.disable_free()` / `camera.restore()`, `camera.is_free()`; `setGameInputBlocked(bool)`, `isWindowFocused()`; `player.setFrozen/fastReload/InfiniteSprint/ControlEnabled/addArmour`; `hud.setVisible/setRadarVisible`; `blip.addForCar/remove/clearAll`; `char.exists/delete/setAccuracy/killOnFoot/setForcedThreat/addArmour`; `car.exists/delete`; `game.requestModel/clearArea/setTimeOfDay/forceWeatherNow/addExplosion`; `scm.safe.<command>(...)` -> `true, results...` или `false, err`.
+
+## API improvements (post-1.6.19, local)
+- `InputState` singleton (`src/input/InputState.*`): input sampled once per Lua tick; new `isKeyReleased/isKeyUp`, `isMouseButtonReleased`, `input` table (`keyState`, `mouseButtonState`, etc.), focus loss resets edges.
+- SCM introspection: `scm.count`, `scm.find(query, limit)`, `scm.describe(name|opcode)`, `scm.invoke(name, ...)`, `scm.invokeSafe(name, ...)`; O(1) command lookup via CommandIndex; descriptor includes metadata, inputs/outputs arrays, variadic flag.
+- Game state API: `game.getState()`, `game.state` constants, `game.isGameLoaded()/isLoaded()`, `game.isMenuActive()`, `game.skipIntro()`; `isPlayerPlaying()` now requires GS_PLAYING_GAME + player ped.
+- Typed APIs expanded: player wanted/weapons/max health/armour; char max health/weapons/frozen; blip addForCoord/addForChar/addForObject/addSpriteForCoord/setColor/setScale/setDimmed/setDisplay; game.getTimeOfDay/isModelLoaded/markModelAsNoLongerNeeded/playSoundAt.
+- Fixed `set_player_fast_reload`/`set_player_never_gets_tired`/`set_player_control` crashing: VCS expects player **ped handle**, not index 0.
+- Fixed `addEventHandler`/`removeEventHandler`/`imgui.on_draw` ref capture (must use caller coroutine state, not main state); `removeEventHandler` implemented and returns count; LuaThread now unrefs its coroutine on destruction.
+- `package.path` includes `<game>/scripts/?.lua` and `?/init.lua`.
+- VCS offsets in `common::GameOffsets`: GameState RVA 0x25499C4, FrontEndManager RVA 0x19B5EF0 (+0x44 menuActive, +0x45 wantToRestart, +0x48 wantToLoad, +0x78 gameNotLoaded), NoMovies RVA 0x1B513D3, MovieSkipFlag RVA 0x2549FE0.
+- Auto-load script: `examples/autoload.lua` v1.2 (uses game.skipIntro; calls checkSlot 0x880A40, doSettings 0x6032A0, sets wantToRestart/wantToLoad on rsFRONTENDIDLE hook 0x69A7C0).
+- Smoke test script: `tests/api_smoke.lua` (can be copied into game scripts temporarily; waits for `isPlayerPlaying()`/`game.isGameLoaded()`/`getPlayerChar()`).

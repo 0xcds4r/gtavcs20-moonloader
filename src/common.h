@@ -56,6 +56,31 @@ struct PlayerMemoryOffsets {
     static constexpr uintptr_t PositionZ = 0x40;
 };
 
+struct GameOffsets {
+    // Global game state machine and frontend manager (VCS 20th Anniversary).
+    static constexpr uintptr_t GameState = 0x25499C4;      // int32 GS_*
+    static constexpr uintptr_t FrontEndManager = 0x19B5EF0;
+    static constexpr uintptr_t MenuActive = FrontEndManager + 0x44;
+    static constexpr uintptr_t WantToRestart = FrontEndManager + 0x45;
+    static constexpr uintptr_t WantToLoad = FrontEndManager + 0x48;
+    static constexpr uintptr_t GameNotLoaded = FrontEndManager + 0x78;
+    static constexpr uintptr_t NoMovies = 0x1B513D3;       // gbNoMovies
+    static constexpr uintptr_t MovieSkipFlag = 0x2549FE0;  // skip movie wait states
+};
+
+enum class GameState : int32_t {
+    Startup = 0,
+    InitLogoMpeg = 1,
+    LogoMpeg = 2,
+    InitIntroMpeg = 3,
+    IntroMpeg = 4,
+    InitOnce = 5,
+    InitFrontend = 6,
+    Frontend = 7,
+    InitPlayingGame = 8,
+    PlayingGame = 9,
+};
+
 struct ScmSignatures {
     // VCS SCM runtime discovery (mirrors include/vcsscripting.h).
     static constexpr const char* Block =

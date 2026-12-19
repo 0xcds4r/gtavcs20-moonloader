@@ -1,6 +1,7 @@
 #include "ScriptEngine.hpp"
 
 #include "LuaBinder.hpp"
+#include "input/InputState.hpp"
 #include "LuaScript.hpp"
 #include "console/Console.hpp"
 #include "ui/ImGuiLayer.hpp"
@@ -293,6 +294,8 @@ void ScriptEngine::ReloadAll()
 void ScriptEngine::Tick()
 {
     if (!started_ || ticking_.exchange(true)) return;
+
+    InputState::Instance().Update();
 
     if (reloadRequested_.exchange(false)) {
         ReloadAll();

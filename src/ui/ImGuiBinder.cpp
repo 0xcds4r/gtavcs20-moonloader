@@ -171,7 +171,7 @@ int ImGuiBinder::OnDraw(lua_State* state)
     LuaScript* script = UpvalueScript(state);
     if (!script) return 0;
     luaL_checktype(state, 1, LUA_TFUNCTION);
-    script->AddImGuiCallback(1);
+    script->AddImGuiCallback(state, 1);
     return 0;
 }
 
