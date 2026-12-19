@@ -424,6 +424,26 @@ void ScmBridge::BindLua(lua_State* state, LuaScript& script)
 
     // Convenience table for commands whose names collide with Lua/core globals (print, wait, ...).
     lua_setglobal(state, "scm");
+    // Safe wrappers for every SCM command: scm.safe.name(...) -> true, outputs... | false, err
+    static const char* kSafeScmLua =
+        "do\n"
+        "  local scm = scm\n"
+        "  local safe = {}\n"
+        "  local skip = { int = true, float = true, script_space = true }\n"
+        "  local unpack = unpack or table.unpack\n"
+        "  local function pack(...) return { n = select('#', ...), ... } end\n"
+        "  for name, fn in pairs(scm) do\n"
+        "    if type(fn) == 'function' and not skip[name] then\n"
+        "      safe[name] = function(...)\n"
+        "        local r = pack(pcall(fn, ...))\n"
+        "        if r[1] then return true, unpack(r, 2, r.n) end\n"
+        "        return false, r[2]\n"
+        "      end\n"
+        "    end\n"
+        "  end\n"
+        "  scm.safe = safe\n"
+        "end\n";
+    luaL_dostring(state, kSafeScmLua);
     (void)script;
 }
 

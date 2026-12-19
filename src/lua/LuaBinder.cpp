@@ -419,7 +419,9 @@ void LuaBinder::RegisterCameraLibrary(lua_State* state, LuaScript& script)
     lua_newtable(state);
     int table = lua_gettop(state);
     RegisterTableFunction(state, table, "set_free", &LuaBinder::CameraSetFree, script);
+    RegisterTableFunction(state, table, "set_pose", &LuaBinder::CameraSetFree, script);
     RegisterTableFunction(state, table, "disable_free", &LuaBinder::CameraDisableFree, script);
+    RegisterTableFunction(state, table, "restore", &LuaBinder::CameraDisableFree, script);
     RegisterTableFunction(state, table, "is_free", &LuaBinder::CameraIsFree, script);
     lua_setglobal(state, "camera");
 }
@@ -452,12 +454,10 @@ int LuaBinder::CameraSetFree(lua_State* state)
     if (tz < -99.0f) tz = -99.0f;
     std::string error;
     bool ok = ScmBridge::InvokeCameraFixed(x, y, z, tx, ty, tz, 2, &error);
-    if (!ok) {
-        return luaL_error(state, "camera.set_free: %s", error.c_str());
-    }
-    g_cameraFree = true;
-    lua_pushboolean(state, 1);
-    return 1;
+    if (ok) g_cameraFree = true;
+    lua_pushboolean(state, ok ? 1 : 0);
+    if (!ok) lua_pushstring(state, error.c_str()); else lua_pushnil(state);
+    return 2;
 }
 
 int LuaBinder::CameraDisableFree(lua_State* state)
@@ -465,12 +465,10 @@ int LuaBinder::CameraDisableFree(lua_State* state)
     std::vector<uint32_t> outputs;
     std::string error;
     bool ok = ScmBridge::Invoke("restore_camera", {}, outputs, &error, 500);
-    if (!ok) {
-        return luaL_error(state, "camera.disable_free: %s", error.c_str());
-    }
-    g_cameraFree = false;
-    lua_pushboolean(state, 1);
-    return 1;
+    if (ok) g_cameraFree = false;
+    lua_pushboolean(state, ok ? 1 : 0);
+    if (!ok) lua_pushstring(state, error.c_str()); else lua_pushnil(state);
+    return 2;
 }
 
 int LuaBinder::CameraIsFree(lua_State* state)

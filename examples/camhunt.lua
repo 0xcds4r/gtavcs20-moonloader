@@ -31,7 +31,7 @@ end
 
 local function applyCamera()
     if not cam.active then return end
-    pcall(camera.set_free, cam.x, cam.y, cam.z, math.deg(cam.yaw), math.deg(cam.pitch))
+    camera.set_free(cam.x, cam.y, cam.z, math.deg(cam.yaw), math.deg(cam.pitch))
 end
 
 local function enterCamera()
@@ -39,8 +39,8 @@ local function enterCamera()
     local px, py, pz = getPlayerPos()
     if not px then return end
     local heading = 0
-    local ok, h = pcall(getPlayerHeading)
-    if ok and h then heading = h end
+    local h = getPlayerHeading()
+    if h then heading = h end
     cam.yaw = math.rad(heading or 0)
     cam.pitch = -0.12
     local cp = math.cos(cam.pitch)
@@ -56,8 +56,7 @@ local function enterCamera()
     pendingWheel = 0
     cam.active = true
     if type(setGameInputBlocked) == "function" then setGameInputBlocked(true) end
-    local pchar = getPlayerChar()
-    if pchar then pcall(freeze_char_position, pchar, true) end
+    player.setFrozen(true)
     applyCamera()
     setCursorVisible(false)
 end
@@ -65,10 +64,9 @@ end
 local function exitCamera()
     if not cam.active then return end
     cam.active = false
-    pcall(camera.disable_free)
+    camera.disable_free()
     if type(setGameInputBlocked) == "function" then setGameInputBlocked(false) end
-    local pchar = getPlayerChar()
-    if pchar then pcall(freeze_char_position, pchar, false) end
+    player.setFrozen(false)
     setCursorVisible(false)
 end
 
@@ -159,10 +157,9 @@ end
 
 function onExitScript()
     if cam.active then
-        pcall(camera.disable_free)
+        camera.disable_free()
         if type(setGameInputBlocked) == "function" then setGameInputBlocked(false) end
-        local pchar = getPlayerChar()
-        if pchar then pcall(freeze_char_position, pchar, false) end
+        player.setFrozen(false)
         setCursorVisible(false)
     end
 end

@@ -20,8 +20,8 @@ local S = {
 }
 
 local applied = {
-    hud = 1,
-    radar = 1,
+    hud = true,
+    radar = true,
     zoom = nil,
 }
 
@@ -93,26 +93,23 @@ end)
 
 local function applyState()
     if not isPlayerPlaying() then return end
-    local hud = S.hideHud and 0 or 1
-    if hud ~= applied.hud then
-        pcall(display_hud, hud)
-        applied.hud = hud
+    local hudVisible = not S.hideHud
+    if applied.hud ~= hudVisible then
+        hud.setVisible(hudVisible)
+        applied.hud = hudVisible
     end
-    local radar = S.hideRadar and 0 or 1
-    if radar ~= applied.radar then
-        pcall(display_radar, radar)
-        applied.radar = radar
+    local radarVisible = not S.hideRadar
+    if applied.radar ~= radarVisible then
+        hud.setRadarVisible(radarVisible)
+        applied.radar = radarVisible
     end
-    local pchar = getPlayerChar()
-    if pchar then
-        if applied.fastReload ~= S.fastReload then
-            pcall(set_player_fast_reload, pchar, S.fastReload)
-            applied.fastReload = S.fastReload
-        end
-        if applied.infiniteSprint ~= S.infiniteSprint then
-            pcall(set_player_never_gets_tired, pchar, S.infiniteSprint)
-            applied.infiniteSprint = S.infiniteSprint
-        end
+    if applied.fastReload ~= S.fastReload then
+        player.setFastReload(S.fastReload)
+        applied.fastReload = S.fastReload
+    end
+    if applied.infiniteSprint ~= S.infiniteSprint then
+        player.setInfiniteSprint(S.infiniteSprint)
+        applied.infiniteSprint = S.infiniteSprint
     end
 end
 
@@ -130,11 +127,8 @@ function main()
 end
 
 function onExitScript()
-    pcall(display_hud, 1)
-    pcall(display_radar, 1)
-    local pchar = getPlayerChar()
-    if pchar then
-        pcall(set_player_fast_reload, pchar, false)
-        pcall(set_player_never_gets_tired, pchar, false)
-    end
+    hud.setVisible(true)
+    hud.setRadarVisible(true)
+    player.setFastReload(false)
+    player.setInfiniteSprint(false)
 end

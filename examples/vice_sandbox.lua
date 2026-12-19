@@ -91,7 +91,7 @@ local function waitForPlayer()
 end
 
 local function requestModel(model)
-    pcall(request_model, model)
+    game.requestModel(model)
     for _ = 1, 60 do
         wait(50)
         if has_model_loaded(model) then return true end
@@ -108,9 +108,9 @@ local function spawnVehicle(label, model)
     if not car or car == 0 or car == -1 or car == 4294967295 then
         return label .. ": create_car failed"
     end
-    pcall(set_car_heading, car, 0.0)
-    local okBlip, blip = pcall(add_blip_for_car, car)
-    local entry = { handle = car, blip = (okBlip and type(blip) == "number") and blip or nil }
+    setCarHeading(car, 0.0)
+    local blipHandle = blip.addForCar(car)
+    local entry = { handle = car, blip = blipHandle }
     state.spawnedVehicles[#state.spawnedVehicles + 1] = entry
     return label .. ": spawned"
 end
@@ -119,10 +119,9 @@ local function clearSpawnedVehicles()
     local count = 0
     for i = #state.spawnedVehicles, 1, -1 do
         local entry = table.remove(state.spawnedVehicles, i)
-        if entry.blip then pcall(remove_blip, entry.blip) end
-        local ok, exists = pcall(does_vehicle_exist, entry.handle)
-        if ok and exists then
-            pcall(delete_car, entry.handle)
+        if entry.blip then blip.remove(entry.blip) end
+        if car.exists(entry.handle) then
+            car.delete(entry.handle)
             count = count + 1
         end
     end
@@ -140,10 +139,10 @@ local function spawnZombie()
     if not ped or ped == 0 or ped == -1 or ped == 4294967295 then
         return "create_char failed"
     end
-    pcall(set_char_health, ped, 90)
-    pcall(set_char_accuracy, ped, 35)
-    pcall(set_char_obj_kill_char_on_foot, ped, pchar)
-    pcall(set_char_forced_threat_to_char, ped, pchar)
+    setCharHealth(ped, 90)
+    char.setAccuracy(ped, 35)
+    char.killOnFoot(ped, pchar)
+    char.setForcedThreat(ped, pchar)
     state.spawnedPeds[#state.spawnedPeds + 1] = ped
     return "Zombie spawned (" .. #state.spawnedPeds .. "/8)"
 end
@@ -152,9 +151,8 @@ local function clearZombies()
     local count = 0
     for i = #state.spawnedPeds, 1, -1 do
         local ped = table.remove(state.spawnedPeds, i)
-        local ok, exists = pcall(does_char_exist, ped)
-        if ok and exists then
-            pcall(delete_char, ped)
+        if char.exists(ped) then
+            char.delete(ped)
             count = count + 1
         end
     end
@@ -164,9 +162,7 @@ end
 local function healPlayer()
     waitForPlayer()
     setPlayerHealth(100)
-    pcall(setPlayerHealth, 100)
-    local pchar = getPlayerChar()
-    if pchar then pcall(add_armour_to_char, pchar, 100) end
+    player.addArmour(100)
     return "Health and armour restored"
 end
 
@@ -187,20 +183,20 @@ local function clearTraffic()
     waitForPlayer()
     local x, y, z = getPlayerPos()
     if not x then return "Player position unavailable" end
-    pcall(clear_area, x, y, z, 80.0, 0)
+    game.clearArea(x, y, z, 80.0, 0)
     return "Cleared traffic in 80 m radius"
 end
 
 local function setTime()
     waitForPlayer()
-    pcall(set_time_of_day, state.hour, 0)
+    game.setTimeOfDay(state.hour, 0)
     return string.format("Time set to %02d:00", state.hour)
 end
 
 local function setWeather()
     waitForPlayer()
     local weather = WEATHERS[state.weather] or WEATHERS[1]
-    pcall(force_weather_now, weather.id)
+    game.forceWeatherNow(weather.id)
     return "Weather: " .. weather.name
 end
 
@@ -209,18 +205,18 @@ local function blowSomethingUp()
     local x, y, z = getPlayerPos()
     if not x then return "Player position unavailable" end
     -- Safe explosion type 4 (see vcs_knowledge.md); 25 m away from the player.
-    pcall(add_explosion, x + 25.0, y + 25.0, z, 4)
+    game.addExplosion(x + 25.0, y + 25.0, z, 4)
     return "Boom! Explosion spawned 25 m away"
 end
 
 local function clearBlips()
     for _, entry in ipairs(state.spawnedVehicles) do
         if entry.blip then
-            pcall(remove_blip, entry.blip)
+            blip.remove(entry.blip)
             entry.blip = nil
         end
     end
-    pcall(clear_all_radar_blips)
+    blip.clearAll()
     return "Radar blips cleared"
 end
 
@@ -241,7 +237,7 @@ end
 local function processActions()
     while #actions > 0 do
         local item = table.remove(actions, 1)
-        local ok, result = pcall(item.fn)
+        local ok, result = true, item.fn()
         setStatus(item.label .. " — " .. (ok and tostring(result) or ("error: " .. tostring(result))))
         wait(50)
     end
