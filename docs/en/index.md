@@ -25,7 +25,7 @@ The [`assistant/`](https://github.com/0xcds4r/gtavcs20-moonloader/tree/main/assi
 - **Built-in console (F1)**: log, script manager and a Lua editor with syntax highlighting, autocomplete, find/replace, go-to-line and draft autosave.
 - **Configs and events**: `inicfg`, `addEventHandler`, script metadata.
 - **Logging**: `<game>/scripts/moonloader.log`.
-- **AI Bridge**: local HTTP API on `http://127.0.0.1:38765/` for AI agents — write/read/load/reload/unload scripts, execute console/Lua, read logs and capture PNG screenshots.
+- **AI Bridge (disabled by default; enable via F1 → Live Edit → Start live edit or `MOONLOADER_AI_AUTOSTART=1`)**: local HTTP API on `http://127.0.0.1:38765/` for AI agents — write/read/load/reload/unload scripts, execute console/Lua, read logs and capture PNG screenshots.
 - **SAFE_PATCH crash guard**: native exceptions (access violations, illegal instructions, division by zero) caused by Lua scripts, bad memory access, ImGui callbacks or invalid SCM calls are caught and logged instead of crashing the game. The affected script is paused when possible.
 
 ## Installation
@@ -322,7 +322,7 @@ memory.unhook(id) -- or memory.unhookAll()
 
 ## AI Bridge (HTTP API)
 
-For AI-assisted development while the game is running, MoonLoader serves a local HTTP API on **`http://127.0.0.1:38765/`** (override with `MOONLOADER_AI_PORT`). It listens on loopback only and has no authentication; do not expose it to untrusted networks.
+For AI-assisted development while the game is running, MoonLoader serves a local HTTP API (disabled by default; enable via F1 → Live Edit → Start live edit or `MOONLOADER_AI_AUTOSTART=1`) on **`http://127.0.0.1:38765/`** (override with `MOONLOADER_AI_PORT`). It listens on loopback only and has no authentication; do not expose it to untrusted networks.
 
 ```sh
 curl http://127.0.0.1:38765/api/status

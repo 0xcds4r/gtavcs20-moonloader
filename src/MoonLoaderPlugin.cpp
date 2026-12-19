@@ -67,7 +67,13 @@ int MoonLoaderPlugin::Initialize(const VCSPLUGIN_Context* context, const void* p
     engine_->Start();
     ai_ = std::make_unique<AiBridge>(logger_, paths_, game_, *engine_, *console_);
     console_->SetAiBridge(ai_.get());
-    ai_->Start();
+    char autoStart[16] = {};
+    DWORD autoStartLen = GetEnvironmentVariableA("MOONLOADER_AI_AUTOSTART", autoStart, sizeof(autoStart));
+    if (autoStartLen > 0 && autoStartLen < sizeof(autoStart) && autoStart[0] != '0') {
+        ai_->Start();
+    } else {
+        logger_.Info("AI bridge: disabled by default (F1 -> Live Edit -> Start live edit)");
+    }
     initialized_ = true;
     return 1;
 }
