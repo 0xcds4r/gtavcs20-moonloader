@@ -20,6 +20,7 @@ bool ImGuiLayer::inFrame_ = false;
 DWORD ImGuiLayer::renderThreadId_ = 0;
 bool ImGuiLayer::overlayCapture_ = false;
 std::atomic<bool> ImGuiLayer::scriptCapture_{false};
+std::atomic<bool> ImGuiLayer::inputBlock_{false};
 ImFont* ImGuiLayer::monospaceFont_ = nullptr;
 
 struct ImGuiLayer::HudCache {
@@ -147,11 +148,12 @@ void ImGuiLayer::RenderFrame(const std::function<void()>& drawCallback, bool cap
     inFrame_ = false;
 
     ImGuiIO& io = ImGui::GetIO();
-    const bool effectiveCapture = overlayCapture_ || scriptCapture_.load();
+    const bool uiCapture = overlayCapture_ || scriptCapture_.load();
+    const bool effectiveCapture = uiCapture || inputBlock_.load();
     if (InputHook::IsCaptureActive() != effectiveCapture) {
         InputHook::SetOverlayCapture(effectiveCapture);
     }
-    const bool forceCapture = effectiveCapture;
+    const bool forceCapture = uiCapture;
     wantCaptureMouse_ = io.WantCaptureMouse || forceCapture;
     wantCaptureKeyboard_ = io.WantCaptureKeyboard || io.WantTextInput || forceCapture;
     io.MouseDrawCursor = wantCaptureMouse_;
@@ -228,6 +230,11 @@ void ImGuiLayer::SetOverlayCapture(bool capture)
 void ImGuiLayer::SetScriptCapture(bool capture)
 {
     scriptCapture_.store(capture);
+}
+
+void ImGuiLayer::SetInputBlock(bool block)
+{
+    inputBlock_.store(block);
 }
 
 bool ImGuiLayer::IsInputCaptured()

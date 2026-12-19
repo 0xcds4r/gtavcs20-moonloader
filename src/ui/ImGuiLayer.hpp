@@ -32,6 +32,7 @@ public:
     static bool IsAvailable();
     static void SetOverlayCapture(bool capture);
     static void SetScriptCapture(bool capture);
+    static void SetInputBlock(bool block);
     static bool IsInputCaptured();
     static HWND WindowHandle();
     static ImFont* MonospaceFont();
@@ -54,6 +55,7 @@ private:
     static DWORD renderThreadId_;
     static bool overlayCapture_;
     static std::atomic<bool> scriptCapture_;
+    static std::atomic<bool> inputBlock_;
     static ImFont* monospaceFont_;
 };
 

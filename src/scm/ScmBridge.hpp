@@ -76,6 +76,9 @@ public:
     static bool Invoke(const char* name, const std::vector<ScmInput>& inputs,
                        std::vector<uint32_t>& outputs, std::string* error = nullptr,
                        uint32_t timeoutMs = 5000, bool* conditionResult = nullptr);
+    static bool InvokeCameraFixed(float x, float y, float z,
+                                  float tx, float ty, float tz,
+                                  int switchStyle, std::string* error = nullptr);
 
 private:
     static int InputCount(const ScmCommandInfo& info);

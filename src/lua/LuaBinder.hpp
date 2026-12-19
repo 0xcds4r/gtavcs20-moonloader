@@ -31,6 +31,7 @@ private:
     static void RegisterIniLibrary(lua_State* state, LuaScript& script);
     static void RegisterGameLibrary(lua_State* state, LuaScript& script);
     static void RegisterConsoleLibrary(lua_State* state, LuaScript& script);
+    static void RegisterCameraLibrary(lua_State* state, LuaScript& script);
     static std::string ValueToString(lua_State* state, int index);
 
     static int ScriptName(lua_State* state);
@@ -50,6 +51,10 @@ private:
     static int AddEventHandler(lua_State* state);
     static int RemoveEventHandler(lua_State* state);
     static int IsWindowFocused(lua_State* state);
+    static int SetGameInputBlocked(lua_State* state);
+    static int CameraSetFree(lua_State* state);
+    static int CameraDisableFree(lua_State* state);
+    static int CameraIsFree(lua_State* state);
     static int IsKeyDown(lua_State* state);
     static int IsKeyPressed(lua_State* state);
     static int IsMouseButtonDown(lua_State* state);

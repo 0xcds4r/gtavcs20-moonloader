@@ -941,4 +941,85 @@ bool ScmBridge::Invoke(const char* name, const std::vector<ScmInput>& inputs,
     return true;
 }
 
+
+bool ScmBridge::InvokeCameraFixed(float x, float y, float z,
+                                  float tx, float ty, float tz,
+                                  int switchStyle, std::string* error)
+{
+    auto fail = [&](const std::string& message) {
+        if (error) *error = message;
+        return false;
+    };
+    VCSScriptRuntime* rt = vcs_script_rt();
+    if (!rt || rt->initialized != 1 || !rt->start_new || !rt->scm_block_addr) {
+        return fail("SCM runtime not initialized");
+    }
+    if (!vcs_script_space()) return fail("script space unavailable");
+    int slotId = AcquireCallSlot(rt);
+    if (slotId < 0) return fail("no free SCM call slots");
+    VCSScriptCallSlot* slot = &rt->call_slots[slotId];
+    slot->var_count = 0;
+    std::memset(slot->vars, 0, sizeof(slot->vars));
+    std::memset(slot->out_ptrs, 0, sizeof(slot->out_ptrs));
+    g_slotCommandName[slotId] = "camera_fixed";
+
+    uint32_t ip = VCS_SCRIPT_CALL_BASE + static_cast<uint32_t>(slotId) * VCS_SCRIPT_CALL_SLOT_SIZE;
+    if (ip + VCS_SCRIPT_CALL_SLOT_SIZE > vcs_script_space_size()) {
+        InterlockedExchange(&slot->busy, 0);
+        return fail("camera call slot out of range");
+    }
+    uint8_t* space = vcs_script_space();
+    uint8_t* p = space + ip;
+    uint8_t* end = p + VCS_SCRIPT_CALL_SLOT_SIZE;
+    bool ok = true;
+    auto putOp = [&](uint16_t op) {
+        if (ok) { p = vcs_script_put_u16(p, end, op); if (!p) ok = false; }
+    };
+    auto putU32 = [&](uint32_t v) {
+        if (ok) { p = vcs_script_put_imm32(p, end, v); if (!p) ok = false; }
+    };
+    auto putF = [&](float f) {
+        uint32_t bits = 0;
+        std::memcpy(&bits, &f, sizeof(bits));
+        putU32(bits);
+    };
+
+    putOp(kOpcodeSetup);
+    putU32(static_cast<uint32_t>(slotId));
+    // 0x00B9 set_fixed_camera_position x,y,z,xRot,yRot,zRot
+    putOp(0x00b9);
+    putF(x); putF(y); putF(z); putF(0.0f); putF(0.0f); putF(0.0f);
+    // 0x00BA point_camera_at_point x,y,z,switchStyle
+    putOp(0x00ba);
+    putF(tx); putF(ty); putF(tz); putU32(static_cast<uint32_t>(switchStyle));
+    if (ok) {
+        g_slotDoneOffset[slotId] = static_cast<uint32_t>(p - (space + ip));
+        InterlockedExchange(&g_slotFault[slotId], 0);
+        InterlockedExchange(&g_slotFaultCode[slotId], 0);
+    }
+    putOp(kOpcodeDone);
+    putU32(static_cast<uint32_t>(slotId));
+    putOp(kOpcodeTerminate);
+    if (!ok) {
+        InterlockedExchange(&slot->busy, 0);
+        return fail("failed to encode camera script");
+    }
+    if (!vcs_script_queue_push(ip)) {
+        InterlockedExchange(&slot->busy, 0);
+        return fail("SCM queue full");
+    }
+    const ULONGLONG start = GetTickCount64();
+    while (InterlockedCompareExchange(&slot->busy, 0, 0) != 0) {
+        if (GetTickCount64() - start > 1000) return fail("camera command timed out");
+        Sleep(1);
+    }
+    if (InterlockedCompareExchange(&g_slotFault[slotId], 0, 0) != 0) {
+        DWORD code = static_cast<DWORD>(InterlockedCompareExchange(&g_slotFaultCode[slotId], 0, 0));
+        char hex[32];
+        std::snprintf(hex, sizeof(hex), "0x%08lX", static_cast<unsigned long>(code));
+        return fail(std::string("camera native exception ") + hex);
+    }
+    return true;
+}
+
 } // namespace moonloader

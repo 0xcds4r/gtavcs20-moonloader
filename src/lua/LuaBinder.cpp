@@ -300,6 +300,7 @@ void LuaBinder::Bind(ScriptEngine& engine, LuaScript& script)
     RegisterGlobal(state, "isKeyDown", &LuaBinder::IsKeyDown, script);
     RegisterGlobal(state, "isKeyPressed", &LuaBinder::IsKeyPressed, script);
     RegisterGlobal(state, "isWindowFocused", &LuaBinder::IsWindowFocused, script);
+    RegisterGlobal(state, "setGameInputBlocked", &LuaBinder::SetGameInputBlocked, script);
     RegisterGlobal(state, "isMouseButtonDown", &LuaBinder::IsMouseButtonDown, script);
     RegisterGlobal(state, "isMouseButtonPressed", &LuaBinder::IsMouseButtonPressed, script);
     RegisterGlobal(state, "getMousePos", &LuaBinder::GetMousePos, script);
@@ -319,6 +320,7 @@ void LuaBinder::Bind(ScriptEngine& engine, LuaScript& script)
     RegisterGameLibrary(state, script);
     GameApi::Bind(state, script);
     RegisterConsoleLibrary(state, script);
+    RegisterCameraLibrary(state, script);
     ScmBridge::BindLua(state, script);
     ImGuiBinder::Bind(state, script);
 
@@ -408,6 +410,73 @@ void LuaBinder::RegisterMemoryLibrary(lua_State* state, LuaScript& script)
     RegisterTableFunction(state, table, "hookEnabled", &LuaBinder::MemoryHookEnabled, script);
     RegisterTableFunction(state, table, "hookStats", &LuaBinder::MemoryHookStats, script);
     lua_setglobal(state, "memory");
+}
+
+static bool g_cameraFree = false;
+
+void LuaBinder::RegisterCameraLibrary(lua_State* state, LuaScript& script)
+{
+    lua_newtable(state);
+    int table = lua_gettop(state);
+    RegisterTableFunction(state, table, "set_free", &LuaBinder::CameraSetFree, script);
+    RegisterTableFunction(state, table, "disable_free", &LuaBinder::CameraDisableFree, script);
+    RegisterTableFunction(state, table, "is_free", &LuaBinder::CameraIsFree, script);
+    lua_setglobal(state, "camera");
+}
+
+int LuaBinder::SetGameInputBlocked(lua_State* state)
+{
+    ImGuiLayer::SetInputBlock(lua_toboolean(state, 1) != 0);
+    return 0;
+}
+
+int LuaBinder::CameraSetFree(lua_State* state)
+{
+    float x = static_cast<float>(luaL_checknumber(state, 1));
+    float y = static_cast<float>(luaL_checknumber(state, 2));
+    float z = static_cast<float>(luaL_checknumber(state, 3));
+    float yawDeg = static_cast<float>(luaL_optnumber(state, 4, 0.0));
+    float pitchDeg = static_cast<float>(luaL_optnumber(state, 5, 0.0));
+    float rollDeg = static_cast<float>(luaL_optnumber(state, 6, 0.0));
+    (void)rollDeg;
+    const float pi = 3.14159265358979323846f;
+    float yaw = yawDeg * pi / 180.0f;
+    float pitch = pitchDeg * pi / 180.0f;
+    float cp = std::cos(pitch);
+    float fx = -std::sin(yaw) * cp;
+    float fy = std::cos(yaw) * cp;
+    float fz = std::sin(pitch);
+    float tx = x + fx * 20.0f;
+    float ty = y + fy * 20.0f;
+    float tz = z + fz * 20.0f;
+    if (tz < -99.0f) tz = -99.0f;
+    std::string error;
+    bool ok = ScmBridge::InvokeCameraFixed(x, y, z, tx, ty, tz, 2, &error);
+    if (!ok) {
+        return luaL_error(state, "camera.set_free: %s", error.c_str());
+    }
+    g_cameraFree = true;
+    lua_pushboolean(state, 1);
+    return 1;
+}
+
+int LuaBinder::CameraDisableFree(lua_State* state)
+{
+    std::vector<uint32_t> outputs;
+    std::string error;
+    bool ok = ScmBridge::Invoke("restore_camera", {}, outputs, &error, 500);
+    if (!ok) {
+        return luaL_error(state, "camera.disable_free: %s", error.c_str());
+    }
+    g_cameraFree = false;
+    lua_pushboolean(state, 1);
+    return 1;
+}
+
+int LuaBinder::CameraIsFree(lua_State* state)
+{
+    lua_pushboolean(state, g_cameraFree ? 1 : 0);
+    return 1;
 }
 
 void LuaBinder::RegisterIniLibrary(lua_State* state, LuaScript& script)
