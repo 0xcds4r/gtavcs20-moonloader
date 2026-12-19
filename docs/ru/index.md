@@ -20,7 +20,9 @@ MoonLoader-совместимый Lua-плагин для **GTA Vice City Storie
 - **Изолированные скрипты**: у каждого скрипта свой `lua_State`, загружаются из `<game>/scripts/` рекурсивно (`*.lua`, `*.luac`).
 - **Корутины**: `main()` и `lua_thread` поддерживают `wait(ms)`, `wait(0)` (один кадр), `wait(-1)` (остановить до внешнего возобновления).
 - **Все 1314 SCM-команд VCS**: глобально и в таблице `scm`, включая вариативные `start_new_script`, `call`, `call_not`.
-- **Игровое API**: игрок, персонажи, машины, деньги, здоровье, координаты, условия. Координаты и параметры сущностей по возможности берутся через SCM-команды, нативный доступ к памяти используется как fallback.
+- **Игровое API**: игрок, персонажи, машины, деньги, здоровье, координаты, условия. Координаты и параметры сущностей по возможности берутся через SCM-команды, нативный доступ к памяти используется как fallback. Есть `char.getPointer(handle)` и `game.offsets` для работы с нативной памятью.
+- **Память и хуки**: `memory.read/write/scan/find/protect/alloc/free/call`, `readString/writeString`, `getdouble/setdouble`, `getint64/setint64`, `getpointer/setpointer`; `memory.hook` через MinHook (до 64 хуков, автоснятие при выгрузке скрипта).
+- **Ввод**: `isKeyDown/isKeyPressed`, `isMouseButtonDown/isMouseButtonPressed`, `getMousePos/setMousePos`, `setCursorVisible/isCursorVisible`; `imgui.get_io()` внутри `imgui.on_draw`.
 - **ImGui 1.92**: окна, кнопки, слайдеры, вкладки, ввод текста, `imgui.on_draw(fn)`. Рендер в `EndScene` D3D9.
 - **Встроенная консоль (F1)**: лог, менеджер скриптов, Lua-редактор с подсветкой синтаксиса, автодополнением, поиском/заменой, переходами по строкам и автосохранением черновиков.
 - **Конфиги и события**: `inicfg`, `addEventHandler`, метаданные скриптов.
@@ -125,7 +127,7 @@ end, 1, 2)
 
 ### Персонажи (`char`)
 
-`getCharPos(h)` / `setCharPos(h, x, y, z)`, `getCharCoordinates` / `setCharCoordinates`, `getCharHealth(h)` / `setCharHealth(h, v)`, `getCharArmour(h)`, `getCharHeading(h)` / `setCharHeading(h, v)`, `getCharCar(h)`, `isCharOnFoot(h)`, `isCharInAnyCar(h)`, `isCharDead(h)`, `isCharStillAlive(h)`.
+`getCharPos(h)` / `setCharPos(h, x, y, z)`, `getCharCoordinates` / `setCharCoordinates`, `getCharHealth(h)` / `setCharHealth(h, v)`, `getCharArmour(h)`, `getCharHeading(h)` / `setCharHeading(h, v)`, `getCharCar(h)`, `isCharOnFoot(h)`, `isCharInAnyCar(h)`, `isCharDead(h)`, `isCharStillAlive(h)`, `getCharPointer(h)` → нативный указатель на `CPed` (или `nil`, если хендл невалиден).
 
 ### Машины (`car`)
 
@@ -134,6 +136,8 @@ end, 1, 2)
 ### Прочее
 
 `getGameTimer()`, `getGroundZ(x, y, z)`.
+
+Таблица `game.offsets` содержит известные смещения полей VCS для нативной памяти: `positionX/Y/Z` (`0x38/0x3C/0x40`), `pedInVehicleFlag` (`0x4E0`), `pedVehiclePointer` (`0x4D8`), `poolEntityStride` (`0x970`).
 
 > Функции-условия возвращают `boolean`. `getPlayerChar()`/`getPlayerHandle()` возвращают SCM-хендл, который можно передавать в `getCharPos`, `isCharOnFoot` и другие SCM-команды/API персонажей.
 
@@ -194,7 +198,7 @@ end)
 
 Функции ImGui (кроме `on_draw`, `clear_draw`, `is_ready`) можно вызывать только внутри `on_draw`. Колбэк выполняется на render-потоке; `wait()` внутри него использовать нельзя. Также не вызывайте в `on_draw` игровое API/SCM-функции (`getPlayerPos`, `getPlayerHealth`, SCM-команды): опрашивайте их в `main()`/`lua_thread` с `wait()` и рисуйте закешированные значения.
 
-Отрисовка идёт в `EndScene` D3D9. Если Lua-поток в этот момент занят выполнением скрипта, плагин повторно рисует последний кадр ImGui, поэтому оверлей не мигает и не пропадает.
+Отрисовка идёт в `EndScene` D3D9. HUD скриптов и консоль рисуются раздельно: HUD обновляется при свободном Lua-локе и кэшируется, а при занятом локе проигрывается из кэша; консоль всегда рисуется свежим кадром без Lua-лока, поэтому F1 не лагает и не мерцает, а HUD не пропадает.
 
 ## Встроенная консоль (F1)
 
@@ -207,7 +211,7 @@ end)
 - **Editor** — встроенный Lua-редактор: вкладки файлов, номера строк, подсветка синтаксиса, подсветка текущей/ошибочной строки, направляющие отступов, парные скобки и `end`, черновики с восстановлением, моноширинный шрифт.
   - **Сочетания клавиш**: Ctrl+S — сохранить, Ctrl+Enter — сохранить и перезагрузить скрипт, Ctrl+F — найти, Ctrl+H — заменить, Ctrl+G — перейти к строке, Ctrl+/ — закомментировать, Ctrl+Z / Ctrl+Y — отменить/повторить, Ctrl+Space — автодополнение, Ctrl+колесо — масштаб.
   - При закрытии с несохранёнными изменениями появляется подтверждение (сохранить/отменить/закрыть без сохранения).
-- **Live Edit** — управление AI Bridge: запуск / остановка / перезапуск локального HTTP-сервера, копирование URL, статус, порт, число обработанных запросов и таблица последних запросов ИИ в реальном времени. Включает чекбокс **Listen microphone (live)** с захватом 16 кГц моно и индикатором уровня; аудио берётся через `GET /api/mic/latest.wav?seconds=10`, а текст передаётся через `POST /api/voice` в Lua-обработчики `onVoiceCommand(text)`.
+- **Live Edit** — управление AI Bridge: запуск / остановка / перезапуск локального HTTP-сервера, копирование URL, статус, порт, число обработанных запросов и таблица последних запросов ИИ в реальном времени. Вверху — поле **Write to AI by text...** + **Send** (сообщение уходит подключённому ИИ через `POST /api/assistant/text` и появляется в логе как `[Text] ...`). Также есть чекбокс **Listen microphone (live)**: захват микрофона 16 кГц моно с индикатором уровня; аудио доступно через `GET /api/mic/latest.wav?seconds=10`, а текст можно передать через `POST /api/voice` в Lua-обработчики `onVoiceCommand(text)`.
 
 ### Команды консоли
 
@@ -231,10 +235,67 @@ local ok, output = console.exec("player")
 
 - **`script`**: `script.load(file)`, `script.find(name)`, `script.list()`, `script.get(id)`, `script.this`; у скрипта есть свойства и методы `pause`, `resume`, `unload`, `reload`, `isValid`.
 - **`inicfg`**: `inicfg.load([defaultTable], [file])`, `inicfg.save(table, [file])`. Файлы хранятся в `scripts/config/`.
-- **`memory`**: `read(address, size)`, `write(address, value, size, [unprotect])`, `getint8/16/32/64`, `setint8/16/32/64`, `getpointer/setpointer`, `getfloat/setfloat`, `getdouble/setdouble`, `readString/writeString`, `readBytes/writeBytes`, `valid(address, [size])`, `base([module])`, `module([module])`, `scan(pattern, [start], [end], [limit])`, `find(pattern, [start], [end])`, `protect(address, size, protection)`, `alloc(size)`, `free(address)`, `call(address, ...)`.
-- **Хуки (`memory.hook`)**: `memory.hook(address, function(original, a, b, c, d, e, f) ... end)` → `id`; `memory.unhook(id)`, `memory.unhookAll()`, `memory.callOriginal(id, ...)`, `memory.hookEnabled(id, bool)`, `memory.hookStats(id)` (`calls`, `skipped`, `errors`, `enabled`, `active`, `target`). Работает через MinHook (x64, до 64 хуков); до 6 целочисленных/указательных аргументов, возврат числа; `nil` — вызвать оригинал автоматически. Хуки снимаются при выгрузке скрипта.
-- **Утилиты**: `print(...)`, `wait(ms)`, `thisScript()`, `reloadScripts()`, `addEventHandler(event, fn)`, `getTickCount()`, `isKeyDown(vk)`, `isKeyPressed(vk)`, `isMouseButtonDown(btn)`, `isMouseButtonPressed(btn)`, `getMousePos()`, `setMousePos(x, y)`, `setCursorVisible(bool)`, `isCursorVisible()`.
-- **LuaJIT**: `require("ffi")`, `jit`, `bit` доступны сразу.
+- **Утилиты**: `print(...)`, `wait(ms)`, `thisScript()`, `reloadScripts()`, `addEventHandler(event, fn)`, `getTickCount()`.
+- **LuaJIT**: `require("ffi")`, `jit`, `bit` доступны сразу — через FFI можно работать с произвольными структурами и вызывать Win32/игровые функции по адресам.
+
+### Ввод и курсор
+
+| Функция | Описание |
+| --- | --- |
+| `isKeyDown(vk)` | Клавиша зажата (`GetAsyncKeyState`, VK-код, например `0x45` для E) |
+| `isKeyPressed(vk)` | Фронт нажатия (true один раз при переходе из отпущено → зажато); состояние общее для всех скриптов, лучше опрашивать из одного места |
+| `isMouseButtonDown(btn)` / `isMouseButtonPressed(btn)` | Кнопки мыши: `0`/`"left"`, `1`/`"right"`, `2`/`"middle"` (также `"1"`, `"2"`, `"3"`) |
+| `getMousePos()` → `x, y` | Позиция курсора в клиентских координатах окна игры (`nil`, если курсор недоступен) |
+| `setMousePos(x, y)` → `bool` | Переместить курсор в клиентские координаты окна |
+| `setCursorVisible(visible)`, `isCursorVisible()` | Показать/скрыть системный курсор и проверить видимость |
+
+Внутри `imgui.on_draw` также доступен `local io = imgui.get_io()`: `io.mouse_pos {x, y}`, `io.mouse_down {left, right, middle}`, `io.mouse_wheel`, `io.display_size {w, h}`, `io.delta_time`, `io.want_capture_mouse`, `io.want_capture_keyboard`.
+
+Управление персонажем из SCM: `set_player_control(playerChar, 0/1)`. Синтетический ввод (эмуляция нажатий/кликов) в API не входит.
+
+### Память, сигнатуры и хуки
+
+Базовые функции работают через `ReadProcessMemory`/`WriteProcessMemory` и `SAFE_PATCH`:
+
+- `memory.read(address, size)`, `memory.write(address, value, size, [unprotect])` (size 1..8), `memory.valid(address, [size])`;
+- `memory.getint8/16/32/64` / `setint8/16/32/64`, `getpointer/setpointer` (8 байт), `getfloat/setfloat`, `getdouble/setdouble`;
+- `memory.readString(address, [maxLen])`, `memory.writeString(address, text, [nullTerminate])`, `readBytes(address, size)`, `writeBytes(address, data, [unprotect])`.
+
+Адреса можно передавать числом или `ffi.cast("uintptr_t", ...)` (cdata приводится через `tonumber`); указатели 48-битные, точно представимы в Lua `number`.
+
+```lua
+local base = memory.base()                 -- база gta_vcs.exe
+local mbase, msize = memory.module(nil)    -- база и размер главного модуля
+local start, size = memory.module("user32.dll")
+
+-- Поиск сигнатуры (?? — wildcard); без start/end сканируется главный модуль
+local addr = memory.find("48 8B 05 ?? ?? ?? ??", base, base + 0x100000)
+local hits = memory.scan("48 8B 05 ?? ?? ?? ??", base, base + msize, 16)
+```
+
+- `memory.protect(address, size, protection) -> ok, oldProtect`: строка `"rwx"`, `"rw"`, `"rx"`, `"r"`, `"x"`, `"noaccess"` или числовой `PAGE_*`;
+- `memory.alloc(size) -> address` (VirtualAlloc RWX) и `memory.free(address)`;
+- `memory.call(address, a1..a6) -> result` — вызывает функцию с целочисленными/указательными аргументами (до 6, Windows x64 integer ABI), возвращает `rax` числом; для float/double-аргументов и структур используйте FFI;
+- `char.getPointer(handle)` и `player.getPointer()` дают нативные указатели для чтения полей через `memory`/FFI (смещения — в `game.offsets`).
+
+Хуки (MinHook, до 64 одновременно, снимаются автоматически при выгрузке/перезагрузке скрипта):
+
+```lua
+local id, err = memory.hook(address, function(original, a, b, c, d, e, f)
+    -- a..f — до 6 целочисленных/указательных аргументов
+    -- local r = original(a, b, c, d, e, f)  -- вызвать оригинал вручную
+    -- return r                              -- подменить/вернуть результат
+    -- return nil                            -- ничего не вернули: оригинал вызовется сам
+    return original(a, b, c, d, e, f)
+end)
+print(memory.hookStats(id).calls)
+memory.unhook(id) -- или memory.unhookAll()
+```
+
+- `memory.unhook(id)`, `memory.unhookAll()`, `memory.callOriginal(id, ...)`, `memory.hookEnabled(id, bool)`, `memory.hookStats(id)` → `{calls, skipped, errors, enabled, active, target}`.
+- Коллбэк синхронный, выполняется в потоке, вызвавшем функцию; аргументы и возврат — целые/указатели (до 6, x64 integer ABI). **Не вызывайте в коллбэке SCM-команды и игровое API** (только `memory`, FFI, `print`) — иначе возможен таймаут/дедлок. Коллбэк запускается только если Lua-лок свободен; если занят (например, скрипт ждёт SCM), хук пропускает коллбэк и вызывает оригинал (`skipped` в статистике). Не ставьте хуки на горячие функции без необходимости и не делайте в них тяжёлых операций.
+- При исключении в коллбэке `SAFE_PATCH` логирует ошибку и вызывает оригинал; при ошибке Lua счётчик `errors` растёт.
+- Не путайте `memory.hook` с событиями игры — высокоуровневых событий (`onPedKilled` и т.п.) пока нет.
 
 ## AI Bridge (HTTP API)
 
@@ -275,7 +336,7 @@ curl http://127.0.0.1:38765/api/screenshot -o screenshot.png
 - `POST /api/audio/play` — сырое WAV-аудио в теле; асинхронно проигрывается через динамики.
 - `POST /api/audio/stop`, `GET /api/audio/status` — остановка/статус воспроизведения.
 
-Микрофон + динамик образуют полный голосовой цикл для подключённого ИИ: WAV с микрофона → STT → ответ LLM → TTS WAV → `POST /api/audio/play`.
+Микрофон + динамик образуют полный голосовой цикл для подключённого ИИ: WAV с микрофона → STT → ответ LLM → TTS WAV → `POST /api/audio/play`. Готовая реализация цикла (Whisper.cpp + OpenCode-агент + Piper/edge-tts) лежит в [`assistant/`](https://github.com/0xcds4r/gtavcs20-moonloader/tree/main/assistant).
 
 ## Частые вопросы
 
@@ -298,7 +359,7 @@ src/
   common.h                     сигнатуры, оффсеты и vtable-слоты бинарника игры
   main.cpp                     экспорт DLL (VCSPLUGIN_Init)
   MoonLoaderPlugin.{hpp,cpp}   композиция и жизненный цикл плагина
-  core/                        Logger, GamePaths, FileSystem
+  core/                        Logger, GamePaths, FileSystem, SafePatch, NativeHook (MinHook)
   game/                        D3D9FrameHook, GameMemory
   lua/                         ScriptEngine, LuaScript, LuaState, LuaThread, LuaBinder, GameApi
   scm/                         ScmBridge, ScmCommands.inc
@@ -317,4 +378,5 @@ tools/
 
 - **LuaJIT 2.1** — MIT, `third_party/luajit`.
 - **Dear ImGui 1.92** — MIT, `third_party/imgui`.
+- **MinHook** — BSD 2-Clause, `third_party/minhook` (хуки функций для `memory.hook`).
 - Заголовки загрузчика — `include/` (submodule `gtavcs20-plugin-loader`, ветка `include`).

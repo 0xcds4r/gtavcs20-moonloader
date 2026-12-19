@@ -33,12 +33,13 @@ Lua-скрипты автоматически загружаются из `<game
 - `memory.base([module])` / `memory.module([module])` — база и размер модуля; `memory.scan(pattern, [start], [end], [limit])` / `memory.find(pattern, [start], [end])` — поиск сигнатур с `??`; `memory.protect(addr, size, prot)`, `memory.alloc(size)`, `memory.free(addr)`.
 - `memory.call(address, ...)` — безопасный вызов функции с целочисленными/указательными аргументами (до 6, x64 integer ABI).
 - `memory.hook(address, fn)` — хук функции через MinHook (до 64 хуков, автоматическое снятие при выгрузке скрипта), `memory.unhook(id)`, `memory.unhookAll()`, `memory.callOriginal(id, ...)`, `memory.hookEnabled(id, bool)`, `memory.hookStats(id)`. Коллбэк `function(original, a, b, c, d, e, f)` получает до 6 целочисленных/указательных аргументов; верните число, чтобы подменить результат, либо `nil` — тогда оригинал вызывается автоматически. `original(...)` вызывает оригинальную функцию. Коллбэк выполняется синхронно в потоке, вызвавшем функцию; не вызывайте из него SCM-команды (только memory/FFI/print). Если Lua-поток занят, хук пропускает коллбэк и вызывает оригинал (счётчик `skipped` в `hookStats`).
-- `isKeyDown(vk)`, `getTickCount()`.
+- Ввод и курсор: `isKeyDown(vk)`, `isKeyPressed(vk)`, `isMouseButtonDown(btn)`, `isMouseButtonPressed(btn)`, `getMousePos()`, `setMousePos(x, y)`, `setCursorVisible(bool)`, `isCursorVisible()`.
+- `getTickCount()`.
 - MoonLoader-style игровое API: таблицы `game`, `player`, `char`, `car` и глобальные алиасы:
   - Игрок: `isPlayerPlaying`, `getPlayerPos`/`setPlayerPos`, `getPlayerCoordinates`/`setPlayerCoordinates`, `getPlayerPed`/`getPlayerPointer`, `getPlayerChar`/`getPlayerHandle`, `getPlayerHealth`/`setPlayerHealth`, `getPlayerArmour`, `getPlayerHeading`/`setPlayerHeading`, `getPlayerCar`, `isPlayerOnFoot`, `isPlayerInAnyCar`, `isPlayerDead`, `isPlayerAlive`, `getPlayerMoney`/`setPlayerMoney`/`addPlayerMoney`
-  - Персонажи: `getCharPos`/`setCharPos`, `getCharCoordinates`/`setCharCoordinates`, `getCharHealth`/`setCharHealth`, `getCharArmour`, `getCharHeading`/`setCharHeading`, `getCharCar`, `isCharOnFoot`, `isCharInAnyCar`, `isCharDead`, `isCharStillAlive`
+  - Персонажи: `getCharPos`/`setCharPos`, `getCharCoordinates`/`setCharCoordinates`, `getCharHealth`/`setCharHealth`, `getCharArmour`, `getCharHeading`/`setCharHeading`, `getCharCar`, `isCharOnFoot`, `isCharInAnyCar`, `isCharDead`, `isCharStillAlive`, `getCharPointer(h)` (нативный `CPed*`)
   - Машины: `getCarPos`/`setCarPos`, `getCarCoordinates`/`setCarCoordinates`, `getCarHealth`/`setCarHealth`, `getCarHeading`/`setCarHeading`, `getCarModel`, `getCarSpeed`, `deleteCar`, `markCarAsNoLongerNeeded`
-  - Прочее: `getGameTimer`, `getGroundZ`
+  - Прочее: `getGameTimer`, `getGroundZ`, `game.offsets` (смещения полей VCS: `positionX/Y/Z`, `pedInVehicleFlag`, `pedVehiclePointer`, `poolEntityStride`)
   - Координаты игрока и хендлы берутся через SCM-команды `get_char_coordinates`/`set_char_coordinates` (и `get_car_coordinates` для машин) через `ScmBridge::Invoke`; нативный доступ к памяти — только fallback, если SCM-рантайм недоступен. `getPlayerChar()` возвращает SCM-хендл игрока, найденный по педу. `getPlayerCar()`/`getCharCar()` возвращают `nil`, если игрок пешком. Условия SCM возвращают в Lua `boolean`.
 - Все 1314 SCM-команды VCS доступны как Lua-функции (`create_object`, `create_car`, `get_car_coordinates`, `set_car_heading`, `delete_car`, `start_new_script`, `call`, `call_not`, ...), сгенерированные из `include/vcsscripting.h`. Команды с именами, конфликтующими с Lua/ядром, доступны в таблице `scm` (`scm.print`, `scm.wait`). Вариативные команды поддерживаются, см. раздел ниже.
 - **ImGui 1.92** (`imgui`): рендер в D3D9 `EndScene`, обработка `Reset`, ввод Win32 с перехватом, окна, текст, кнопки, чекбоксы, слайдеры, поля ввода, combo, вкладки, дочерние окна, деревья и `imgui.on_draw(fn)`. Если Lua-поток занят в кадре, плагин перерисовывает последний кадр ImGui, поэтому окна не мигают.
@@ -62,6 +63,8 @@ src/
     Logger.{hpp,cpp}           потокобезопасный файловый логгер с временем
     GamePaths.{hpp,cpp}        поиск game/, plugins/, scripts/, scripts/config/
     FileSystem.{hpp,cpp}       рекурсивный обход файлов, чтение/запись, пути
+    SafePatch.{hpp,cpp}        vectored exception handler / защита от нативных крашей
+    NativeHook.{hpp,cpp}       хуки функций через MinHook (Lua API memory.hook)
   game/
     IFrameHook.hpp             абстрактный интерфейс источника кадров
     D3D9FrameHook.{hpp,cpp}    хуки D3D9 CreateDevice/EndScene/Reset
@@ -111,7 +114,7 @@ make -j8
 make install GAME_DIR=/path/to/GTAVCS20
 ```
 
-Makefile собирает статическую LuaJIT из `third_party/luajit` с `LUAJIT_ENABLE_FFI=1` и `LUAJIT_ENABLE_LUA52COMPAT`, компилирует ImGui из `third_party/imgui` и линкует всё в `moonloader.dll`. `make install` копирует `moonloader.dll` в `<game>/plugins/` и создаёт `<game>/scripts/`.
+Makefile собирает статическую LuaJIT из `third_party/luajit` с `LUAJIT_ENABLE_FFI=1` и `LUAJIT_ENABLE_LUA52COMPAT`, компилирует ImGui из `third_party/imgui` и MinHook из `third_party/minhook`, затем линкует всё в `moonloader.dll`. `make install` копирует `moonloader.dll` в `<game>/plugins/` и создаёт `<game>/scripts/`.
 
 GitHub Actions:
 
@@ -160,7 +163,9 @@ LuaJIT: модули `jit`, `bit`, `ffi` уже загружены; `require("ff
 - `script.load(file)`, `script.find(name)`, `script.list()`, `script.get(id)`, `script.this`
 - `lua_thread.create(fn, ...)` (у потока есть `status()` и `terminate()`)
 - `inicfg.load([defaultTable], [file])`, `inicfg.save(table, [file])` — файлы в `scripts/config/`
-- `memory.read(address, size)`, `memory.write(address, value, size, [unprotect])`, `getint8/16/32`, `setint8/16/32`, `getfloat`, `setfloat`
+- `memory.read(address, size)`, `memory.write(address, value, size, [unprotect])`, `getint8/16/32/64`, `setint8/16/32/64`, `getpointer/setpointer`, `getfloat/setfloat`, `getdouble/setdouble`, `readString/writeString`, `readBytes/writeBytes`, `valid`
+- `memory.base([module])`, `memory.module([module])`, `memory.scan(pattern, [start], [end], [limit])`, `memory.find(pattern, [start], [end])`, `memory.protect(addr, size, prot)`, `memory.alloc(size)`, `memory.free(addr)`, `memory.call(addr, ...)`
+- `memory.hook(addr, fn)` (MinHook, до 64 хуков, автоснятие при выгрузке), `memory.unhook(id)`, `memory.unhookAll()`, `memory.callOriginal(id, ...)`, `memory.hookEnabled(id, bool)`, `memory.hookStats(id)`; коллбэк `function(original, a, b, c, d, e, f)` — целые/указатели до 6 аргументов, `nil` → вызвать оригинал автоматически, число → подменить возврат; SCM-команды в коллбэке вызывать нельзя, при занятом Lua-локе коллбэк пропускается (`skipped`) и вызывается оригинал
 - `game.isPlayerPlaying()`, `game.getPlayerPos()`, `game.getPlayerPed()`, `game.print(...)`
 - MoonLoader-style игровое API (полный список player/char/car — в разделе возможностей выше)
 - Все SCM-команды глобально и в `scm.*` (`create_car(...)`, `scm.wait(...)`).
@@ -208,13 +213,13 @@ end)
 - **Scripts** — таблица загруженных скриптов (ID, имя, статус, файл) с Pause / Resume / Reload / Unload / Edit / Delete, рекурсивный список файлов скриптов с Edit, Load / Reload и Delete, фильтры, Reload all и диалог New Script. Двойной клик открывает файл в редакторе.
 - **Editor** — встроенный Lua-редактор файлов в `scripts/`: вкладки файлов, номера строк, подсветка синтаксиса, текущей/ошибочной строки, направляющие отступов, парные скобки и `end`, автосохранение черновиков с восстановлением, моноширинный шрифт. Панель: **Save** (неактивна без изменений, Ctrl+S), **Save & Reload** (Ctrl+Enter, проверяет синтаксис перед сохранением/перезагрузкой), **Reload from disk** и **Close** (подтверждение при несохранённых изменениях). Редактирование: автоотступ, Tab/Shift+Tab для блока, Ctrl+/ комментарий, автопарные скобки/кавычки, undo/redo (Ctrl+Z/Ctrl+Y), Ctrl+колесо — зум, горизонтальная прокрутка. Навигация: Find (Ctrl+F), Find & Replace (Ctrl+H), Go to line (Ctrl+G), Ln/Col в статус-баре, автодополнение API MoonLoader при вводе или Ctrl+Space. Ошибки синтаксиса показываются красной меткой в gutter, подсветкой строки и панелью диагностики с номером строки; закрытие консоли по F1 с изменениями спрашивает, сохранить или сбросить.
 - При занятом Lua-локе (скрипт/AI выполняет SCM-вызовы) консоль всё равно открывается и отрисовывается каждый кадр в режиме только просмотра (без подвисаний), а интерактивность возвращается, как только лок освобождается.
-- **Live Edit** — управление AI Bridge: запуск / остановка / перезапуск локального HTTP-сервера, копирование URL, статус, порт, число обработанных запросов и таблица последних запросов ИИ в реальном времени. Также есть чекбокс **Listen microphone (live)**: включает захват микрофона 16 кГц моно с индикатором уровня; аудио доступно ИИ через `GET /api/mic/latest.wav?seconds=10`, а текст можно передать через `POST /api/voice` в Lua-обработчики `onVoiceCommand(text)`.
+- **Live Edit** — управление AI Bridge: запуск / остановка / перезапуск локального HTTP-сервера, копирование URL, статус, порт, число обработанных запросов и таблица последних запросов ИИ в реальном времени. Вверху вкладки — поле **Write to AI by text...** + кнопка **Send** (текст уходит подключённому ИИ через `POST /api/assistant/text`). Также есть чекбокс **Listen microphone (live)**: включает захват микрофона 16 кГц моно с индикатором уровня; аудио доступно ИИ через `GET /api/mic/latest.wav?seconds=10`, а текст можно передать через `POST /api/voice` в Lua-обработчики `onVoiceCommand(text)`.
 
 ### Команды консоли
 
 `help` или `help <command>` покажет подробности. Категории:
 
-- **Общие:** `help` (`?`), `commands [filter]`, `clear` (`cls`), `echo <text...>`, `close`, `version`, `status`, `tab <console|scripts|editor>`, `fps`
+- **Общие:** `help` (`?`), `commands [filter]`, `clear` (`cls`), `echo <text...>`, `close`, `version`, `status`, `tab <console|scripts|editor|live>`, `fps`
 - **Скрипты:** `script` (`scripts`) с подкомандами `list`, `info <name|id>`, `load <file>`, `reload [name|id|all]`, `unload <name|id>`, `pause <name|id>`, `resume <name|id>`, `edit [file|name]`, `files [filter]`, `new <file>`, `dir`, `save`, `delete <file>`; также `reload`, `unload`, `pause`, `resume`
 - **Редактор:** `edit [file|name]`, `cat <file>`
 - **Отладка:** `player` (адрес педа, script handle и координаты), `mem` (`memory`) с `read`, `write`, `i8`, `i16`, `i32`, `u32`, `f32`, `f64`; `scm` (статус runtime/script space); `lua <code>` (постоянный LuaJIT-интерпретатор, `lua =1+2` возвращает значение, `print` идёт в консоль); `log` (`tail [n]`, `path`, `clear`)
@@ -280,10 +285,12 @@ curl http://127.0.0.1:38765/api/screenshot -o screenshot.png
 - В `onExitScript` / `onQuitGame` нельзя делать yield через `wait()` — состояние скрипта завершается. В остальных событиях и `main()` `wait()` разрешён.
 - `getPlayerPos()` / `getPlayerPed()` возвращают данные только в игре (в главном меню педа игрока может ещё не быть).
 - ImGui рисуется оверлеем в `EndScene`; сообщения мыши и клавиатуры перехватываются, только пока окно ImGui хочет capture. В остальное время ввод игры работает как обычно.
+- HUD скриптов и консоль рисуются раздельно: HUD кэшируется при занятом Lua-локе, консоль всегда живая и интерактивная.
 - Ошибки скриптов во время выполнения пишутся в `scripts/moonloader.log` и не завершают игру.
 
 ## Сторонние компоненты
 
 - LuaJIT 2.1 (MIT) — `third_party/luajit/`.
 - Dear ImGui 1.92 (MIT) — `third_party/imgui/`.
+- MinHook (BSD 2-Clause) — `third_party/minhook/`.
 - Заголовки загрузчика в `include/` — ветка `include` submodule gtavcs20-plugin-loader (включён только этот каталог; API v3).

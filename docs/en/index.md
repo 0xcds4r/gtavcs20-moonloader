@@ -10,6 +10,10 @@ A MoonLoader-style Lua scripting plugin for **GTA Vice City Stories 20th Anniver
 
 The plugin runs on top of [gtavcs20-plugin-loader](https://github.com/0xcds4r/gtavcs20-plugin-loader) (API v3).
 
+## Voice AI assistant
+
+The [`assistant/`](https://github.com/0xcds4r/gtavcs20-moonloader/tree/main/assistant) directory contains a ready-to-deploy voice/text assistant for the AI Bridge (Whisper.cpp + OpenCode agent + Piper/edge-tts): it creates game scripts and scenarios by voice or text, checks logs/screenshots, supports barge-in and voice corrections. Quick start: `bash assistant/setup.sh && bash assistant/run.sh` (details in `assistant/README.md`, Russian).
+
 ## Features
 
 - **LuaJIT 2.1**: JIT, `ffi`, `jit`, `bit`, Lua 5.2 compatibility.
@@ -121,7 +125,7 @@ Available globally and through the `game`, `player`, `char` and `car` tables.
 
 ### Characters (`char`)
 
-`getCharPos(h)` / `setCharPos(h, x, y, z)`, `getCharCoordinates` / `setCharCoordinates`, `getCharHealth(h)` / `setCharHealth(h, v)`, `getCharArmour(h)`, `getCharHeading(h)` / `setCharHeading(h, v)`, `getCharCar(h)`, `isCharOnFoot(h)`, `isCharInAnyCar(h)`, `isCharDead(h)`, `isCharStillAlive(h)`.
+`getCharPos(h)` / `setCharPos(h, x, y, z)`, `getCharCoordinates` / `setCharCoordinates`, `getCharHealth(h)` / `setCharHealth(h, v)`, `getCharArmour(h)`, `getCharHeading(h)` / `setCharHeading(h, v)`, `getCharCar(h)`, `isCharOnFoot(h)`, `isCharInAnyCar(h)`, `isCharDead(h)`, `isCharStillAlive(h)`, `getCharPointer(h)` → native `CPed*` pointer (or `nil` if the handle is invalid).
 
 ### Cars (`car`)
 
@@ -130,6 +134,8 @@ Available globally and through the `game`, `player`, `char` and `car` tables.
 ### Misc
 
 `getGameTimer()`, `getGroundZ(x, y, z)`.
+
+The `game.offsets` table exposes known VCS field offsets for native memory: `positionX/Y/Z` (`0x38/0x3C/0x40`), `pedInVehicleFlag` (`0x4E0`), `pedVehiclePointer` (`0x4D8`), `poolEntityStride` (`0x970`).
 
 > Condition functions return a `boolean`. `getPlayerChar()`/`getPlayerHandle()` return an SCM handle that can be passed to `getCharPos`, `isCharOnFoot` and other character SCM commands/API functions.
 
@@ -203,7 +209,7 @@ Tabs:
 - **Editor** — built-in Lua editor with file tabs, line numbers, syntax highlighting, current/error line highlighting, indent guides, bracket and `end` matching, draft recovery and a monospace font.
   - **Shortcuts**: Ctrl+S — save, Ctrl+Enter — save & reload script, Ctrl+F — find, Ctrl+H — replace, Ctrl+G — go to line, Ctrl+/ — toggle comment, Ctrl+Z / Ctrl+Y — undo/redo, Ctrl+Space — autocomplete, Ctrl+wheel — zoom.
   - Closing with unsaved changes asks whether to save, discard or cancel.
-- **Live Edit** — AI Bridge controls: start / stop / restart the local HTTP server, copy its URL, view running state, port, request count and recent AI requests. Includes a **Listen microphone (live)** checkbox with 16 kHz mono capture and level meter; fetch audio with `GET /api/mic/latest.wav?seconds=10` and deliver transcripts with `POST /api/voice` to Lua `onVoiceCommand(text)` handlers.
+- **Live Edit** — AI Bridge controls: start / stop / restart the local HTTP server, copy its URL, view running state, port, request count and recent AI requests. At the top there is a **Write to AI by text...** input + **Send** button (messages go to the connected AI via `POST /api/assistant/text` and appear in the log as `[Text] ...`). Includes a **Listen microphone (live)** checkbox with 16 kHz mono capture and level meter; fetch audio with `GET /api/mic/latest.wav?seconds=10` and deliver transcripts with `POST /api/voice` to Lua `onVoiceCommand(text)` handlers.
 
 ### Console commands
 
@@ -227,9 +233,67 @@ local ok, output = console.exec("player")
 
 - **`script`**: `script.load(file)`, `script.find(name)`, `script.list()`, `script.get(id)`, `script.this`; script objects expose properties and `pause`, `resume`, `unload`, `reload`, `isValid` methods.
 - **`inicfg`**: `inicfg.load([defaultTable], [file])`, `inicfg.save(table, [file])`. Files live in `scripts/config/`.
-- **`memory`**: `memory.read(address, size)`, `memory.write(address, value, size, [unprotect])`, `getint8/16/32`, `setint8/16/32`, `getfloat`, `setfloat`.
-- **Utilities**: `print(...)`, `wait(ms)`, `thisScript()`, `reloadScripts()`, `addEventHandler(event, fn)`, `getTickCount()`, `isKeyDown(vk)`.
-- **LuaJIT**: `require("ffi")`, `jit`, `bit` are available out of the box.
+- **Utilities**: `print(...)`, `wait(ms)`, `thisScript()`, `reloadScripts()`, `addEventHandler(event, fn)`, `getTickCount()`.
+- **LuaJIT**: `require("ffi")`, `jit`, `bit` are available out of the box — FFI can work with arbitrary structures and call Win32/game functions by address.
+
+### Input and cursor
+
+| Function | Description |
+| --- | --- |
+| `isKeyDown(vk)` | Key is held (`GetAsyncKeyState`, VK code, e.g. `0x45` for E) |
+| `isKeyPressed(vk)` | Key press edge (true once on released → held); state is shared by all scripts, poll from one place |
+| `isMouseButtonDown(btn)` / `isMouseButtonPressed(btn)` | Mouse buttons: `0`/`"left"`, `1`/`"right"`, `2`/`"middle"` (also `"1"`, `"2"`, `"3"`) |
+| `getMousePos()` → `x, y` | Cursor position in game window client coordinates (`nil` if unavailable) |
+| `setMousePos(x, y)` → `bool` | Move cursor to client coordinates |
+| `setCursorVisible(visible)`, `isCursorVisible()` | Show/hide system cursor and query visibility |
+
+Inside `imgui.on_draw`, `local io = imgui.get_io()` also provides: `io.mouse_pos {x, y}`, `io.mouse_down {left, right, middle}`, `io.mouse_wheel`, `io.display_size {w, h}`, `io.delta_time`, `io.want_capture_mouse`, `io.want_capture_keyboard`.
+
+SCM player control: `set_player_control(playerChar, 0/1)`. Synthetic input (emulating key presses/clicks) is not part of the API.
+
+### Memory, signatures and hooks
+
+Base functions use `ReadProcessMemory`/`WriteProcessMemory` and `SAFE_PATCH`:
+
+- `memory.read(address, size)`, `memory.write(address, value, size, [unprotect])` (size 1..8), `memory.valid(address, [size])`;
+- `memory.getint8/16/32/64` / `setint8/16/32/64`, `getpointer/setpointer` (8 bytes), `getfloat/setfloat`, `getdouble/setdouble`;
+- `memory.readString(address, [maxLen])`, `memory.writeString(address, text, [nullTerminate])`, `readBytes(address, size)`, `writeBytes(address, data, [unprotect])`.
+
+Addresses may be numbers or `ffi.cast("uintptr_t", ...)` cdata (converted via `tonumber`); 48-bit pointers are exact in Lua `number`.
+
+```lua
+local base = memory.base()                 -- gta_vcs.exe image base
+local mbase, msize = memory.module(nil)    -- main module base and size
+local start, size = memory.module("user32.dll")
+
+-- Signature search (?? — wildcard); without start/end scans the main module
+local addr = memory.find("48 8B 05 ?? ?? ?? ??", base, base + 0x100000)
+local hits = memory.scan("48 8B 05 ?? ?? ?? ??", base, base + msize, 16)
+```
+
+- `memory.protect(address, size, protection) -> ok, oldProtect`: string `"rwx"`, `"rw"`, `"rx"`, `"r"`, `"x"`, `"noaccess"`, or a numeric `PAGE_*` value;
+- `memory.alloc(size) -> address` (VirtualAlloc RWX) and `memory.free(address)`;
+- `memory.call(address, a1..a6) -> result` — calls a function with up to 6 integer/pointer arguments (Windows x64 integer ABI) and returns `rax` as a number; use FFI for float/double arguments and structs;
+- `char.getPointer(handle)` and `player.getPointer()` return native pointers for reading fields via `memory`/FFI (offsets in `game.offsets`).
+
+Hooks (MinHook, up to 64 at once, auto-unhooked on script unload/reload):
+
+```lua
+local id, err = memory.hook(address, function(original, a, b, c, d, e, f)
+    -- a..f are up to 6 integer/pointer arguments
+    -- local r = original(a, b, c, d, e, f)  -- call original manually
+    -- return r                              -- override/return result
+    -- return nil                            -- nothing returned: original is called automatically
+    return original(a, b, c, d, e, f)
+end)
+print(memory.hookStats(id).calls)
+memory.unhook(id) -- or memory.unhookAll()
+```
+
+- `memory.unhook(id)`, `memory.unhookAll()`, `memory.callOriginal(id, ...)`, `memory.hookEnabled(id, bool)`, `memory.hookStats(id)` → `{calls, skipped, errors, enabled, active, target}`.
+- The callback is synchronous and runs on the thread that called the hooked function; arguments/return value are integers/pointers (up to 6, x64 integer ABI). **Do not call SCM commands or game API from the callback** (use `memory`, FFI, `print` only) — otherwise a timeout/deadlock is possible. The callback runs only if the Lua lock is free; if it is busy (e.g. a script waits on SCM), the hook skips the callback and calls the original (`skipped` counter). Avoid hooking hot functions unless necessary and keep callbacks light.
+- On an exception inside the callback, `SAFE_PATCH` logs the error and calls the original; Lua errors increment `errors`.
+- These are native function hooks, not high-level game events (`onPedKilled` etc.) — event hooks are not implemented yet.
 
 ## AI Bridge (HTTP API)
 
@@ -270,7 +334,7 @@ Endpoints:
 - `POST /api/audio/play` — raw WAV body; plays asynchronously through the speakers.
 - `POST /api/audio/stop`, `GET /api/audio/status` — stop/query playback.
 
-Mic + speaker endpoints form a full AI voice loop: microphone WAV → STT → LLM reply → TTS WAV → `POST /api/audio/play`.
+Mic + speaker endpoints form a full AI voice loop: microphone WAV → STT → LLM reply → TTS WAV → `POST /api/audio/play`. A ready-to-use implementation (Whisper.cpp + OpenCode agent + Piper/edge-tts) lives in [`assistant/`](https://github.com/0xcds4r/gtavcs20-moonloader/tree/main/assistant).
 
 ## FAQ
 
@@ -286,6 +350,15 @@ Check `<game>/scripts/moonloader.log`: syntax and runtime errors are written the
 **Where are configs and drafts stored?**
 Configs go to `scripts/config/`; editor drafts go to `scripts/config/drafts/`.
 
+**Why does `memory.hook` sometimes skip the callback?**
+The callback only runs when the Lua lock is free. If the Lua worker is busy (for example waiting on an SCM command), the hook skips the callback and calls the original, incrementing `skipped` in `memory.hookStats(id)`. This prevents deadlocks.
+
+**Can I call SCM commands from a `memory.hook` callback?**
+No: the callback may run on the game thread, while SCM wrappers require the Lua worker and synchronous waiting — that causes an error/timeout. Use `memory`/FFI/`print` there and perform game changes in `main()`/`lua_thread`.
+
+**Where can I find a ready voice AI assistant?**
+In the repository's `assistant/` directory — see `assistant/README.md` (`setup.sh`, `run.sh`, configured agent and knowledge base).
+
 ## Architecture
 
 ```
@@ -293,7 +366,7 @@ src/
   common.h                     game binary signatures, offsets and vtable slots
   main.cpp                     DLL export (VCSPLUGIN_Init)
   MoonLoaderPlugin.{hpp,cpp}   plugin composition and lifecycle
-  core/                        Logger, GamePaths, FileSystem
+  core/                        Logger, GamePaths, FileSystem, SafePatch, NativeHook (MinHook)
   game/                        D3D9FrameHook, GameMemory
   lua/                         ScriptEngine, LuaScript, LuaState, LuaThread, LuaBinder, GameApi
   scm/                         ScmBridge, ScmCommands.inc
@@ -306,10 +379,11 @@ tools/
 - All game-binary-dependent signatures, instruction offsets, structure offsets and vtable slots live in `src/common.h`; update that single file when the game executable changes.
 - Lua scripts run on a dedicated worker thread.
 - SCM calls are queued and executed on the game script thread; the caller waits for the result.
-- ImGui renders on the render thread in `EndScene` under separate synchronization; if the Lua lock is busy, the last frame is replayed.
+- ImGui renders on the render thread in `EndScene` under separate synchronization: script HUD frames are cached and replayed when the Lua lock is busy, while the console is always rendered fresh without the Lua lock.
 
 ## Third-party components
 
 - **LuaJIT 2.1** — MIT, `third_party/luajit`.
 - **Dear ImGui 1.92** — MIT, `third_party/imgui`.
+- **MinHook** — BSD 2-Clause, `third_party/minhook` (function hooks for `memory.hook`).
 - Loader headers — `include/` (submodule `gtavcs20-plugin-loader`, branch `include`).

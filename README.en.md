@@ -29,13 +29,16 @@ The [`assistant/`](assistant/README.md) directory contains a ready-to-deploy voi
 - Script events: `onScriptLoad`, `onScriptTerminate`, `onSystemInitialized`, `onScriptMessage`, `onSystemMessage`, `onExitScript`, `onQuitGame`, plus `addEventHandler(name, fn)`.
 - Script management library: `script.load`, `script.find`, `script.list`, `script.get`, `script.this`; script objects expose properties and `pause` / `resume` / `unload` / `reload` / `isValid` methods.
 - `inicfg.load` / `inicfg.save` INI configs stored in `<game>/scripts/config/`.
-- `memory.read` / `memory.write` and typed `getint8/16/32`, `setint8/16/32`, `getfloat`, `setfloat`.
-- `isKeyDown(vk)`, `getTickCount()`.
+- `memory.read` / `memory.write`, `getint8/16/32/64`, `setint8/16/32/64`, `getpointer/setpointer`, `getfloat/setfloat`, `getdouble/setdouble`, `readString/writeString`, `readBytes/writeBytes`, `valid`.
+- `memory.base([module])`, `memory.module([module])`, `memory.scan(pattern, [start], [end], [limit])`, `memory.find(pattern, [start], [end])`, `memory.protect(addr, size, prot)`, `memory.alloc(size)`, `memory.free(addr)`, `memory.call(addr, ...)`.
+- `memory.hook(addr, fn)` (MinHook, up to 64 hooks, auto-unhook on script unload), `memory.unhook(id)`, `memory.unhookAll()`, `memory.callOriginal(id, ...)`, `memory.hookEnabled(id, bool)`, `memory.hookStats(id)`. Callback `function(original, a, b, c, d, e, f)` receives up to 6 integer/pointer args; return a number to override the result, `nil` to call the original automatically. SCM commands must not be called inside the callback; if the Lua lock is busy the callback is skipped (`skipped`) and the original runs.
+- Input/cursor: `isKeyDown(vk)`, `isKeyPressed(vk)`, `isMouseButtonDown(btn)`, `isMouseButtonPressed(btn)`, `getMousePos()`, `setMousePos(x, y)`, `setCursorVisible(bool)`, `isCursorVisible()`. Inside `imgui.on_draw`, `imgui.get_io()` exposes `mouse_pos`, `mouse_down`, `mouse_wheel`, `display_size`, `want_capture_mouse/keyboard`.
+- `getTickCount()`.
 - MoonLoader-style game API: namespaces `game`, `player`, `char`, `car` and global aliases:
   - Player: `isPlayerPlaying`, `getPlayerPos`/`setPlayerPos`, `getPlayerCoordinates`/`setPlayerCoordinates`, `getPlayerPed`/`getPlayerPointer`, `getPlayerChar`/`getPlayerHandle`, `getPlayerHealth`/`setPlayerHealth`, `getPlayerArmour`, `getPlayerHeading`/`setPlayerHeading`, `getPlayerCar`, `isPlayerOnFoot`, `isPlayerInAnyCar`, `isPlayerDead`, `isPlayerAlive`, `getPlayerMoney`/`setPlayerMoney`/`addPlayerMoney`
-  - Characters: `getCharPos`/`setCharPos`, `getCharCoordinates`/`setCharCoordinates`, `getCharHealth`/`setCharHealth`, `getCharArmour`, `getCharHeading`/`setCharHeading`, `getCharCar`, `isCharOnFoot`, `isCharInAnyCar`, `isCharDead`, `isCharStillAlive`
+  - Characters: `getCharPos`/`setCharPos`, `getCharCoordinates`/`setCharCoordinates`, `getCharHealth`/`setCharHealth`, `getCharArmour`, `getCharHeading`/`setCharHeading`, `getCharCar`, `isCharOnFoot`, `isCharInAnyCar`, `isCharDead`, `isCharStillAlive`, `getCharPointer(h)` (native `CPed*`)
   - Cars: `getCarPos`/`setCarPos`, `getCarCoordinates`/`setCarCoordinates`, `getCarHealth`/`setCarHealth`, `getCarHeading`/`setCarHeading`, `getCarModel`, `getCarSpeed`, `deleteCar`, `markCarAsNoLongerNeeded`
-  - Misc: `getGameTimer`, `getGroundZ`
+  - Misc: `getGameTimer`, `getGroundZ`, `game.offsets` (`positionX/Y/Z`, `pedInVehicleFlag`, `pedVehiclePointer`, `poolEntityStride`)
   - Player position and handle coordinates prefer the VCS SCM commands `get_char_coordinates`/`set_char_coordinates` (and `get_car_coordinates` for cars) through `ScmBridge::Invoke`; native memory access is only a fallback when the script runtime is unavailable. `getPlayerChar()` returns the SCM script handle resolved from the player ped. `getPlayerCar()`/`getCharCar()` return `nil` on foot. SCM condition commands return a `boolean` result to Lua.
 - All 1314 VCS SCM commands are exposed as Lua functions (`create_object`, `create_car`, `get_car_coordinates`, `set_car_heading`, `delete_car`, `start_new_script`, `call`, `call_not`, ...), generated from `include/vcsscripting.h`. Commands whose names collide with Lua/core functions are available in the `scm` table (`scm.print`, `scm.wait`). Variable-length commands are supported too; see the SCM section below.
 - **ImGui 1.92** overlay (`imgui` table): D3D9 `EndScene` rendering, `Reset` handling, Win32 mouse/keyboard input with capture, windows, text, buttons, checkboxes, sliders, inputs, combos, tabs, child windows, trees and `imgui.on_draw(fn)` callbacks. If the Lua worker holds its lock during a frame, the last rendered ImGui frame is replayed instead of skipping the overlay, so windows do not flicker.
@@ -59,6 +62,8 @@ src/
     Logger.{hpp,cpp}           thread-safe file logger with timestamps
     GamePaths.{hpp,cpp}        discovers game/, plugins/, scripts/, scripts/config/
     FileSystem.{hpp,cpp}       recursive file scanning, text read/write, paths
+    SafePatch.{hpp,cpp}        vectored exception handler / native crash guard
+    NativeHook.{hpp,cpp}       function hooks via MinHook (Lua `memory.hook`)
   game/
     IFrameHook.hpp             abstract frame-source interface
     D3D9FrameHook.{hpp,cpp}    D3D9 CreateDevice/EndScene/Reset hooks
@@ -148,7 +153,7 @@ See `examples/hello.lua`, `examples/game_api.lua`, `examples/scm.lua`, `examples
 
 Metadata: `script_name`, `script_author`, `script_authors`, `script_version`, `script_version_number`, `script_description`, `script_dependencies`, `script_moonloader`, `script_url`, `script_properties`.
 
-Core: `print(...)`, `wait(ms)`, `thisScript()`, `reloadScripts()`, `addEventHandler(event, fn)`, `getTickCount()`, `isKeyDown(vk)`, `isPlayerPlaying()`, `getPlayerPos()`, `getPlayerPed()`.
+Core: `print(...)`, `wait(ms)`, `thisScript()`, `reloadScripts()`, `addEventHandler(event, fn)`, `getTickCount()`, `isKeyDown(vk)`, `isKeyPressed(vk)`, `isMouseButtonDown(btn)`, `isMouseButtonPressed(btn)`, `getMousePos()`, `setMousePos(x, y)`, `setCursorVisible(bool)`, `isCursorVisible()`, `isPlayerPlaying()`, `getPlayerPos()`, `getPlayerPed()`.
 
 LuaJIT: standard `jit`, `bit`, `ffi` modules are loaded and ready; `require("ffi")` works for calling Win32/game functions and defining structs.
 
@@ -157,7 +162,9 @@ Libraries:
 - `script.load(file)`, `script.find(name)`, `script.list()`, `script.get(id)`, `script.this`
 - `lua_thread.create(fn, ...)` (thread object has `status()` and `terminate()`)
 - `inicfg.load([defaultTable], [file])`, `inicfg.save(table, [file])` — files live in `scripts/config/`
-- `memory.read(address, size)`, `memory.write(address, value, size, [unprotect])`, typed `getint8/16/32`, `setint8/16/32`, `getfloat`, `setfloat`
+- `memory.read(address, size)`, `memory.write(address, value, size, [unprotect])`, `getint8/16/32/64`, `setint8/16/32/64`, `getpointer/setpointer`, `getfloat/setfloat`, `getdouble/setdouble`, `readString/writeString`, `readBytes/writeBytes`, `valid`
+- `memory.base([module])`, `memory.module([module])`, `memory.scan(pattern, [start], [end], [limit])`, `memory.find(pattern, [start], [end])`, `memory.protect(addr, size, prot)`, `memory.alloc(size)`, `memory.free(addr)`, `memory.call(addr, ...)`
+- `memory.hook(addr, fn)` (MinHook, up to 64 hooks), `memory.unhook(id)`, `memory.unhookAll()`, `memory.callOriginal(id, ...)`, `memory.hookEnabled(id, bool)`, `memory.hookStats(id)` (callback: integer/pointer args up to 6; `nil` → call original, number → override result; no SCM in callback; skipped when Lua lock is busy)
 - `game.isPlayerPlaying()`, `game.getPlayerPos()`, `game.getPlayerPed()`, `game.print(...)`
 - MoonLoader-style game API (see the feature list above for all player/char/car functions)
 - All SCM commands globally and in `scm.*` (e.g. `create_car(...)`, `scm.wait(...)`).
@@ -207,13 +214,13 @@ The console has four tabs:
 - **Scripts** — loaded scripts table (ID, name, status, file) with Pause / Resume / Reload / Unload / Edit / Delete buttons, plus a recursive list of script files with Edit, Load / Reload and Delete, filter fields, Reload all and a New Script dialog. Double-click a script or file to open it in the editor.
 - **Editor** — built-in Lua editor for files under `scripts/` with multiple file tabs, line numbers, Lua syntax highlighting, current-line/error-line highlighting, indent guides, matching brackets and `end` highlighting, autosave drafts with recovery, and a monospace font. Toolbar: **Save** (disabled when saved, Ctrl+S), **Save & Reload** (Ctrl+Enter, validates Lua syntax before saving/reloading), **Reload from disk** and **Close** (both confirm when there are unsaved changes). Editing supports auto-indent, Tab/Shift+Tab block indent, Ctrl+/ comment toggle, auto-pairing brackets/quotes, deep undo/redo (Ctrl+Z/Ctrl+Y), Ctrl+wheel zoom and horizontal scrolling for long lines. Navigation: Find (Ctrl+F), Find & Replace (Ctrl+H), Go to line (Ctrl+G), Ln/Col in the status bar, and MoonLoader API autocomplete on typing or Ctrl+Space. Syntax errors show a red gutter marker, highlighted line and a diagnostic panel with the line number; closing the console with F1 while dirty asks to save/discard.
 - When the Lua lock is busy (a script/AI is waiting on SCM calls), the console still opens and renders every frame in view-only mode without freezing; interactivity returns as soon as the lock is free.
-- **Live Edit** — controls the AI Bridge: start / stop / restart the local HTTP server, copy its URL, see running state, port, total request count and a live table of recent AI requests. It also has a **Listen microphone (live)** checkbox: enables 16 kHz mono microphone capture with a live level meter; audio is available to AI via `GET /api/mic/latest.wav?seconds=10` and transcripts can be delivered with `POST /api/voice` to Lua `onVoiceCommand(text)` handlers.
+- **Live Edit** — controls the AI Bridge: start / stop / restart the local HTTP server, copy its URL, see running state, port, total request count and a live table of recent AI requests. At the top of the tab there is a **Write to AI by text...** field + **Send** button (messages go to the connected AI via `POST /api/assistant/text`). It also has a **Listen microphone (live)** checkbox: enables 16 kHz mono microphone capture with a live level meter; audio is available to AI via `GET /api/mic/latest.wav?seconds=10` and transcripts can be delivered with `POST /api/voice` to Lua `onVoiceCommand(text)` handlers.
 
 ### Console commands
 
 Type `help` in the console or `help <command>` for details. Categories:
 
-- **General:** `help` (alias `?`), `commands [filter]`, `clear` (`cls`), `echo <text...>`, `close`, `version`, `status`, `tab <console|scripts|editor>`, `fps`
+- **General:** `help` (alias `?`), `commands [filter]`, `clear` (`cls`), `echo <text...>`, `close`, `version`, `status`, `tab <console|scripts|editor|live>`, `fps`
 - **Scripts:** `script` (`scripts`) with subcommands `list`, `info <name|id>`, `load <file>`, `reload [name|id|all]`, `unload <name|id>`, `pause <name|id>`, `resume <name|id>`, `edit [file|name]`, `files [filter]`, `new <file>`, `dir`, `save`, `delete <file>`; top-level `reload`, `unload`, `pause`, `resume`
 - **Editor:** `edit [file|name]`, `cat <file>`
 - **Debug:** `player` (ped address, script handle + coordinates), `mem` (`memory`) with `read`, `write`, `i8`, `i16`, `i32`, `u32`, `f32`, `f64`; `scm` (runtime/script space status); `lua <code>` (persistent LuaJIT evaluator, `lua =1+2` returns a value, `print` goes to console output); `log` (`tail [n]`, `path`, `clear`)
@@ -278,11 +285,13 @@ Together the microphone and speaker endpoints give a connected AI a full voice c
 - `start_new_script`, `call` and `call_not` operate on SCM bytecode labels inside the script space; use `scm.script_space()` or labels from `main.scm` as targets. All 1314 VCS SCM commands are exposed and encode their operands natively.
 - `onExitScript` / `onQuitGame` callbacks should not yield via `wait()`, since the script state is being torn down. Other event callbacks and `main()` can use `wait()`.
 - `getPlayerPos()` / `getPlayerPed()` return available data only during actual gameplay (in the main menu the player ped may not exist yet).
-- ImGui is rendered as an overlay in `EndScene`; mouse and keyboard messages are consumed only while an ImGui window wants capture. The game's own input still works otherwise.
+- ImGui is rendered as an overlay in `EndScene`; script HUD and the console are rendered in separate passes (HUD cached/replayed while the Lua lock is busy, console always live). Mouse and keyboard messages are consumed only while an ImGui window wants capture; the game's own input works otherwise.
+- `memory.hook` callbacks are synchronous, use integer/pointer x64 ABI (up to 6 args), cannot call SCM/game API, and are skipped if the Lua lock is busy (`skipped` in `memory.hookStats`).
 - Runtime script errors are logged to `scripts/moonloader.log` and do not terminate the game.
 
 ## Third-party
 
 - LuaJIT 2.1 (MIT license) is vendored in `third_party/luajit/`.
 - Dear ImGui 1.92 (MIT license) is vendored in `third_party/imgui/`.
+- MinHook (BSD 2-Clause license) is vendored in `third_party/minhook/`.
 - Loader headers in `include/` come from the `include` branch of the gtavcs20-plugin-loader submodule (only that folder is checked out; API v3).
