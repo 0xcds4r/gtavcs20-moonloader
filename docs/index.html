@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VCS20 MoonLoader</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: radial-gradient(circle at 20% 20%, #2a1745 0%, #120d1f 45%, #0a0712 100%);
+      color: #f4efff;
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    main { width: min(680px, 92vw); padding: 48px 32px; text-align: center; }
+    h1 { margin: 0 0 12px; font-size: clamp(2rem, 5vw, 3rem); letter-spacing: -0.03em; }
+    p { margin: 0 auto 28px; max-width: 52ch; color: #cabfe0; line-height: 1.55; }
+    nav { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+    a {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 22px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.07);
+      color: #fff;
+      text-decoration: none;
+      font-weight: 600;
+      transition: 0.15s ease;
+    }
+    a:hover { background: rgba(180, 120, 255, 0.24); border-color: rgba(210, 170, 255, 0.55); transform: translateY(-1px); }
+    small { display: block; margin-top: 30px; color: #8d82a6; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>VCS20 MoonLoader</h1>
+    <p>MoonLoader-style Lua scripting plugin for GTA Vice City Stories 20th Anniversary Edition. Choose your language:</p>
+    <nav>
+      <a href="en/">English</a>
+      <a href="ru/">Русский</a>
+    </nav>
+    <small>LuaJIT · SCM · ImGui · built-in F1 console &amp; editor</small>
+  </main>
+</body>
+</html>
