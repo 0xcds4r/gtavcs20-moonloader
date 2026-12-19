@@ -11,12 +11,12 @@
       margin: 0;
       min-height: 100vh;
       display: grid;
-      place-items: center;
+      place-items: start center;
       background: radial-gradient(circle at 20% 20%, #2a1745 0%, #120d1f 45%, #0a0712 100%);
       color: #f4efff;
       font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
     }
-    main { width: min(680px, 92vw); padding: 48px 32px; text-align: center; }
+    main { width: min(1180px, 94vw); padding: 48px 24px; text-align: center; }
     h1 { margin: 0 0 12px; font-size: clamp(2rem, 5vw, 3rem); letter-spacing: -0.03em; }
     p { margin: 0 auto 28px; max-width: 52ch; color: #cabfe0; line-height: 1.55; }
     nav { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
@@ -35,6 +35,12 @@
     }
     a:hover { background: rgba(180, 120, 255, 0.24); border-color: rgba(210, 170, 255, 0.55); transform: translateY(-1px); }
     small { display: block; margin-top: 30px; color: #8d82a6; }
+    .gallery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 42px; text-align: left; }
+    .shot { display: block; border-radius: 12px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.05); transition: 0.15s ease; }
+    .shot:hover { border-color: rgba(210, 170, 255, 0.55); transform: translateY(-2px); box-shadow: 0 14px 40px rgba(0, 0, 0, 0.4); }
+    .shot img { display: block; width: 100%; height: auto; }
+    .shot span { display: block; padding: 10px 14px; color: #d9cff0; font-size: 0.92rem; font-weight: 600; }
+    @media (max-width: 720px) { .gallery { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
@@ -46,6 +52,12 @@
       <a href="ru/">Русский</a>
       <a href="scm/">SCM Commands</a>
     </nav>
+    <div class="gallery">
+      <a class="shot" href="screenshots/console.png"><img src="screenshots/console.png" alt="MoonLoader Console (F1)"><span>Console (F1)</span></a>
+      <a class="shot" href="screenshots/scripts.png"><img src="screenshots/scripts.png" alt="Scripts manager"><span>Scripts</span></a>
+      <a class="shot" href="screenshots/editor.png"><img src="screenshots/editor.png" alt="Lua Editor"><span>Lua Editor</span></a>
+      <a class="shot" href="screenshots/liveedit.png"><img src="screenshots/liveedit.png" alt="Live Edit / AI Bridge"><span>Live Edit / AI Bridge</span></a>
+    </div>
     <small>LuaJIT · SCM · ImGui · built-in F1 console &amp; editor</small>
   </main>
 </body>
