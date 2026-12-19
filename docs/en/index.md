@@ -95,7 +95,7 @@ end, 1, 2)
 
 A thread object exposes `status()` and `terminate()`.
 
-## Game API (without SA-MP)
+## Game API
 
 Available globally and through the `game`, `player`, `char` and `car` tables.
 

@@ -27,7 +27,7 @@ Lua-скрипты автоматически загружаются из `<game
 - INI-конфиги `inicfg.load` / `inicfg.save` в `<game>/scripts/config/`.
 - `memory.read` / `memory.write` и типизированные `getint8/16/32`, `setint8/16/32`, `getfloat`, `setfloat`.
 - `isKeyDown(vk)`, `getTickCount()`.
-- MoonLoader-style игровое API (без SA-MP): таблицы `game`, `player`, `char`, `car` и глобальные алиасы:
+- MoonLoader-style игровое API: таблицы `game`, `player`, `char`, `car` и глобальные алиасы:
   - Игрок: `isPlayerPlaying`, `getPlayerPos`/`setPlayerPos`, `getPlayerCoordinates`/`setPlayerCoordinates`, `getPlayerPed`/`getPlayerPointer`, `getPlayerChar`/`getPlayerHandle`, `getPlayerHealth`/`setPlayerHealth`, `getPlayerArmour`, `getPlayerHeading`/`setPlayerHeading`, `getPlayerCar`, `isPlayerOnFoot`, `isPlayerInAnyCar`, `isPlayerDead`, `isPlayerAlive`, `getPlayerMoney`/`setPlayerMoney`/`addPlayerMoney`
   - Персонажи: `getCharPos`/`setCharPos`, `getCharCoordinates`/`setCharCoordinates`, `getCharHealth`/`setCharHealth`, `getCharArmour`, `getCharHeading`/`setCharHeading`, `getCharCar`, `isCharOnFoot`, `isCharInAnyCar`, `isCharDead`, `isCharStillAlive`
   - Машины: `getCarPos`/`setCarPos`, `getCarCoordinates`/`setCarCoordinates`, `getCarHealth`/`setCarHealth`, `getCarHeading`/`setCarHeading`, `getCarModel`, `getCarSpeed`, `deleteCar`, `markCarAsNoLongerNeeded`

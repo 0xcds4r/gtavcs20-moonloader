@@ -27,7 +27,7 @@ The `include/` directory is a git submodule pointing to the `include` branch of 
 - `inicfg.load` / `inicfg.save` INI configs stored in `<game>/scripts/config/`.
 - `memory.read` / `memory.write` and typed `getint8/16/32`, `setint8/16/32`, `getfloat`, `setfloat`.
 - `isKeyDown(vk)`, `getTickCount()`.
-- MoonLoader-style game API (without SA-MP): namespaces `game`, `player`, `char`, `car` and global aliases:
+- MoonLoader-style game API: namespaces `game`, `player`, `char`, `car` and global aliases:
   - Player: `isPlayerPlaying`, `getPlayerPos`/`setPlayerPos`, `getPlayerCoordinates`/`setPlayerCoordinates`, `getPlayerPed`/`getPlayerPointer`, `getPlayerChar`/`getPlayerHandle`, `getPlayerHealth`/`setPlayerHealth`, `getPlayerArmour`, `getPlayerHeading`/`setPlayerHeading`, `getPlayerCar`, `isPlayerOnFoot`, `isPlayerInAnyCar`, `isPlayerDead`, `isPlayerAlive`, `getPlayerMoney`/`setPlayerMoney`/`addPlayerMoney`
   - Characters: `getCharPos`/`setCharPos`, `getCharCoordinates`/`setCharCoordinates`, `getCharHealth`/`setCharHealth`, `getCharArmour`, `getCharHeading`/`setCharHeading`, `getCharCar`, `isCharOnFoot`, `isCharInAnyCar`, `isCharDead`, `isCharStillAlive`
   - Cars: `getCarPos`/`setCarPos`, `getCarCoordinates`/`setCarCoordinates`, `getCarHealth`/`setCarHealth`, `getCarHeading`/`setCarHeading`, `getCarModel`, `getCarSpeed`, `deleteCar`, `markCarAsNoLongerNeeded`

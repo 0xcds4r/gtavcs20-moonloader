@@ -1,4 +1,4 @@
--- Example: MoonLoader-style game API (without SA-MP).
+-- Example: MoonLoader-style game API.
 script_name("Game API Example")
 script_author("0xcds4r")
 
