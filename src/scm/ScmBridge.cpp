@@ -48,6 +48,7 @@ uint32_t g_slotDoneOffset[VCS_SCRIPT_CALL_SLOTS] = {};
 volatile LONG g_slotFault[VCS_SCRIPT_CALL_SLOTS] = {};
 volatile LONG g_slotFaultCode[VCS_SCRIPT_CALL_SLOTS] = {};
 std::atomic<DWORD> g_scmThreadId{0};
+const char* g_slotCommandName[VCS_SCRIPT_CALL_SLOTS] = {};
 
 int __fastcall SafeProcessCommand(VCSScript* script)
 {
@@ -69,7 +70,9 @@ int __fastcall SafeProcessCommand(VCSScript* script)
                 InterlockedExchange(&g_slotFault[slot], 1);
                 script->current_ip = base + static_cast<uint32_t>(slot) * VCS_SCRIPT_CALL_SLOT_SIZE +
                                      g_slotDoneOffset[slot];
-                SafePatch::Report("SCM command script");
+                std::string context = "SCM command ";
+                context += (g_slotCommandName[slot] ? g_slotCommandName[slot] : "unknown");
+                SafePatch::Report(context);
                 return 0;
             }
             return result;
@@ -509,6 +512,7 @@ int ScmBridge::LuaDispatch(lua_State* state)
     slot->var_count = 0;
     std::memset(slot->vars, 0, sizeof(slot->vars));
     std::memset(slot->out_ptrs, 0, sizeof(slot->out_ptrs));
+    g_slotCommandName[slotId] = info->name;
 
     std::unique_ptr<uint32_t[]> outputValues;
     if (outputCount > 0) {
@@ -617,8 +621,16 @@ int ScmBridge::LuaDispatch(lua_State* state)
                 p = vcs_script_put_imm32(p, end, bits);
                 if (!p) ok = false;
             } else if (arg == 'i') {
-                uint32_t bits = ReadIntegerBits(state, inputIndex++, type);
-                p = vcs_script_put_imm32(p, end, bits);
+                int luaIndex = inputIndex++;
+                if (info->opcode == 0x013c && i == 3) {
+                    double ev = luaL_checknumber(state, luaIndex);
+                    if (!std::isfinite(ev) || ev < 3.0 || ev > 11.0) ev = 4.0;
+                    uint32_t bits = static_cast<uint32_t>(static_cast<int32_t>(ev));
+                    p = vcs_script_put_imm32(p, end, bits);
+                } else {
+                    uint32_t bits = ReadIntegerBits(state, luaIndex, type);
+                    p = vcs_script_put_imm32(p, end, bits);
+                }
                 if (!p) ok = false;
             } else if (arg == 'f') {
                 float value = static_cast<float>(luaL_checknumber(state, inputIndex++));
@@ -783,6 +795,7 @@ bool ScmBridge::Invoke(const char* name, const std::vector<ScmInput>& inputs,
     slot->var_count = 0;
     std::memset(slot->vars, 0, sizeof(slot->vars));
     std::memset(slot->out_ptrs, 0, sizeof(slot->out_ptrs));
+    g_slotCommandName[slotId] = info->name;
 
     uint32_t ip = VCS_SCRIPT_CALL_BASE + static_cast<uint32_t>(slotId) * VCS_SCRIPT_CALL_SLOT_SIZE;
     if (ip + VCS_SCRIPT_CALL_SLOT_SIZE > vcs_script_space_size()) {
