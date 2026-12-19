@@ -14,6 +14,7 @@ extern "C" {
 #include <windows.h>
 
 #include <cmath>
+#include <atomic>
 #include <cstdio>
 #include <cstring>
 #include <memory>
@@ -44,9 +45,11 @@ VCS_ProcessOneCommandFn g_originalProcessCmd = nullptr;
 uint32_t g_slotDoneOffset[VCS_SCRIPT_CALL_SLOTS] = {};
 volatile LONG g_slotFault[VCS_SCRIPT_CALL_SLOTS] = {};
 volatile LONG g_slotFaultCode[VCS_SCRIPT_CALL_SLOTS] = {};
+std::atomic<DWORD> g_scmThreadId{0};
 
 int __fastcall SafeProcessCommand(VCSScript* script)
 {
+    g_scmThreadId.store(GetCurrentThreadId(), std::memory_order_relaxed);
     if (!script || !g_originalProcessCmd) return -1;
     VCSScriptRuntime* rt = vcs_script_rt();
     uint32_t ip = script->current_ip;
@@ -443,6 +446,10 @@ int ScmBridge::LuaDispatch(lua_State* state)
     if (!rt || rt->initialized != 1 || !rt->start_new || !rt->scm_block_addr) {
         return luaL_error(state, "%s: SCM script runtime is not initialized", info->name);
     }
+    DWORD scmThread = g_scmThreadId.load(std::memory_order_relaxed);
+    if (scmThread != 0 && GetCurrentThreadId() == scmThread) {
+        return luaL_error(state, "%s: cannot be called from the game/render thread (e.g. inside imgui.on_draw); poll in main()/lua_thread and cache the result", info->name);
+    }
 
     int slotId = AcquireCallSlot(rt);
     if (slotId < 0) {
@@ -708,6 +715,12 @@ bool ScmBridge::Invoke(const char* name, const std::vector<ScmInput>& inputs,
     int outputCount = 0;
     for (int i = 0; i < argCount; ++i) if ((info->outputMask >> i) & 1) ++outputCount;
 
+    DWORD scmThread = g_scmThreadId.load(std::memory_order_relaxed);
+    if (scmThread != 0 && GetCurrentThreadId() == scmThread) {
+        return fail(std::string(name) +
+                    ": cannot be called from the game/render thread (e.g. inside imgui.on_draw); "
+                    "poll in main()/lua_thread and cache the result");
+    }
     VCSScriptRuntime* rt = vcs_script_rt();
     if (!rt || rt->initialized != 1 || !rt->start_new || !rt->scm_block_addr) {
         return fail(std::string(name) + ": SCM script runtime is not initialized");
