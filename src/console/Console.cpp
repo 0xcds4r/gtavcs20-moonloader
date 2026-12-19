@@ -577,6 +577,28 @@ void DrawCloseIcon(ImDrawList* dl, ImVec2 center, float size, ImU32 color)
     dl->AddLine(ImVec2(center.x + h, center.y - h), ImVec2(center.x - h, center.y + h), color, 1.6f);
 }
 
+void DrawFullscreenIcon(ImDrawList* dl, ImVec2 center, float size, ImU32 color, bool fullscreen)
+{
+    if (!fullscreen) {
+        float e = size * 0.34f;
+        float l = size * 0.24f;
+        const float sx[2] = { -1.0f, 1.0f };
+        const float sy[2] = { -1.0f, 1.0f };
+        for (float x : sx) {
+            for (float y : sy) {
+                ImVec2 p(center.x + x * e, center.y + y * e);
+                dl->AddLine(p, ImVec2(p.x - x * l, p.y), color, 1.6f);
+                dl->AddLine(p, ImVec2(p.x, p.y - y * l), color, 1.6f);
+            }
+        }
+    } else {
+        dl->AddRect(ImVec2(center.x - 7.0f, center.y - 4.0f),
+                    ImVec2(center.x + 3.0f, center.y + 6.0f), color, 1.5f, 0, 1.5f);
+        dl->AddRect(ImVec2(center.x - 3.0f, center.y - 6.0f),
+                    ImVec2(center.x + 7.0f, center.y + 4.0f), color, 1.5f, 0, 1.5f);
+    }
+}
+
 void DrawNavIcon(ImDrawList* dl, int icon, ImVec2 center, float size, ImU32 color)
 {
     float s = size / 24.0f;
@@ -664,15 +686,16 @@ void Console::RenderWindow()
     backdrop->AddRectFilled(viewPos, ImVec2(viewPos.x + viewSize.x, viewPos.y + viewSize.y),
                             IM_COL32(4, 7, 12, 140));
 
-    float width = std::min(std::max(viewSize.x * 0.94f, 760.0f), 1120.0f);
-    float height = std::min(std::max(viewSize.y * 0.90f, 480.0f), 720.0f);
+    float width = fullscreen_ ? viewSize.x : std::min(std::max(viewSize.x * 0.94f, 760.0f), 1120.0f);
+    float height = fullscreen_ ? viewSize.y : std::min(std::max(viewSize.y * 0.90f, 480.0f), 720.0f);
     ImVec2 center(viewPos.x + viewSize.x * 0.5f, viewPos.y + viewSize.y * 0.5f);
     ImGui::SetNextWindowSize(ImVec2(width, height), ImGuiCond_Always);
-    ImGui::SetNextWindowPos(center, ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+    if (fullscreen_) ImGui::SetNextWindowPos(viewPos, ImGuiCond_Always, ImVec2(0.0f, 0.0f));
+    else ImGui::SetNextWindowPos(center, ImGuiCond_Always, ImVec2(0.5f, 0.5f));
 
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 16.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, fullscreen_ ? 0.0f : 16.0f);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 1.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, fullscreen_ ? 0.0f : 1.0f);
     ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 8.0f);
     ImGui::PushStyleVar(ImGuiStyleVar_PopupRounding, 14.0f);
     ImGui::PushStyleVar(ImGuiStyleVar_ScrollbarRounding, 6.0f);
@@ -732,6 +755,21 @@ void Console::RenderWindow()
 
         float rightEdge = winPos.x + winSize.x - 12.0f;
         ImVec2 closePos(rightEdge - 28.0f, centerY - 14.0f);
+        ImVec2 fullscreenPos(closePos.x - 6.0f - 28.0f, centerY - 14.0f);
+
+        ImGui::SetCursorScreenPos(fullscreenPos);
+        ImGui::InvisibleButton("##console_fullscreen", ImVec2(28.0f, 28.0f));
+        bool fullscreenHovered = ImGui::IsItemHovered();
+        if (fullscreenHovered) {
+            dl->AddRectFilled(fullscreenPos,
+                              ImVec2(fullscreenPos.x + 28.0f, fullscreenPos.y + 28.0f),
+                              U32(kColRaise), 8.0f);
+        }
+        DrawFullscreenIcon(dl, ImVec2(fullscreenPos.x + 14.0f, fullscreenPos.y + 14.0f), 16.0f,
+                           U32(fullscreenHovered ? kColText : kColDim), fullscreen_);
+        if (ImGui::IsItemClicked()) fullscreen_ = !fullscreen_;
+        if (fullscreenHovered) ImGui::SetTooltip(fullscreen_ ? "Exit fullscreen" : "Fullscreen");
+
         ImGui::SetCursorScreenPos(closePos);
         ImGui::InvisibleButton("##console_close", ImVec2(28.0f, 28.0f));
         bool closeHovered = ImGui::IsItemHovered();
@@ -741,10 +779,11 @@ void Console::RenderWindow()
         DrawCloseIcon(dl, ImVec2(closePos.x + 14.0f, closePos.y + 14.0f), 12.0f,
                       U32(closeHovered ? kColText : kColDim));
         if (ImGui::IsItemClicked()) RequestCloseConsole();
+        if (closeHovered) ImGui::SetTooltip("Close");
 
         float f1Width = KbdWidth("F1");
         float f1Height = ImGui::CalcTextSize("F1").y + 4.0f;
-        ImVec2 f1Pos(rightEdge - 28.0f - 10.0f - f1Width, centerY - f1Height * 0.5f);
+        ImVec2 f1Pos(fullscreenPos.x - 10.0f - f1Width, centerY - f1Height * 0.5f);
         DrawKbdAt(dl, f1Pos, "F1");
     }
     ImGui::EndChild();
