@@ -131,6 +131,8 @@ bool GetPlayerHandle(ScriptEngine* engine, uint32_t& handle)
 bool GetVehicleOfChar(uint32_t handle, uint32_t& vehicle)
 {
     if (!ScmBridge::IsAvailable()) return false;
+    bool inCar = false;
+    if (!CallCondition("is_char_in_any_car", handle, inCar) || !inCar) return false;
     std::vector<ScmInput> inputs = { ScmInput::MakeInt(handle) };
     std::vector<uint32_t> outputs;
     std::string error;
