@@ -19,6 +19,10 @@ function main()
 
     check("game state", game.getState() == game.state.PLAYING_GAME and game.isGameLoaded() and
         not game.isMenuActive(), tostring(game.getState()))
+    check("game load status", type(game.getLoadStatus) == "function" and
+        game.getLoadStatus() == "scheduled" and type(game.cancelLoadSave) == "function",
+        tostring(game.getLoadStatus()))
+    check("game loadSave validation", game.loadSave(-1) == false and game.loadSave(32) == false)
     check("input table", type(input) == "table" and type(input.keyState) == "function" and
         type(input.mouseButtonState) == "function")
     check("isKeyReleased global", type(isKeyReleased) == "function" and type(isKeyUp) == "function")

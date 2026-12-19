@@ -202,3 +202,7 @@ end
 - VCS offsets in `common::GameOffsets`: GameState RVA 0x25499C4, FrontEndManager RVA 0x19B5EF0 (+0x44 menuActive, +0x45 wantToRestart, +0x48 wantToLoad, +0x78 gameNotLoaded), NoMovies RVA 0x1B513D3, MovieSkipFlag RVA 0x2549FE0.
 - Auto-load script: `examples/autoload.lua` v1.2 (uses game.skipIntro; calls checkSlot 0x880A40, doSettings 0x6032A0, sets wantToRestart/wantToLoad on rsFRONTENDIDLE hook 0x69A7C0).
 - Smoke test script: `tests/api_smoke.lua` (can be copied into game scripts temporarily; waits for `isPlayerPlaying()`/`game.isGameLoaded()`/`getPlayerChar()`).
+
+- `GameActions` (`src/game/GameActions.*`): async `game.loadSave(slot)` queue processed on game logic thread through internal MinHook on rsFRONTENDIDLE RVA 0x69A7C0; calls CheckSlot RVA 0x880A40 + DoSettings RVA 0x6032A0 then writes wantToRestart/wantToLoad. Status via `game.getLoadStatus()`, cancel via `game.cancelLoadSave()`. Do NOT call DoSettingsBeforeStartingAGame from D3D9 EndScene/render hook (stack overflow) - must be game logic thread.
+- `examples/autoload.lua` v1.3 now just calls `game.skipIntro()` + `game.loadSave(0)` and waits for `game.isGameLoaded()`.
+- tests/api_smoke.lua updated with load status/validation checks; all pass in-game (09:57 test).

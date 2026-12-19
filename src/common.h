@@ -66,6 +66,9 @@ struct GameOffsets {
     static constexpr uintptr_t GameNotLoaded = FrontEndManager + 0x78;
     static constexpr uintptr_t NoMovies = 0x1B513D3;       // gbNoMovies
     static constexpr uintptr_t MovieSkipFlag = 0x2549FE0;  // skip movie wait states
+    static constexpr uint32_t CheckSlotRva = 0x880A40;     // CheckSlotDataValid(slot)
+    static constexpr uint32_t DoSettingsRva = 0x6032A0;    // DoSettingsBeforeStartingAGame(this)
+    static constexpr uint32_t FrontendIdleRva = 0x69A7C0;  // rsFRONTENDIDLE handler (game logic thread)
 };
 
 enum class GameState : int32_t {

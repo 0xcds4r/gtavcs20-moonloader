@@ -148,6 +148,14 @@ Available globally and through the `game`, `player`, `char` and `car` tables.
 
 `game.state`: `STARTUP=0`, `INIT_LOGO_MPEG=1`, `LOGO_MPEG=2`, `INIT_INTRO_MPEG=3`, `INTRO_MPEG=4`, `INIT_ONCE=5`, `INIT_FRONTEND=6`, `FRONTEND=7`, `INIT_PLAYING_GAME=8`, `PLAYING_GAME=9`. `game.isGameLoaded()` means state `PLAYING_GAME`, `m_bGameNotLoaded == false` and the player is available. `game.skipIntro()` sets `gbNoMovies` and the movie-wait skip flag; call it as early as possible (e.g. from script `main()` during load).
 
+### Loading a save from a script
+
+- `game.loadSave(slot) -> bool` — queue loading a slot (0 = `GTAVCSsf1.b`); the request is executed on the game thread in the main menu (via an `rsFRONTENDIDLE` hook) using the same sequence as the Load Game menu action: slot validation, `DoSettingsBeforeStartingAGame`, `m_bWantToRestart`, `m_bWantToLoad`. If called during startup/gameplay, it stays pending until the main menu appears. A second request before completion returns `false`.
+- `game.getLoadStatus() -> "idle" | "pending" | "scheduled" | "no_valid_save" | "failed"`.
+- `game.cancelLoadSave()` — cancel a pending request.
+
+See `examples/autoload.lua` (skips intro movies via `game.skipIntro()` and loads slot 0 via `game.loadSave(0)`).
+
 ### HUD and blips
 
 - `hud.setVisible(bool)`, `hud.setRadarVisible(bool)`;

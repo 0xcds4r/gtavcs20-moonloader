@@ -149,6 +149,14 @@ end, 1, 2)
 
 `game.state`: `STARTUP=0`, `INIT_LOGO_MPEG=1`, `LOGO_MPEG=2`, `INIT_INTRO_MPEG=3`, `INTRO_MPEG=4`, `INIT_ONCE=5`, `INIT_FRONTEND=6`, `FRONTEND=7`, `INIT_PLAYING_GAME=8`, `PLAYING_GAME=9`. `game.isGameLoaded()` — состояние `PLAYING_GAME`, `m_bGameNotLoaded == false` и игрок доступен. `game.skipIntro()` выставляет `gbNoMovies` и флаг пропуска ожидания видео (вызывать как можно раньше, например из `main()` при загрузке скрипта).
 
+### Загрузка сохранения из скрипта
+
+- `game.loadSave(slot) -> bool` — поставить в очередь загрузку слота (0 = `GTAVCSsf1.b`); запрос выполняется на игровом потоке в главном меню (через хук `rsFRONTENDIDLE`) той же последовательностью, что и пункт Load Game: проверка слота, `DoSettingsBeforeStartingAGame`, `m_bWantToRestart`, `m_bWantToLoad`. Если идёт загрузка/игра, запрос остаётся в очереди до появления главного меню. Повторный запрос до выполнения вернёт `false`.
+- `game.getLoadStatus() -> "idle" | "pending" | "scheduled" | "no_valid_save" | "failed"`.
+- `game.cancelLoadSave()` — отменить ожидающий запрос.
+
+Пример: `examples/autoload.lua` (пропускает вступления через `game.skipIntro()` и загружает первый слот через `game.loadSave(0)`).
+
 ### HUD и блипы
 
 - `hud.setVisible(bool)` — показать/скрыть HUD (`display_hud`);

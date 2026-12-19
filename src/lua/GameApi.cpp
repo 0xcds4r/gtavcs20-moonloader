@@ -390,6 +390,30 @@ int LuaAddExplosion(lua_State* state)
     return 1;
 }
 
+int LuaLoadSave(lua_State* state)
+{
+    ScriptEngine* engine = UpvalueEngine(state);
+    int slot = static_cast<int>(luaL_checkinteger(state, 1));
+    bool accepted = engine && engine->Actions().RequestLoadSave(slot);
+    lua_pushboolean(state, accepted ? 1 : 0);
+    return 1;
+}
+
+int LuaCancelLoadSave(lua_State* state)
+{
+    ScriptEngine* engine = UpvalueEngine(state);
+    if (engine) engine->Actions().CancelLoadSave();
+    return 0;
+}
+
+int LuaGetLoadStatus(lua_State* state)
+{
+    ScriptEngine* engine = UpvalueEngine(state);
+    const char* status = engine ? GameActions::StatusName(engine->Actions().GetLoadStatus()) : "unknown";
+    lua_pushstring(state, status);
+    return 1;
+}
+
 int LuaGetGameState(lua_State* state)
 {
     ScriptEngine* engine = UpvalueEngine(state);
@@ -1288,6 +1312,9 @@ void GameApi::Bind(lua_State* state, LuaScript& script)
     RegisterField(state, gameTable, "isLoaded", &LuaIsGameLoaded, engine);
     RegisterField(state, gameTable, "isMenuActive", &LuaIsMenuActive, engine);
     RegisterField(state, gameTable, "skipIntro", &LuaSkipIntro, engine);
+    RegisterField(state, gameTable, "loadSave", &LuaLoadSave, engine);
+    RegisterField(state, gameTable, "cancelLoadSave", &LuaCancelLoadSave, engine);
+    RegisterField(state, gameTable, "getLoadStatus", &LuaGetLoadStatus, engine);
     RegisterField(state, gameTable, "getTimeOfDay", &LuaGetTimeOfDay, engine);
     RegisterField(state, gameTable, "isModelLoaded", &LuaIsModelLoaded, engine);
     RegisterField(state, gameTable, "markModelAsNoLongerNeeded", &LuaMarkModelAsNoLongerNeeded, engine);

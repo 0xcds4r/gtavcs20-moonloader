@@ -53,6 +53,8 @@ ScriptEngine::ExecutionContextGuard::~ExecutionContextGuard()
 bool ScriptEngine::Initialize(uintptr_t gameBase)
 {
     gameBase_ = gameBase;
+    actions_ = std::make_unique<GameActions>(game_);
+    actions_->Initialize(gameBase);
     logger_.Info(std::string("Lua runtime: ") + LUAJIT_VERSION + " (JIT + FFI enabled)");
     initialized_ = true;
     return true;
@@ -166,6 +168,7 @@ void ScriptEngine::Shutdown(bool quitGame)
 {
     if (!started_) return;
     started_ = false;
+    if (actions_) actions_->Shutdown();
     stopWorker_.store(true);
     if (frameEvent_) SetEvent(frameEvent_);
     if (workerThread_) {
