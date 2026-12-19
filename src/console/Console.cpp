@@ -725,7 +725,7 @@ void Console::RenderWindow()
     ImGui::PopStyleColor();
 
     ImGui::SameLine(0.0f, 0.0f);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(16.0f, 18.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(24.0f, 18.0f));
     ImGui::PushStyleColor(ImGuiCol_ChildBg, Col(kColPane, 0.0f));
     ImGui::PushStyleVar(ImGuiStyleVar_ChildBorderSize, 0.0f);
     if (ImGui::BeginChild("##console_main", ImVec2(0.0f, bodyHeight), ImGuiChildFlags_None,
@@ -775,7 +775,7 @@ void Console::RenderConsoleTab()
 
     float buttonsWidth = ButtonTextWidth("Clear") + 8.0f + ButtonTextWidth("Copy output") +
                          8.0f + ButtonTextWidth("Help");
-    float targetX = ImGui::GetWindowWidth() - 16.0f - buttonsWidth;
+    float targetX = ImGui::GetWindowWidth() - 24.0f - buttonsWidth;
     ImGui::SameLine(std::max(ImGui::GetCursorPosX(), targetX));
     if (AccentButton("Clear")) Clear();
     ImGui::SameLine();
@@ -1299,7 +1299,7 @@ void Console::RenderScriptsTab()
     std::snprintf(counter, sizeof(counter), "%d loaded  \xC2\xB7  %d files",
                   static_cast<int>(engine_.GetScripts().size()), static_cast<int>(files_.size()));
     float counterWidth = ImGui::CalcTextSize(counter).x;
-    ImGui::SameLine(std::max(ImGui::GetCursorPosX(), ImGui::GetWindowWidth() - 16.0f - counterWidth));
+    ImGui::SameLine(std::max(ImGui::GetCursorPosX(), ImGui::GetWindowWidth() - 24.0f - counterWidth));
     ImGui::AlignTextToFramePadding();
     ImGui::TextDisabled("%s", counter);
     ImGui::PopStyleVar();
@@ -1685,7 +1685,7 @@ void Console::RenderEditorTab()
 
     float buttonsWidth = ButtonTextWidth("Save") + 8.0f + ButtonTextWidth("Save & Reload") + 8.0f +
                          ButtonTextWidth("Reload from disk") + 8.0f + ButtonTextWidth("Close");
-    float targetX = ImGui::GetWindowWidth() - 16.0f - buttonsWidth;
+    float targetX = ImGui::GetWindowWidth() - 24.0f - buttonsWidth;
     ImGui::SameLine(std::max(ImGui::GetCursorPosX(), targetX));
     if (AccentButton("Save", true)) SaveEditor(false);
     ImGui::SameLine();
