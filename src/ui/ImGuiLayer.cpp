@@ -317,6 +317,8 @@ void AddInputCharFromWin32(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam
         io.AddInputCharacter(static_cast<unsigned int>(ch));
 }
 
+} // namespace
+
 LRESULT CALLBACK ImGuiLayer::HookedWndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
 {
     ImGuiLayer* layer = active_;
