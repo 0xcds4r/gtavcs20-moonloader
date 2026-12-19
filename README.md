@@ -2,7 +2,9 @@
 
 A C++ MoonLoader-style Lua scripting plugin for **GTA Vice City Stories 20th Anniversary Edition** (PC, x64), built on top of the [gtavcs20-plugin-loader](https://github.com/0xcds4r/gtavcs20-plugin-loader) API v3.
 
-Lua scripts are loaded automatically from the game's `scripts/` directory and can run coroutine-based game loops with `wait()`, metadata directives, script events, config files and basic memory/player helpers.
+Lua scripts are loaded automatically from the game's `scripts/` directory and can run coroutine-based game loops with `wait()`, metadata directives, script events, config files, basic memory/player helpers and all VCS SCM script commands.
+
+The `include/` directory is a symlink to `loader/include` from the [gtavcs20-plugin-loader](https://github.com/0xcds4r/gtavcs20-plugin-loader) submodule, so plugin headers always come from the loader repository (initialize submodules when cloning).
 
 ## Features
 
@@ -60,6 +62,11 @@ Design principles used:
 Requirements: `x86_64-w64-mingw32-g++`, `x86_64-w64-mingw32-gcc`, `make`.
 
 ```sh
+git clone --recursive https://github.com/0xcds4r/gtavcs20-moonloader.git
+cd gtavcs20-moonloader
+# or, in an existing clone:
+git submodule update --init --recursive
+
 make -j8
 make install GAME_DIR=/path/to/GTAVCS20
 ```
@@ -121,4 +128,4 @@ Player status check: `isPlayerPlaying()` / `getPlayerPos()` return available dat
 ## Third-party
 
 - Lua 5.1.5 (MIT license) is vendored in `third_party/lua/`.
-- Loader headers in `include/` come from gtavcs20-plugin-loader API v3.
+- Loader headers in `include/` are linked to `loader/include` from the gtavcs20-plugin-loader submodule (API v3).
