@@ -175,7 +175,7 @@ ImGui functions (except `on_draw`, `clear_draw`, `is_ready`) may only be called 
 
 ## Built-in Console (F1)
 
-Press **F1** at any time (in the main menu or during gameplay) to open or close the MoonLoader Console. While open, keyboard and mouse input is captured by the console; closing it returns input to the game.
+Press **F1** at any time (in the main menu or during gameplay) to open or close the MoonLoader Console. While open, keyboard and mouse input is captured by the console; DirectInput, mouse recentering and cursor clipping calls from the game are neutralized so the software cursor moves freely, and closing the console returns input to the game.
 
 The console has three tabs:
 

@@ -18,13 +18,14 @@ IMGUI_SOURCES := \
 	$(IMGUI_DIR)/backends/imgui_impl_win32.cpp
 IMGUI_OBJS := $(patsubst $(IMGUI_DIR)/%.cpp,$(BUILD_DIR)/imgui/%.o,$(IMGUI_SOURCES))
 
-CXXFLAGS := -std=c++17 -O2 -Wall -Wextra -Iinclude -Isrc -I$(LUAJIT_DIR)/src \
+CXXFLAGS := -std=c++17 -O2 -Wall -Wextra -MMD -MP -Iinclude -Isrc -I$(LUAJIT_DIR)/src \
 	-I$(IMGUI_DIR) -I$(IMGUI_DIR)/backends -DIMGUI_IMPL_WIN32_DISABLE_GAMEPAD
 LDFLAGS := -shared -Wl,--kill-at -static
 LDLIBS := -ld3d9 -lgdi32 -luser32 -limm32 -ldwmapi
 
-CPP_SOURCES := $(wildcard src/*.cpp src/core/*.cpp src/game/*.cpp src/lua/*.cpp src/scm/*.cpp src/ui/*.cpp src/console/*.cpp)
+CPP_SOURCES := $(wildcard src/*.cpp src/core/*.cpp src/game/*.cpp src/lua/*.cpp src/scm/*.cpp src/ui/*.cpp src/console/*.cpp src/input/*.cpp)
 CPP_OBJS := $(patsubst src/%.cpp,$(BUILD_DIR)/%.o,$(CPP_SOURCES))
+DEPS := $(CPP_OBJS:.o=.d) $(IMGUI_OBJS:.o=.d)
 
 all: moonloader.dll
 
@@ -51,5 +52,7 @@ install: all
 
 clean:
 	rm -rf $(BUILD_DIR) moonloader.dll
+
+-include $(DEPS)
 
 .PHONY: all install clean FORCE

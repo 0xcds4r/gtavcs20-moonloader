@@ -1,5 +1,7 @@
 #include "ImGuiLayer.hpp"
 
+#include "input/InputHook.hpp"
+
 #include "imgui.h"
 #include "backends/imgui_impl_dx9.h"
 #include "backends/imgui_impl_win32.h"
@@ -126,7 +128,9 @@ bool ImGuiLayer::IsAvailable()
 
 void ImGuiLayer::SetOverlayCapture(bool capture)
 {
+    if (overlayCapture_ == capture) return;
     overlayCapture_ = capture;
+    InputHook::SetOverlayCapture(capture);
 }
 
 LRESULT CALLBACK ImGuiLayer::HookedWndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)

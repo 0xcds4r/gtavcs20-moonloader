@@ -2,6 +2,7 @@
 
 #include "vcsplugin.h"
 #include "game/D3D9FrameHook.hpp"
+#include "input/InputHook.hpp"
 #include "scm/ScmBridge.hpp"
 
 #include <windows.h>
@@ -36,6 +37,11 @@ int MoonLoaderPlugin::Initialize(const VCSPLUGIN_Context* context, const void* p
         logger_.Warning("SCM scripting runtime was not initialized; SCM command bindings will be unavailable");
     } else {
         logger_.Info("SCM scripting runtime is ready");
+    }
+    if (!InputHook::Install(context->base)) {
+        logger_.Warning("input hooks were not fully installed; console mouse capture may be limited");
+    } else {
+        logger_.Info("Console input hooks installed");
     }
 
     imgui_ = std::make_unique<ImGuiLayer>(logger_);
