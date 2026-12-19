@@ -102,7 +102,7 @@ end
 - `../docs/scm/index.html` — поисковик по всем 1314 SCM-командам (opcode/name/args/types/output mask/condition).
 - `../src/scm/ScmCommands.inc` — машинные дескрипторы всех 1314 SCM-команд (opcode, output mask, name, args, types, is_condition).
 - `../src/scm/ScmMetadata.inc` — Sanny-метаданные: краткое описание и именованные входные/выходные параметры каждой команды.
-- `../examples/*.lua` — готовые примеры: `hello.lua`, `game_api.lua`, `scm.lua`, `imgui.lua`, `ffi.lua`, `voice_commands.lua`.
+- `../examples/*.lua` — готовые примеры: `hello.lua`, `game_api.lua`, `scm.lua`, `imgui.lua`, `ffi.lua`.
 - `../src/lua/GameApi.cpp`, `src/lua/LuaBinder.cpp` — исходники реализаций Lua API (если нужно точное поведение).
 - `../src/ai/AiBridge.cpp` — исходник HTTP-моста (эндпоинты и их точные ответы).
 

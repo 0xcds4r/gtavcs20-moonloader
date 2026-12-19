@@ -70,7 +70,7 @@ function main()
 end
 ```
 
-Примеры лежат в `examples/`: `hello.lua`, `game_api.lua`, `scm.lua`, `imgui.lua`, `ffi.lua`, `voice_commands.lua`, `input_demo.lua`, `memory_demo.lua`, `vice_sandbox.lua`, `libraries_demo.lua`.
+Примеры лежат в `examples/`: `hello.lua`, `game_api.lua`, `scm.lua`, `imgui.lua`, `ffi.lua`, `input_demo.lua`, `memory_demo.lua`, `vice_sandbox.lua`, `libraries_demo.lua`.
 
 ## Структура скрипта
 
