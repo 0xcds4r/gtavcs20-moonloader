@@ -38,6 +38,7 @@ enum class ConsoleLevel {
 struct ConsoleEntry {
     uint64_t seq = 0;
     ConsoleLevel level = ConsoleLevel::Output;
+    std::string timestamp;
     std::string text;
 };
 
@@ -136,6 +137,8 @@ private:
 
     bool open_ = false;
     bool prevF1Down_ = false;
+    int consoleFilter_ = 0;
+    bool inputActive_ = false;
     int activeTab_ = 0;
     int previousTab_ = -1;
     int tabRequest_ = -1;
