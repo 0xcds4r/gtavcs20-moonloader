@@ -115,7 +115,10 @@ void ScriptEngine::NotifyFrame()
 void ScriptEngine::RenderImGui()
 {
     if (!imgui_ || !imgui_->IsReady()) return;
-    if (!TryEnterCriticalSection(&luaLock_)) return;
+    if (!TryEnterCriticalSection(&luaLock_)) {
+        imgui_->RenderLastFrame();
+        return;
+    }
     imgui_->RenderFrame([this]() {
         std::vector<LuaScript*> snapshot;
         snapshot.reserve(scripts_.size());

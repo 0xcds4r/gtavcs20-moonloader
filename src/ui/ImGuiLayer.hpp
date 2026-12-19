@@ -22,6 +22,7 @@ public:
     void OnDevicePreReset();
     void OnDevicePostReset();
     void RenderFrame(const std::function<void()>& drawCallback);
+    void RenderLastFrame();
     bool IsReady() const { return ready_; }
 
     static bool IsInFrame();

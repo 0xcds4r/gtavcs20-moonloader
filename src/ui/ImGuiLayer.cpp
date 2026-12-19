@@ -100,6 +100,13 @@ void ImGuiLayer::OnDevicePostReset()
     if (ready_) ImGui_ImplDX9_CreateDeviceObjects();
 }
 
+void ImGuiLayer::RenderLastFrame()
+{
+    if (!ready_ || !device_) return;
+    if (ImDrawData* drawData = ImGui::GetDrawData())
+        ImGui_ImplDX9_RenderDrawData(drawData);
+}
+
 void ImGuiLayer::RenderFrame(const std::function<void()>& drawCallback)
 {
     if (!ready_ || !device_) return;
