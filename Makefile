@@ -48,7 +48,8 @@ moonloader.dll: $(LUAJIT_LIB) $(IMGUI_OBJS) $(CPP_OBJS)
 
 install: all
 	@mkdir -p "$(GAME_DIR)/plugins" "$(GAME_DIR)/scripts"
-	cp moonloader.dll "$(GAME_DIR)/plugins/moonloader.dll"
+	cp moonloader.dll "$(GAME_DIR)/plugins/.moonloader.dll.tmp"
+	mv -f "$(GAME_DIR)/plugins/.moonloader.dll.tmp" "$(GAME_DIR)/plugins/moonloader.dll"
 
 clean:
 	rm -rf $(BUILD_DIR) moonloader.dll
