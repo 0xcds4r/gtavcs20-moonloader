@@ -1551,12 +1551,10 @@ void CodeEditor::Render(ImVec2 size)
             bool isError = hasError_ && errorLine_ == line + 1;
             char numBuf[16];
             std::snprintf(numBuf, sizeof(numBuf), "%d", line + 1);
-            float gutterFont = fs * 0.86f;
-            ImVec2 numSize = font->CalcTextSizeA(gutterFont, FLT_MAX, 0.0f, numBuf);
+            ImVec2 numSize = font->CalcTextSizeA(fs, FLT_MAX, 0.0f, numBuf);
             ImU32 numColor = isError ? U32(kColRed) : (isCurrent ? U32(kColText) : U32(kColDim));
-            dl->AddText(font, gutterFont,
-                        ImVec2(fixedLeft + gutterWidth - 10.0f - numSize.x,
-                               lineY + (lineHeight - numSize.y) * 0.5f),
+            dl->AddText(font, fs,
+                        ImVec2(fixedLeft + gutterWidth - 10.0f - numSize.x, lineY),
                         numColor, numBuf);
             if (isError) {
                 dl->AddCircleFilled(ImVec2(fixedLeft + 12.0f, lineY + lineHeight * 0.5f), 3.5f, U32(kColRed), 12);
