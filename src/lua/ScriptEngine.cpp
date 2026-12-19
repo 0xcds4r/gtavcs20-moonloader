@@ -133,7 +133,9 @@ void ScriptEngine::RenderImGui()
     if (console_) console_->PollToggleKey();
     if (!TryEnterCriticalSection(&luaLock_)) {
         const bool consoleOpen = console_ && console_->IsOpen();
-        if (consoleOpen || lastFrameConsoleOpen_) {
+        const ULONGLONG now = GetTickCount64();
+        if (lockBusySince_ == 0) lockBusySince_ = now;
+        if ((consoleOpen || lastFrameConsoleOpen_) && now - lockBusySince_ >= 250) {
             imgui_->RenderFrame([this]() {
                 if (console_ && console_->IsOpen()) console_->RenderDisabled();
             });
@@ -143,6 +145,7 @@ void ScriptEngine::RenderImGui()
         lastFrameConsoleOpen_ = consoleOpen;
         return;
     }
+    lockBusySince_ = 0;
     imgui_->RenderFrame([this]() {
         std::vector<LuaScript*> snapshot;
         snapshot.reserve(scripts_.size());

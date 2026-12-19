@@ -109,6 +109,7 @@ private:
     HANDLE workerThread_ = nullptr;
     std::function<void(void*)> afterFrameCallback_;
     bool lastFrameConsoleOpen_ = false;
+    ULONGLONG lockBusySince_ = 0;
     LuaScript* currentScript_ = nullptr;
     LuaThread* currentThread_ = nullptr;
 };
