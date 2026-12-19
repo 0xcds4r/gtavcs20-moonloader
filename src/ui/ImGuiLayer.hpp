@@ -22,11 +22,7 @@ public:
     void OnDeviceCreated(void* device, void* hwnd);
     void OnDevicePreReset();
     void OnDevicePostReset();
-    void RenderFrame(const std::function<void()>& drawCallback);
-    void RenderHudFrame(const std::function<void()>& drawCallback);
-    void ReplayHud();
-    void RenderConsoleFrame(const std::function<void()>& drawCallback);
-    void ClearCapture();
+    void RenderFrame(const std::function<void()>& drawCallback, bool captureHud, bool consoleOpen);
     void RenderLastFrame();
     bool IsReady() const { return ready_; }
 

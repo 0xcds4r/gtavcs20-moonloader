@@ -9,6 +9,7 @@
 #include <d3d9.h>
 
 #include <cstdio>
+#include <cstring>
 
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
@@ -125,7 +126,7 @@ void ImGuiLayer::RenderLastFrame()
         ImGui_ImplDX9_RenderDrawData(drawData);
 }
 
-void ImGuiLayer::RenderFrame(const std::function<void()>& drawCallback)
+void ImGuiLayer::RenderFrame(const std::function<void()>& drawCallback, bool captureHud, bool consoleOpen)
 {
     if (!ready_ || !device_) return;
 
@@ -152,91 +153,38 @@ void ImGuiLayer::RenderFrame(const std::function<void()>& drawCallback)
     if (wantCaptureMouse_) SetCursor(nullptr);
 
     ImGui::Render();
-    ImGui_ImplDX9_RenderDrawData(ImGui::GetDrawData());
-}
+    ImDrawData* current = ImGui::GetDrawData();
 
-void ImGuiLayer::RenderHudFrame(const std::function<void()>& drawCallback)
-{
-    if (!ready_ || !device_) return;
-
-    ImGui_ImplDX9_NewFrame();
-    ImGui_ImplWin32_NewFrame();
-    ImGui::NewFrame();
-
-    renderThreadId_ = GetCurrentThreadId();
-    inFrame_ = true;
-    if (drawCallback) {
-        try {
-            drawCallback();
-        } catch (...) {
-            logger_.Error("ImGui: exception in HUD draw callback");
-        }
-    }
-    inFrame_ = false;
-
-    ImGui::Render();
-    if (hudCache_) {
+    if (captureHud && hudCache_) {
         hudCache_->Clear();
-        ImDrawData* cur = ImGui::GetDrawData();
-        if (cur && cur->Valid) {
-            hudCache_->data.DisplayPos = cur->DisplayPos;
-            hudCache_->data.DisplaySize = cur->DisplaySize;
-            hudCache_->data.FramebufferScale = cur->FramebufferScale;
+        if (current && current->Valid) {
+            hudCache_->data.DisplayPos = current->DisplayPos;
+            hudCache_->data.DisplaySize = current->DisplaySize;
+            hudCache_->data.FramebufferScale = current->FramebufferScale;
             hudCache_->data.Textures = nullptr;
-            for (ImDrawList* list : cur->CmdLists) {
+            for (ImDrawList* list : current->CmdLists) {
                 if (!list || hudCache_->count >= 256) continue;
+                if (consoleOpen) {
+                    const char* owner = list->_OwnerName ? list->_OwnerName : "";
+                    if (std::strstr(owner, "moonloader_console") || std::strstr(owner, "Background"))
+                        continue;
+                }
                 ImDrawList* clone = list->CloneOutput();
                 if (!clone) continue;
                 hudCache_->lists[hudCache_->count++] = clone;
                 hudCache_->data.AddDrawList(clone);
             }
         }
+        if (current) ImGui_ImplDX9_RenderDrawData(current);
+        return;
     }
-    ImGui_ImplDX9_RenderDrawData(ImGui::GetDrawData());
-}
 
-void ImGuiLayer::ReplayHud()
-{
-    if (!ready_ || !device_ || !hudCache_ || hudCache_->count == 0) return;
-    if (hudCache_->data.DisplaySize.x <= 0.0f || hudCache_->data.DisplaySize.y <= 0.0f) return;
-    ImGui_ImplDX9_RenderDrawData(&hudCache_->data);
-}
-
-void ImGuiLayer::RenderConsoleFrame(const std::function<void()>& drawCallback)
-{
-    if (!ready_ || !device_) return;
-
-    ImGui_ImplDX9_NewFrame();
-    ImGui_ImplWin32_NewFrame();
-    ImGui::NewFrame();
-
-    renderThreadId_ = GetCurrentThreadId();
-    inFrame_ = true;
-    if (drawCallback) {
-        try {
-            drawCallback();
-        } catch (...) {
-            logger_.Error("ImGui: exception in console draw callback");
-        }
+    if (hudCache_ && hudCache_->count > 0) {
+        ImGui_ImplDX9_RenderDrawData(&hudCache_->data);
     }
-    inFrame_ = false;
-
-    ImGuiIO& io = ImGui::GetIO();
-    const bool forceCapture = overlayCapture_;
-    wantCaptureMouse_ = io.WantCaptureMouse || forceCapture;
-    wantCaptureKeyboard_ = io.WantCaptureKeyboard || io.WantTextInput || forceCapture;
-    io.MouseDrawCursor = wantCaptureMouse_;
-    if (wantCaptureMouse_) SetCursor(nullptr);
-
-    ImGui::Render();
-    ImGui_ImplDX9_RenderDrawData(ImGui::GetDrawData());
-}
-
-void ImGuiLayer::ClearCapture()
-{
-    SetOverlayCapture(false);
-    wantCaptureMouse_ = false;
-    wantCaptureKeyboard_ = false;
+    if (current && current->Valid) {
+        ImGui_ImplDX9_RenderDrawData(current);
+    }
 }
 
 bool ImGuiLayer::IsInFrame()

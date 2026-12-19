@@ -132,9 +132,10 @@ void ScriptEngine::RenderImGui()
     if (!imgui_ || !imgui_->IsReady()) return;
     if (console_) console_->PollToggleKey();
     const bool consoleOpen = console_ && console_->IsOpen();
+    const bool gotLock = TryEnterCriticalSection(&luaLock_) != 0;
 
-    if (TryEnterCriticalSection(&luaLock_)) {
-        imgui_->RenderHudFrame([this]() {
+    imgui_->RenderFrame([this, gotLock]() {
+        if (gotLock) {
             std::vector<LuaScript*> snapshot;
             snapshot.reserve(scripts_.size());
             for (const auto& script : scripts_) {
@@ -143,19 +144,11 @@ void ScriptEngine::RenderImGui()
             for (LuaScript* script : snapshot) {
                 if (script && !script->IsFinished()) script->RenderImGui();
             }
-        });
-        LeaveCriticalSection(&luaLock_);
-    } else {
-        imgui_->ReplayHud();
-    }
+        }
+        if (console_ && console_->IsOpen()) console_->Render();
+    }, gotLock, consoleOpen);
 
-    if (consoleOpen || lastFrameConsoleOpen_) {
-        imgui_->RenderConsoleFrame([this]() {
-            if (console_ && console_->IsOpen()) console_->Render();
-        });
-    } else {
-        imgui_->ClearCapture();
-    }
+    if (gotLock) LeaveCriticalSection(&luaLock_);
     lastFrameConsoleOpen_ = consoleOpen;
 }
 
