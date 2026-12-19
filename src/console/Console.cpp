@@ -133,15 +133,31 @@ std::string FormatLuaValue(lua_State* state, int index)
 
 } // namespace
 
+namespace {
+
+class ConsoleStateGuard {
+public:
+    explicit ConsoleStateGuard(CRITICAL_SECTION& cs) : cs_(cs) { EnterCriticalSection(&cs_); }
+    ~ConsoleStateGuard() { LeaveCriticalSection(&cs_); }
+    ConsoleStateGuard(const ConsoleStateGuard&) = delete;
+    ConsoleStateGuard& operator=(const ConsoleStateGuard&) = delete;
+private:
+    CRITICAL_SECTION& cs_;
+};
+
+} // namespace
+
 Console::Console(Logger& logger, ScriptEngine& engine, const GamePaths& paths, GameMemory& game)
     : logger_(logger), engine_(engine), paths_(paths), game_(game)
 {
     InitializeCriticalSection(&logLock_);
+    InitializeCriticalSection(&stateLock_);
 }
 
 Console::~Console()
 {
     Shutdown();
+    DeleteCriticalSection(&stateLock_);
     DeleteCriticalSection(&logLock_);
 }
 
@@ -219,6 +235,7 @@ const ConsoleCommandInfo* Console::FindCommand(const std::string& name) const
 
 void Console::Print(const std::string& text, ConsoleLevel level)
 {
+    ConsoleStateGuard stateGuard(stateLock_);
     std::vector<std::string> lines;
     size_t start = 0;
     while (start <= text.size()) {
@@ -257,6 +274,7 @@ void Console::Print(const std::string& text, ConsoleLevel level)
 
 void Console::Clear()
 {
+    ConsoleStateGuard stateGuard(stateLock_);
     EnterCriticalSection(&logLock_);
     entries_.clear();
     LeaveCriticalSection(&logLock_);
@@ -264,6 +282,7 @@ void Console::Clear()
 
 bool Console::Execute(const std::string& line)
 {
+    ConsoleStateGuard stateGuard(stateLock_);
     std::string trimmed = TrimText(line);
     lastRawLine_ = trimmed;
     if (trimmed.empty()) return true;
@@ -296,6 +315,7 @@ bool Console::Execute(const std::string& line)
 
 std::string Console::ExecuteAndCapture(const std::string& line, bool& ok)
 {
+    ConsoleStateGuard stateGuard(stateLock_);
     uint64_t startSeq = 0;
     {
         EnterCriticalSection(&logLock_);
@@ -318,6 +338,7 @@ std::string Console::ExecuteAndCapture(const std::string& line, bool& ok)
 
 void Console::Open()
 {
+    ConsoleStateGuard stateGuard(stateLock_);
     if (open_) return;
     open_ = true;
     focusInput_ = true;
@@ -327,6 +348,7 @@ void Console::Open()
 
 void Console::Close()
 {
+    ConsoleStateGuard stateGuard(stateLock_);
     SaveAllDrafts();
     open_ = false;
     focusInput_ = false;
@@ -334,12 +356,14 @@ void Console::Close()
 
 void Console::Toggle()
 {
+    ConsoleStateGuard stateGuard(stateLock_);
     if (open_) RequestCloseConsole();
     else Open();
 }
 
 void Console::RequestCloseConsole()
 {
+    ConsoleStateGuard stateGuard(stateLock_);
     if (HasDirtyEditors()) {
         confirmAction_ = ConfirmAction::CloseConsole;
         confirmEditorIndex_ = -1;
@@ -351,12 +375,14 @@ void Console::RequestCloseConsole()
 
 bool Console::HasDirtyEditors() const
 {
+    ConsoleStateGuard stateGuard(stateLock_);
     for (const auto& editor : editors_) if (editor && editor->IsDirty()) return true;
     return false;
 }
 
 void Console::SelectTab(int tab)
 {
+    ConsoleStateGuard stateGuard(stateLock_);
     activeTab_ = tab;
     tabRequest_ = tab;
     if (tab == 0) focusInput_ = true;
@@ -372,6 +398,7 @@ void Console::PollToggleKey()
 
 void Console::Render()
 {
+    ConsoleStateGuard stateGuard(stateLock_);
     if (!open_) {
         ImGuiLayer::SetOverlayCapture(false);
         return;
@@ -379,6 +406,13 @@ void Console::Render()
     ImGuiLayer::SetOverlayCapture(true);
     lastFps_ = ImGui::GetIO().Framerate;
     RenderWindow();
+}
+
+void Console::RenderDisabled()
+{
+    renderDisabled_ = true;
+    Render();
+    renderDisabled_ = false;
 }
 
 namespace {
@@ -736,6 +770,11 @@ void Console::RenderWindow()
                  ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoCollapse |
                  ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings |
                  ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+    if (renderDisabled_) {
+        ImGui::PushStyleVar(ImGuiStyleVar_DisabledAlpha, 1.0f);
+        ImGui::PushStyleColor(ImGuiCol_TextDisabled, Col(kColText));
+        ImGui::BeginDisabled(true);
+    }
 
     ImDrawList* dl = ImGui::GetWindowDrawList();
     ImVec2 winPos = ImGui::GetWindowPos();
@@ -900,6 +939,11 @@ void Console::RenderWindow()
     RenderGotoModal();
     RenderConfirmModal();
     RenderStatusBar();
+    if (renderDisabled_) {
+        ImGui::EndDisabled();
+        ImGui::PopStyleColor();
+        ImGui::PopStyleVar();
+    }
 
     ImGui::End();
     PopConsoleTheme();
@@ -1386,6 +1430,7 @@ bool Console::OpenEditorInternal(const std::string& fullPath)
 
 void Console::OpenEditor(const std::string& pathOrQuery)
 {
+    ConsoleStateGuard stateGuard(stateLock_);
     if (pathOrQuery.empty()) {
         SelectTab(2);
         if (editors_.empty()) Print("No file open. Use 'script edit <name>' or pick a file in Scripts.", ConsoleLevel::Warning);
@@ -1460,6 +1505,7 @@ bool Console::SaveEditorObject(CodeEditor& editor, bool reloadScript, bool silen
 
 bool Console::SaveEditor(bool reloadScript, bool silent)
 {
+    ConsoleStateGuard stateGuard(stateLock_);
     CodeEditor* editor = ActiveEditor();
     if (!editor) {
         if (!silent) Print("editor: no file open", ConsoleLevel::Warning);
@@ -2601,6 +2647,7 @@ void Console::RenderStatusBar()
 
 bool Console::EvalLua(const std::string& code)
 {
+    ConsoleStateGuard stateGuard(stateLock_);
     lua_State* state = LuaStateHandle();
     if (!state) {
         Print("Lua evaluator is unavailable", ConsoleLevel::Error);
@@ -2649,6 +2696,7 @@ bool Console::EvalLua(const std::string& code)
 
 std::string Console::EvalLuaAndCapture(const std::string& code, bool& ok)
 {
+    ConsoleStateGuard stateGuard(stateLock_);
     uint64_t startSeq = 0;
     {
         EnterCriticalSection(&logLock_);

@@ -132,7 +132,15 @@ void ScriptEngine::RenderImGui()
     if (!imgui_ || !imgui_->IsReady()) return;
     if (console_) console_->PollToggleKey();
     if (!TryEnterCriticalSection(&luaLock_)) {
-        imgui_->RenderLastFrame();
+        const bool consoleOpen = console_ && console_->IsOpen();
+        if (consoleOpen || lastFrameConsoleOpen_) {
+            imgui_->RenderFrame([this]() {
+                if (console_ && console_->IsOpen()) console_->RenderDisabled();
+            });
+        } else {
+            imgui_->RenderLastFrame();
+        }
+        lastFrameConsoleOpen_ = consoleOpen;
         return;
     }
     imgui_->RenderFrame([this]() {
@@ -146,6 +154,7 @@ void ScriptEngine::RenderImGui()
         }
         if (console_) console_->Render();
     });
+    lastFrameConsoleOpen_ = console_ && console_->IsOpen();
     LeaveCriticalSection(&luaLock_);
 }
 

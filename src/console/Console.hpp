@@ -74,6 +74,7 @@ public:
     void Initialize();
     void Shutdown();
     void Render();
+    void RenderDisabled();
     void PollToggleKey();
 
     void RegisterCommand(const std::string& name, const std::string& usage,
@@ -169,6 +170,8 @@ private:
     char commandInput_[2048] = {};
 
     mutable CRITICAL_SECTION logLock_;
+    mutable CRITICAL_SECTION stateLock_;
+    bool renderDisabled_ = false;
     std::deque<ConsoleEntry> entries_;
     uint64_t nextSeq_ = 1;
     static constexpr size_t kMaxEntries = 5000;
