@@ -114,6 +114,11 @@ int MoonLoaderPlugin::Initialize(const VCSPLUGIN_Context* context, const void* p
     console_ = std::make_unique<Console>(logger_, *engine_, paths_, game_);
     console_->Initialize();
     engine_->SetConsole(console_.get());
+    logger_.SetSink([this](const std::string& level, const std::string& message) {
+        if (!console_) return;
+        ConsoleLevel consoleLevel = level == "ERROR" ? ConsoleLevel::Error : ConsoleLevel::Warning;
+        console_->AppendExternal("[" + level + "] " + message, consoleLevel);
+    });
     engine_->Start();
     ai_ = std::make_unique<AiBridge>(logger_, paths_, game_, *engine_, *console_);
     aiRaw_.store(ai_.get(), std::memory_order_release);

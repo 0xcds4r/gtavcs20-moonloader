@@ -273,6 +273,26 @@ void Console::Print(const std::string& text, ConsoleLevel level)
     else if (level == ConsoleLevel::Warning) logger_.Warning("Console: " + text);
 }
 
+void Console::AppendExternal(const std::string& text, ConsoleLevel level)
+{
+    SYSTEMTIME now{};
+    GetLocalTime(&now);
+    char timestamp[16];
+    std::snprintf(timestamp, sizeof(timestamp), "%02u:%02u:%02u",
+                  static_cast<unsigned>(now.wHour), static_cast<unsigned>(now.wMinute),
+                  static_cast<unsigned>(now.wSecond));
+    EnterCriticalSection(&logLock_);
+    ConsoleEntry entry;
+    entry.seq = nextSeq_++;
+    entry.level = level;
+    entry.timestamp = timestamp;
+    entry.text = text;
+    entries_.push_back(std::move(entry));
+    while (entries_.size() > kMaxEntries) entries_.pop_front();
+    scrollToBottom_ = true;
+    LeaveCriticalSection(&logLock_);
+}
+
 void Console::Clear()
 {
     ConsoleStateGuard stateGuard(stateLock_);

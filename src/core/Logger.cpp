@@ -67,9 +67,21 @@ void Logger::Raw(const std::string& line)
     AppendLocked(line + "\r\n");
 }
 
+void Logger::SetSink(Sink sink)
+{
+    LockGuard lock(lock_);
+    sink_ = std::move(sink);
+}
+
 void Logger::Write(const std::string& level, const std::string& message)
 {
     AppendLocked("[" + Timestamp() + "] [" + level + "] " + message + "\r\n");
+    Sink sink;
+    {
+        LockGuard lock(lock_);
+        sink = sink_;
+    }
+    if (sink && (level == "WARN" || level == "ERROR")) sink(level, message);
 }
 
 void Logger::AppendLocked(const std::string& line)

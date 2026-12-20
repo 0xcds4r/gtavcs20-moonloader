@@ -86,6 +86,7 @@ public:
     std::string ExecuteAndCapture(const std::string& line, bool& ok);
 
     void Print(const std::string& text, ConsoleLevel level = ConsoleLevel::Output);
+    void AppendExternal(const std::string& text, ConsoleLevel level = ConsoleLevel::Output);
     void Clear();
 
     void Open();

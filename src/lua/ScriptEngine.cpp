@@ -628,6 +628,7 @@ std::vector<LuaScript*> ScriptEngine::GetScripts() const
 void ScriptEngine::OnLuaPrint(LuaScript& source, const std::string& message)
 {
     logger_.ScriptPrint(source.Name(), message);
+    if (console_) console_->AppendExternal("[" + source.Name() + "] " + message, ConsoleLevel::Output);
     if (dispatchingMessage_) return;
     dispatchingMessage_ = true;
     BroadcastEvent("onScriptMessage", [&](lua_State* state) {
