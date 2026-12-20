@@ -53,10 +53,10 @@ ScriptEngine::ExecutionContextGuard::~ExecutionContextGuard()
 bool ScriptEngine::Initialize(uintptr_t gameBase)
 {
     gameBase_ = gameBase;
-    actions_ = std::make_unique<GameActions>(game_);
-    actions_->Initialize(gameBase);
     events_ = std::make_unique<GameEvents>(game_);
     events_->Initialize(gameBase);
+    actions_ = std::make_unique<GameActions>(game_, events_.get());
+    actions_->Initialize(gameBase);
     logger_.Info(std::string("Lua runtime: ") + LUAJIT_VERSION + " (JIT + FFI enabled)");
     initialized_ = true;
     return true;

@@ -47,6 +47,11 @@ function main()
     check("input table", type(input) == "table" and type(input.keyState) == "function" and
         type(input.mouseButtonState) == "function")
     check("isKeyReleased global", type(isKeyReleased) == "function" and type(isKeyUp) == "function")
+    check("input compat aliases", type(isKeyJustPressed) == "function" and
+        type(wasKeyPressed) == "function" and type(isKeyJustReleased) == "function" and
+        type(wasKeyReleased) == "function" and type(input.isKeyJustPressed) == "function" and
+        type(input.wasKeyPressed) == "function" and isKeyJustPressed(0x41) == isKeyPressed(0x41) and
+        input.isKeyJustReleased(0x41) == isKeyReleased(0x41))
     check("cursor aliases", type(getCursorPos) == "function" and type(setCursorPos) == "function" and
         type(input.getCursorPos) == "function" and type(input.setCursorPos) == "function")
     check("input extended", type(input.isAnyKeyDown) == "function" and

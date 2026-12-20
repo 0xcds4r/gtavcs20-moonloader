@@ -369,7 +369,7 @@ print("lpeg:", lpeg.match(lpeg.P("48 8B") * lpeg.P(1)^0, "48 8B 05"))
 | `setMousePos(x, y)` / `setCursorPos(x, y)` → `bool` | Переместить курсор в клиентские координаты окна |
 | `setCursorVisible(visible)`, `isCursorVisible()` | Показать/скрыть системный курсор и проверить видимость |
 
-Таблица `input` дублирует эти функции (`input.isKeyDown`, `input.isKeyPressed`, `input.isKeyReleased`, `input.isKeyUp`, `input.keyState(vk) -> down, pressed, released`, `input.isAnyKeyDown()`, `input.getDownKeys()`, `input.isMouseButton*`, `input.mouseButtonState(btn) -> down, pressed, released`, `input.getMousePos/setMousePos` и алиасы `getCursorPos/setCursorPos`, `input.setCursorVisible/isCursorVisible`, `input.isWindowFocused`, `input.getScreenResolution`).
+Алиасы `isKeyJustPressed`/`wasKeyPressed` (то же, что `isKeyPressed`) и `isKeyJustReleased`/`wasKeyReleased` доступны глобально и в `input`. Таблица `input` дублирует эти функции (`input.isKeyDown`, `input.isKeyPressed`, `input.isKeyReleased`, `input.isKeyUp`, `input.keyState(vk) -> down, pressed, released`, `input.isAnyKeyDown()`, `input.getDownKeys()`, `input.isMouseButton*`, `input.mouseButtonState(btn) -> down, pressed, released`, `input.getMousePos/setMousePos` и алиасы `getCursorPos/setCursorPos`, `input.setCursorVisible/isCursorVisible`, `input.isWindowFocused`, `input.getScreenResolution`).
 
 Внутри `imgui.on_draw` также доступен `local io = imgui.get_io()`: `io.mouse_pos {x, y}`, `io.mouse_down {left, right, middle}`, `io.mouse_clicked`, `io.mouse_released`, `io.mouse_wheel`, `io.display_size {w, h}`, `io.delta_time`, `io.want_capture_mouse`, `io.want_capture_keyboard`.
 

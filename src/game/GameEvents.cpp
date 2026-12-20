@@ -86,6 +86,7 @@ bool __fastcall GameEvents::GenericLoadDetour()
         return false;
     }
     if (result && g_activeEvents) {
+        g_activeEvents->loadQueued_.store(false, std::memory_order_release);
         g_activeEvents->pendingLoad_.fetch_add(1, std::memory_order_release);
     }
     return result;
@@ -133,7 +134,12 @@ GameEvents::Event GameEvents::Poll()
     bool loaded = game_.IsGameLoaded();
     if (loaded && !previousLoaded_) {
         int loads = pendingLoad_.exchange(0, std::memory_order_acq_rel);
-        event.type = loads > 0 ? Type::LoadGame : Type::StartNewGame;
+        if (loads > 0) {
+            loadQueued_.store(false, std::memory_order_release);
+            event.type = Type::LoadGame;
+        } else if (!loadQueued_.load(std::memory_order_acquire)) {
+            event.type = Type::StartNewGame;
+        }
     }
     previousLoaded_ = loaded;
     return event;

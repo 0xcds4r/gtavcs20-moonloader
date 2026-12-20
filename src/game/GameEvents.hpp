@@ -29,6 +29,8 @@ public:
     bool Initialize(uintptr_t base);
     void Shutdown();
     Event Poll();
+    void NotifyLoadQueued() { loadQueued_.store(true, std::memory_order_release); }
+    void NotifyLoadFailed() { loadQueued_.store(false, std::memory_order_release); }
 
 private:
     static bool __fastcall GenericLoadDetour();
@@ -44,6 +46,7 @@ private:
     bool previousLoaded_ = false;
     std::atomic<int> pendingLoad_{0};
     std::atomic<int> pendingSaveSlot_{-1};
+    std::atomic<bool> loadQueued_{false};
 };
 
 } // namespace moonloader

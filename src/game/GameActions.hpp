@@ -6,6 +6,7 @@
 namespace moonloader {
 
 class GameMemory;
+class GameEvents;
 
 // Main-thread game actions (asynchronous save loading and saving). Requests are
 // queued from any thread and executed from game-logic-thread idle hooks.
@@ -26,7 +27,7 @@ public:
         Failed = 3,
     };
 
-    explicit GameActions(GameMemory& game);
+    explicit GameActions(GameMemory& game, GameEvents* events = nullptr);
     ~GameActions();
 
     bool Initialize(uintptr_t base);
@@ -48,6 +49,7 @@ private:
     static void __fastcall GameIdleDetour(void* param);
 
     GameMemory& game_;
+    GameEvents* events_ = nullptr;
     uintptr_t base_ = 0;
     std::atomic<int> pendingSlot_{-1};
     std::atomic<int> loadStatus_{static_cast<int>(LoadStatus::Idle)};

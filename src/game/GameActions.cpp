@@ -1,6 +1,7 @@
 #include "GameActions.hpp"
 
 #include "GameMemory.hpp"
+#include "GameEvents.hpp"
 #include "core/SafePatch.hpp"
 #include "common.h"
 
@@ -34,7 +35,7 @@ bool WriteU8(uintptr_t address, uint8_t value)
 
 } // namespace
 
-GameActions::GameActions(GameMemory& game) : game_(game) {}
+GameActions::GameActions(GameMemory& game, GameEvents* events) : game_(game), events_(events) {}
 
 GameActions::~GameActions()
 {
@@ -103,6 +104,7 @@ bool GameActions::RequestLoadSave(int slot)
     if (!pendingSlot_.compare_exchange_strong(expected, slot, std::memory_order_acq_rel))
         return false;
     loadStatus_.store(static_cast<int>(LoadStatus::Pending), std::memory_order_release);
+    if (events_) events_->NotifyLoadQueued();
     return true;
 }
 
@@ -141,7 +143,10 @@ const char* GameActions::SaveStatusName(SaveStatus status)
 void GameActions::CancelLoadSave()
 {
     int slot = pendingSlot_.exchange(-1, std::memory_order_acq_rel);
-    if (slot >= 0) loadStatus_.store(static_cast<int>(LoadStatus::Idle), std::memory_order_release);
+    if (slot >= 0) {
+        loadStatus_.store(static_cast<int>(LoadStatus::Idle), std::memory_order_release);
+        if (events_) events_->NotifyLoadFailed();
+    }
 }
 
 GameActions::LoadStatus GameActions::GetLoadStatus() const
@@ -200,12 +205,14 @@ void GameActions::Tick()
     if (!safe) {
         pendingSlot_.store(-1, std::memory_order_release);
         loadStatus_.store(static_cast<int>(LoadStatus::Failed), std::memory_order_release);
+        if (events_) events_->NotifyLoadFailed();
         SafePatch::Report("GameActions::CheckSlot");
         return;
     }
     if (!valid) {
         pendingSlot_.store(-1, std::memory_order_release);
         loadStatus_.store(static_cast<int>(LoadStatus::NoValidSave), std::memory_order_release);
+        if (events_) events_->NotifyLoadFailed();
         return;
     }
 
@@ -215,6 +222,7 @@ void GameActions::Tick()
     if (!settingsOk) {
         pendingSlot_.store(-1, std::memory_order_release);
         loadStatus_.store(static_cast<int>(LoadStatus::Failed), std::memory_order_release);
+        if (events_) events_->NotifyLoadFailed();
         return;
     }
 

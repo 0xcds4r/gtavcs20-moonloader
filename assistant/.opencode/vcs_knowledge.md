@@ -228,3 +228,6 @@ end
 - inicfg writer hardened: shared WriteIniScalar handles bool/number/string, skips tables/functions/userdata instead of streaming NULL; quotes strings with leading/trailing spaces so they roundtrip. Smoke test covers roundtrip with fields and unsupported values (80 checks, errors=0).
 
 - memory.scan/find now read memory in 4 MB chunks with plen-1 overlap (and across contiguous readable regions) instead of allocating entire VirtualQuery regions; test scans a 5 MB buffer across the 4 MB boundary (81 checks, errors=0).
+
+- Added key edge aliases isKeyJustPressed/wasKeyPressed/isKeyJustReleased/wasKeyReleased (globals + input table).
+- Observed onStartNewGame firing as a false positive during game.loadSave: game briefly reports loaded before GenericLoad. GameEvents::NotifyLoadQueued/NotifyLoadFailed called from GameActions; loadQueued_ suppresses the pre-load StartNewGame transition and GenericLoad clears it; onLoadGame still fires. Verified with 2 consecutive runs (1/0 lifecycle, 82 checks, errors=0).

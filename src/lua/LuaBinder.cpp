@@ -318,7 +318,11 @@ void LuaBinder::Bind(ScriptEngine& engine, LuaScript& script)
     RegisterGlobal(state, "removeEventHandler", &LuaBinder::RemoveEventHandler, script);
     RegisterGlobal(state, "isKeyDown", &LuaBinder::IsKeyDown, script);
     RegisterGlobal(state, "isKeyPressed", &LuaBinder::IsKeyPressed, script);
+    RegisterGlobal(state, "isKeyJustPressed", &LuaBinder::IsKeyPressed, script);
+    RegisterGlobal(state, "wasKeyPressed", &LuaBinder::IsKeyPressed, script);
     RegisterGlobal(state, "isKeyReleased", &LuaBinder::IsKeyReleased, script);
+    RegisterGlobal(state, "isKeyJustReleased", &LuaBinder::IsKeyReleased, script);
+    RegisterGlobal(state, "wasKeyReleased", &LuaBinder::IsKeyReleased, script);
     RegisterGlobal(state, "isKeyUp", &LuaBinder::IsKeyUp, script);
     RegisterGlobal(state, "isWindowFocused", &LuaBinder::IsWindowFocused, script);
     RegisterGlobal(state, "setGameInputBlocked", &LuaBinder::SetGameInputBlocked, script);
@@ -529,7 +533,11 @@ void LuaBinder::RegisterInputLibrary(lua_State* state, LuaScript& script)
     int table = lua_gettop(state);
     RegisterTableFunction(state, table, "isKeyDown", &LuaBinder::IsKeyDown, script);
     RegisterTableFunction(state, table, "isKeyPressed", &LuaBinder::IsKeyPressed, script);
+    RegisterTableFunction(state, table, "isKeyJustPressed", &LuaBinder::IsKeyPressed, script);
+    RegisterTableFunction(state, table, "wasKeyPressed", &LuaBinder::IsKeyPressed, script);
     RegisterTableFunction(state, table, "isKeyReleased", &LuaBinder::IsKeyReleased, script);
+    RegisterTableFunction(state, table, "isKeyJustReleased", &LuaBinder::IsKeyReleased, script);
+    RegisterTableFunction(state, table, "wasKeyReleased", &LuaBinder::IsKeyReleased, script);
     RegisterTableFunction(state, table, "isKeyUp", &LuaBinder::IsKeyUp, script);
     RegisterTableFunction(state, table, "keyState", &LuaBinder::KeyState, script);
     RegisterTableFunction(state, table, "isAnyKeyDown", &LuaBinder::IsAnyKeyDown, script);
