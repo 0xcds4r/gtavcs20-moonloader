@@ -295,3 +295,5 @@ end
 - Fixed ScriptEngine::Tick losing reload requests from Lua: the loop consumed reloadRequested_ with exchange(false) then broke, so the final deferred RequestReload never happened. Now reloadDuringTick local flag triggers RequestReload() for next frame. Verified with temp script calling reloadScripts() from onSystemInitialized -> "Reloading scripts" / second onSystemInitialized / "Scripts reloaded: 8". Smoke tests pass (106 checks; AI bridge pass).
 
 - Added tests/reload_smoke.sh: writes temp script that calls reloadScripts() from onSystemInitialized using a marker file, confirms ReLOAD_SMOKE_RELOADED, "Reloading scripts" and "Scripts reloaded" logs, cleans up script/marker/game process. Passes (RELOAD_SMOKE_DONE).
+
+- Clean rebuild (make clean && make) passes with no warnings in src/; smoke test adds window/cursor/camera state checks (107 checks, errors=0); reload and AI bridge smokes pass.

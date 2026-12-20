@@ -76,6 +76,10 @@ function main()
     check("input extended", type(input.isAnyKeyDown) == "function" and
         type(input.getDownKeys) == "function" and type(input.isAnyKeyDown()) == "boolean" and
         type(input.getDownKeys()) == "table")
+    check("window/cursor/camera state", type(isWindowFocused()) == "boolean" and
+        input.isWindowFocused() == isWindowFocused() and
+        type(isCursorVisible()) == "boolean" and type(input.isCursorVisible()) == "boolean" and
+        type(camera.is_free()) == "boolean" and camera.is_free() == false)
     local down, pressed, released = input.keyState(0x41)
     check("keyState types", type(down) == "boolean" and type(pressed) == "boolean" and
         type(released) == "boolean")
