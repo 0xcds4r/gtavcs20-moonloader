@@ -397,6 +397,7 @@ local addr = memory.find("48 8B 05 ?? ?? ?? ??", base, base + 0x100000)
 local hits = memory.scan("48 8B 05 ?? ?? ?? ??", base, base + msize, 16)
 ```
 
+- Шаблоны `memory.find`/`memory.scan` поддерживают `??`/`?`/`*` (любой байт) и полубайтовые маски `4?` / `?4` (например, `48 4?` — байт `0x40..0x4F`); пробелы и запятые между байтами необязательны.
 - `memory.protect(address, size, protection) -> ok, oldProtect`: строка `"rwx"`, `"rw"`, `"rx"`, `"r"`, `"x"`, `"noaccess"` или числовой `PAGE_*`;
 - `memory.alloc(size) -> address` (VirtualAlloc RWX) и `memory.free(address)`;
 - `memory.call(address, a1..a6) -> result` — вызывает функцию с целочисленными/указательными аргументами (до 6, Windows x64 integer ABI), возвращает `rax` числом; для float/double-аргументов и структур используйте FFI;

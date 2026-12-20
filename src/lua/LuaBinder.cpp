@@ -1394,43 +1394,68 @@ bool GetModuleRange(const char* name, uintptr_t& base, size_t& size)
     return true;
 }
 
-bool ParsePattern(const char* text, std::vector<int>& out)
+struct PatternByte {
+    uint8_t value = 0;
+    uint8_t mask = 0;
+};
+
+bool ParsePattern(const char* text, std::vector<PatternByte>& out)
 {
     out.clear();
     if (!text) return false;
+    auto hex = [](char c) -> int {
+        if (c >= '0' && c <= '9') return c - '0';
+        if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+        if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+        return -1;
+    };
+    auto isSeparator = [](char c) {
+        return c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == ',';
+    };
+    auto isWildcard = [](char c) { return c == '?' || c == '*'; };
     const char* p = text;
     while (*p) {
-        while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n' || *p == ',') ++p;
+        while (*p && isSeparator(*p)) ++p;
         if (!*p) break;
-        if (*p == '?' || *p == '*') {
-            out.push_back(-1);
-            while (*p == '?' || *p == '*') ++p;
+        const char* token = p;
+        while (*p && !isSeparator(*p)) ++p;
+        size_t length = static_cast<size_t>(p - token);
+        if (length == 0) continue;
+        if (length == 1 && isWildcard(token[0])) {
+            out.push_back(PatternByte{0, 0});
             continue;
         }
-        int hi = 0;
-        auto hex = [](char c) -> int {
-            if (c >= '0' && c <= '9') return c - '0';
-            if (c >= 'a' && c <= 'f') return c - 'a' + 10;
-            if (c >= 'A' && c <= 'F') return c - 'A' + 10;
-            return -1;
-        };
-        hi = hex(*p++);
-        if (hi < 0) return false;
-        if (*p == '?' || *p == '*') {
-            out.push_back(-2); // high nibble only
-            ++p;
-            continue;
+        // Allow both spaced/concatenated byte pairs ("48 8B ?? 4?", "488B??4?")
+        // and nibble wildcards ("4?", "?4").
+        if (length % 2 != 0) return false;
+        for (size_t i = 0; i < length; i += 2) {
+            char hiChar = token[i];
+            char loChar = token[i + 1];
+            bool hiWild = isWildcard(hiChar);
+            bool loWild = isWildcard(loChar);
+            int hi = hiWild ? 0 : hex(hiChar);
+            int lo = loWild ? 0 : hex(loChar);
+            if (hi < 0 || lo < 0) return false;
+            PatternByte byte;
+            if (hiWild && loWild) {
+                byte.mask = 0;
+            } else if (hiWild) {
+                byte.mask = 0x0F;
+                byte.value = static_cast<uint8_t>(lo);
+            } else if (loWild) {
+                byte.mask = 0xF0;
+                byte.value = static_cast<uint8_t>(hi << 4);
+            } else {
+                byte.mask = 0xFF;
+                byte.value = static_cast<uint8_t>((hi << 4) | lo);
+            }
+            out.push_back(byte);
         }
-        int lo2 = hex(*p);
-        if (lo2 < 0) return false;
-        ++p;
-        if (*p && *p != ' ' && *p != '\t' && *p != '\r' && *p != '\n' && *p != ',') return false;
-        out.push_back((hi << 4) | lo2);
     }
     return !out.empty();
 }
 
-std::vector<uintptr_t> ScanPattern(const std::vector<int>& pattern, uintptr_t start, uintptr_t end, size_t limit)
+std::vector<uintptr_t> ScanPattern(const std::vector<PatternByte>& pattern, uintptr_t start, uintptr_t end, size_t limit)
 {
     std::vector<uintptr_t> results;
     if (pattern.empty() || end <= start || limit == 0) return results;
@@ -1461,12 +1486,8 @@ std::vector<uintptr_t> ScanPattern(const std::vector<int>& pattern, uintptr_t st
                     for (size_t i = 0; i + plen <= len && results.size() < limit; ++i) {
                         bool match = true;
                         for (size_t j = 0; j < plen; ++j) {
-                            int v = pattern[j];
-                            if (v >= 0) {
-                                if (buffer[i + j] != static_cast<uint8_t>(v)) { match = false; break; }
-                            } else if (v == -2) {
-                                // not used with parser currently
-                            }
+                            const PatternByte& byte = pattern[j];
+                            if ((buffer[i + j] & byte.mask) != byte.value) { match = false; break; }
                         }
                         if (match) results.push_back(from + i);
                     }
@@ -1611,7 +1632,7 @@ int LuaBinder::MemoryModule(lua_State* state)
 int LuaBinder::MemoryScan(lua_State* state)
 {
     const char* text = luaL_checkstring(state, 1);
-    std::vector<int> pattern;
+    std::vector<PatternByte> pattern;
     if (!ParsePattern(text, pattern)) { lua_pushnil(state); return 1; }
     uintptr_t start = LuaAddress(state, 2);
     uintptr_t end = LuaAddress(state, 3);
@@ -1637,7 +1658,7 @@ int LuaBinder::MemoryScan(lua_State* state)
 int LuaBinder::MemoryFind(lua_State* state)
 {
     const char* text = luaL_checkstring(state, 1);
-    std::vector<int> pattern;
+    std::vector<PatternByte> pattern;
     if (!ParsePattern(text, pattern)) { lua_pushnil(state); return 1; }
     uintptr_t start = LuaAddress(state, 2);
     uintptr_t end = LuaAddress(state, 3);

@@ -370,6 +370,7 @@ local addr = memory.find("48 8B 05 ?? ?? ?? ??", base, base + 0x100000)
 local hits = memory.scan("48 8B 05 ?? ?? ?? ??", base, base + msize, 16)
 ```
 
+- `memory.find`/`memory.scan` patterns support `??`/`?`/`*` (any byte) and nibble masks `4?` / `?4` (e.g. `48 4?` matches bytes `0x40..0x4F`); spaces and commas between bytes are optional.
 - `memory.protect(address, size, protection) -> ok, oldProtect`: string `"rwx"`, `"rw"`, `"rx"`, `"r"`, `"x"`, `"noaccess"`, or a numeric `PAGE_*` value;
 - `memory.alloc(size) -> address` (VirtualAlloc RWX) and `memory.free(address)`;
 - `memory.call(address, a1..a6) -> result` — calls a function with up to 6 integer/pointer arguments (Windows x64 integer ABI) and returns `rax` as a number; use FFI for float/double arguments and structs;
@@ -392,7 +393,7 @@ memory.unhook(id) -- or memory.unhookAll()
 - `memory.unhook(id)`, `memory.unhookAll()`, `memory.callOriginal(id, ...)`, `memory.hookEnabled(id, bool)`, `memory.hookStats(id)` → `{calls, skipped, errors, enabled, active, target}`.
 - The callback is synchronous and runs on the thread that called the hooked function; arguments/return value are integers/pointers (up to 6, x64 integer ABI). **Do not call SCM commands or game API from the callback** (use `memory`, FFI, `print` only) — otherwise a timeout/deadlock is possible. The callback runs only if the Lua lock is free; if it is busy (e.g. a script waits on SCM), the hook skips the callback and calls the original (`skipped` counter). Avoid hooking hot functions unless necessary and keep callbacks light.
 - On an exception inside the callback, `SAFE_PATCH` logs the error and calls the original; Lua errors increment `errors`.
-- These are native function hooks, not high-level game events (`onPedKilled` etc.) — event hooks are not implemented yet.
+- These are native function hooks, not high-level game events (`onPedKilled` etc.). Lifecycle events `onLoadGame`, `onStartNewGame` and `onSaveGame` are implemented separately in `GameEvents`.
 
 ## AI Bridge (HTTP API)
 

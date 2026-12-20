@@ -85,8 +85,20 @@ function main()
     local memOk = memBuf ~= nil and memory.write(memBuf, -1, 4) == true and
         memory.read(memBuf, 4) == 4294967295 and memory.setint32(memBuf, -2) == true and
         memory.getint32(memBuf) == 4294967294
+    local patternOk = false
+    if memBuf then
+        memory.writeBytes(memBuf, string.char(0x48, 0x40, 0x8B, 0xFF))
+        local foundExact = memory.find("48 40 8B", memBuf, memBuf + 4)
+        local foundHi = memory.find("48 4?", memBuf, memBuf + 4)
+        local foundLo = memory.find("?0", memBuf, memBuf + 4)
+        local noMatch = memory.find("48 5?", memBuf, memBuf + 4)
+        local foundConcat = memory.find("4840??", memBuf, memBuf + 4)
+        patternOk = foundExact == memBuf and foundHi == memBuf and foundLo == memBuf + 1 and
+            noMatch == nil and foundConcat == memBuf
+    end
     if memBuf then memory.free(memBuf) end
     check("memory negative writes", memOk)
+    check("memory pattern nibble wildcards", patternOk)
 
     local mx = input.getMousePos()
     check("input.getMousePos", mx == nil or type(mx) == "number")
