@@ -123,6 +123,23 @@ function main()
     local path = package.path or ""
     check("package.path scripts", path:find("scripts", 1, true) ~= nil, path)
 
+    check("object API", type(object) == "table" and type(object.create) == "function" and
+        type(object.delete) == "function" and type(object.getPos) == "function" and
+        type(object.setPos) == "function" and type(object.setVelocity) == "function" and
+        object.exists(0xFFFF) == false)
+
+    local ppx3, ppy3, ppz3 = getPlayerPos()
+    if ppx3 then
+        local pickupHandle = pickup.createMoney(ppx3 + 2.0, ppy3 + 2.0, ppz3, 1)
+        check("pickup.createMoney", pickupHandle ~= nil)
+        if pickupHandle then
+            check("pickup.hasBeenCollected", type(pickup.hasBeenCollected(pickupHandle)) == "boolean")
+            check("pickup.remove", pickup.remove(pickupHandle) == true)
+        end
+    end
+    check("pickup API", type(pickup) == "table" and type(pickup.create) == "function" and
+        type(pickup.createWithAmmo) == "function" and type(pickup.addBlip) == "function")
+
     local queued = game.loadSave(0)
     local pendingStatus = game.getLoadStatus()
     game.cancelLoadSave()

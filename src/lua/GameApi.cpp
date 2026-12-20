@@ -390,6 +390,219 @@ int LuaAddExplosion(lua_State* state)
     return 1;
 }
 
+bool PushHandleOrNil(lua_State* state, const std::vector<uint32_t>& outputs)
+{
+    if (outputs.empty()) { lua_pushnil(state); return false; }
+    lua_pushnumber(state, static_cast<lua_Number>(outputs[0]));
+    return true;
+}
+
+int LuaObjectCreateCommon(lua_State* state, const char* command)
+{
+    int model = static_cast<int>(luaL_checkinteger(state, 1));
+    float x = static_cast<float>(luaL_checknumber(state, 2));
+    float y = static_cast<float>(luaL_checknumber(state, 3));
+    float z = static_cast<float>(luaL_checknumber(state, 4));
+    std::vector<uint32_t> outputs;
+    if (!InvokeOutputs(command, { ScmInput::MakeInt(model), ScmInput::MakeFloat(x),
+        ScmInput::MakeFloat(y), ScmInput::MakeFloat(z) }, outputs)) {
+        lua_pushnil(state);
+        return 1;
+    }
+    PushHandleOrNil(state, outputs);
+    return 1;
+}
+
+int LuaObjectCreate(lua_State* state) { return LuaObjectCreateCommon(state, "create_object"); }
+int LuaObjectCreateNoOffset(lua_State* state) { return LuaObjectCreateCommon(state, "create_object_no_offset"); }
+
+int LuaObjectExists(lua_State* state)
+{
+    uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    bool result = false;
+    bool ok = CallCondition("does_object_exist", handle, result);
+    lua_pushboolean(state, (ok && result) ? 1 : 0);
+    return 1;
+}
+
+int LuaObjectDelete(lua_State* state)
+{
+    uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    lua_pushboolean(state, CallVoid("delete_object", handle) ? 1 : 0);
+    return 1;
+}
+
+int LuaObjectGetPos(lua_State* state)
+{
+    uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    float x = 0, y = 0, z = 0;
+    if (!CallGetCoordinates("get_object_coordinates", handle, x, y, z)) {
+        lua_pushnil(state);
+        return 1;
+    }
+    lua_pushnumber(state, x);
+    lua_pushnumber(state, y);
+    lua_pushnumber(state, z);
+    return 3;
+}
+
+int LuaObjectSetPos(lua_State* state)
+{
+    uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    float x = static_cast<float>(luaL_checknumber(state, 2));
+    float y = static_cast<float>(luaL_checknumber(state, 3));
+    float z = static_cast<float>(luaL_checknumber(state, 4));
+    lua_pushboolean(state, CallSetCoordinates("set_object_coordinates", handle, x, y, z) ? 1 : 0);
+    return 1;
+}
+
+int LuaObjectGetHeading(lua_State* state)
+{
+    uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    float value = 0;
+    if (!CallGetFloat("get_object_heading", handle, value)) { lua_pushnil(state); return 1; }
+    lua_pushnumber(state, value);
+    return 1;
+}
+
+int LuaObjectSetHeading(lua_State* state)
+{
+    uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    float value = static_cast<float>(luaL_checknumber(state, 2));
+    lua_pushboolean(state, CallSetFloat("set_object_heading", handle, value) ? 1 : 0);
+    return 1;
+}
+
+int LuaObjectSetVelocity(lua_State* state, const char* command)
+{
+    uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    float vx = static_cast<float>(luaL_checknumber(state, 2));
+    float vy = static_cast<float>(luaL_checknumber(state, 3));
+    float vz = static_cast<float>(luaL_checknumber(state, 4));
+    bool ok = InvokeBool(command, { ScmInput::MakeInt(handle), ScmInput::MakeFloat(vx),
+        ScmInput::MakeFloat(vy), ScmInput::MakeFloat(vz) });
+    lua_pushboolean(state, ok ? 1 : 0);
+    return 1;
+}
+
+int LuaObjectSetVelocity(lua_State* state) { return LuaObjectSetVelocity(state, "set_object_velocity"); }
+int LuaObjectAddVelocity(lua_State* state) { return LuaObjectSetVelocity(state, "add_to_object_velocity"); }
+
+int LuaObjectSetBool(lua_State* state, const char* command)
+{
+    uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    bool enabled = lua_toboolean(state, 2) != 0;
+    bool ok = InvokeBool(command, { ScmInput::MakeInt(handle), ScmInput::MakeInt(enabled ? 1 : 0) });
+    lua_pushboolean(state, ok ? 1 : 0);
+    return 1;
+}
+
+int LuaObjectSetCollision(lua_State* state) { return LuaObjectSetBool(state, "set_object_collision"); }
+int LuaObjectSetDynamic(lua_State* state) { return LuaObjectSetBool(state, "set_object_dynamic"); }
+int LuaObjectSetDrawLast(lua_State* state) { return LuaObjectSetBool(state, "set_object_draw_last"); }
+
+int LuaObjectMarkNoLongerNeeded(lua_State* state)
+{
+    uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    lua_pushboolean(state, CallVoid("mark_object_as_no_longer_needed", handle) ? 1 : 0);
+    return 1;
+}
+
+int LuaObjectDontRemove(lua_State* state)
+{
+    uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    lua_pushboolean(state, CallVoid("dont_remove_object", handle) ? 1 : 0);
+    return 1;
+}
+
+int LuaObjectIsOnScreen(lua_State* state)
+{
+    uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    bool result = false;
+    bool ok = CallCondition("is_object_on_screen", handle, result);
+    lua_pushboolean(state, (ok && result) ? 1 : 0);
+    return 1;
+}
+
+int LuaPickupCreate(lua_State* state)
+{
+    int model = static_cast<int>(luaL_checkinteger(state, 1));
+    int type = static_cast<int>(luaL_checkinteger(state, 2));
+    float x = static_cast<float>(luaL_checknumber(state, 3));
+    float y = static_cast<float>(luaL_checknumber(state, 4));
+    float z = static_cast<float>(luaL_checknumber(state, 5));
+    std::vector<uint32_t> outputs;
+    if (!InvokeOutputs("create_pickup", { ScmInput::MakeInt(model), ScmInput::MakeInt(type),
+        ScmInput::MakeFloat(x), ScmInput::MakeFloat(y), ScmInput::MakeFloat(z) }, outputs)) {
+        lua_pushnil(state);
+        return 1;
+    }
+    PushHandleOrNil(state, outputs);
+    return 1;
+}
+
+int LuaPickupCreateMoney(lua_State* state)
+{
+    float x = static_cast<float>(luaL_checknumber(state, 1));
+    float y = static_cast<float>(luaL_checknumber(state, 2));
+    float z = static_cast<float>(luaL_checknumber(state, 3));
+    int cash = static_cast<int>(luaL_checkinteger(state, 4));
+    std::vector<uint32_t> outputs;
+    if (!InvokeOutputs("create_money_pickup", { ScmInput::MakeFloat(x), ScmInput::MakeFloat(y),
+        ScmInput::MakeFloat(z), ScmInput::MakeInt(cash) }, outputs)) {
+        lua_pushnil(state);
+        return 1;
+    }
+    PushHandleOrNil(state, outputs);
+    return 1;
+}
+
+int LuaPickupCreateWithAmmo(lua_State* state)
+{
+    int model = static_cast<int>(luaL_checkinteger(state, 1));
+    int type = static_cast<int>(luaL_checkinteger(state, 2));
+    int ammo = static_cast<int>(luaL_checkinteger(state, 3));
+    float x = static_cast<float>(luaL_checknumber(state, 4));
+    float y = static_cast<float>(luaL_checknumber(state, 5));
+    float z = static_cast<float>(luaL_checknumber(state, 6));
+    std::vector<uint32_t> outputs;
+    if (!InvokeOutputs("create_pickup_with_ammo", { ScmInput::MakeInt(model), ScmInput::MakeInt(type),
+        ScmInput::MakeInt(ammo), ScmInput::MakeFloat(x), ScmInput::MakeFloat(y), ScmInput::MakeFloat(z) }, outputs)) {
+        lua_pushnil(state);
+        return 1;
+    }
+    PushHandleOrNil(state, outputs);
+    return 1;
+}
+
+int LuaPickupHasBeenCollected(lua_State* state)
+{
+    uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    bool result = false;
+    bool ok = CallCondition("has_pickup_been_collected", handle, result);
+    lua_pushboolean(state, (ok && result) ? 1 : 0);
+    return 1;
+}
+
+int LuaPickupRemove(lua_State* state)
+{
+    uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    lua_pushboolean(state, CallVoid("remove_pickup", handle) ? 1 : 0);
+    return 1;
+}
+
+int LuaPickupAddBlip(lua_State* state)
+{
+    uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    std::vector<uint32_t> outputs;
+    if (!InvokeOutputs("add_blip_for_pickup", { ScmInput::MakeInt(handle) }, outputs)) {
+        lua_pushnil(state);
+        return 1;
+    }
+    PushHandleOrNil(state, outputs);
+    return 1;
+}
+
 int LuaLoadSave(lua_State* state)
 {
     ScriptEngine* engine = UpvalueEngine(state);
@@ -1306,6 +1519,10 @@ void GameApi::Bind(lua_State* state, LuaScript& script)
     int hudTable = lua_gettop(state);
     lua_newtable(state);
     int blipTable = lua_gettop(state);
+    lua_newtable(state);
+    int objectTable = lua_gettop(state);
+    lua_newtable(state);
+    int pickupTable = lua_gettop(state);
 
     auto bind = [&](const char* name, lua_CFunction function, int namespaceTable) {
         RegisterGlobal(state, name, function, engine);
@@ -1447,6 +1664,40 @@ void GameApi::Bind(lua_State* state, LuaScript& script)
     bind("removeBlip", &LuaRemoveBlip, -1);
     bind("clearAllRadarBlips", &LuaClearAllBlips, -1);
 
+    bind("createObject", &LuaObjectCreate, objectTable);
+    bind("createObjectNoOffset", &LuaObjectCreateNoOffset, objectTable);
+    RegisterField(state, objectTable, "create", &LuaObjectCreate, engine);
+    RegisterField(state, objectTable, "createNoOffset", &LuaObjectCreateNoOffset, engine);
+    RegisterField(state, objectTable, "exists", &LuaObjectExists, engine);
+    RegisterField(state, objectTable, "delete", &LuaObjectDelete, engine);
+    RegisterField(state, objectTable, "getPos", &LuaObjectGetPos, engine);
+    RegisterField(state, objectTable, "getCoordinates", &LuaObjectGetPos, engine);
+    RegisterField(state, objectTable, "setPos", &LuaObjectSetPos, engine);
+    RegisterField(state, objectTable, "setCoordinates", &LuaObjectSetPos, engine);
+    RegisterField(state, objectTable, "getHeading", &LuaObjectGetHeading, engine);
+    RegisterField(state, objectTable, "setHeading", &LuaObjectSetHeading, engine);
+    RegisterField(state, objectTable, "setVelocity", &LuaObjectSetVelocity, engine);
+    RegisterField(state, objectTable, "addVelocity", &LuaObjectAddVelocity, engine);
+    RegisterField(state, objectTable, "setCollision", &LuaObjectSetCollision, engine);
+    RegisterField(state, objectTable, "setDynamic", &LuaObjectSetDynamic, engine);
+    RegisterField(state, objectTable, "setDrawLast", &LuaObjectSetDrawLast, engine);
+    RegisterField(state, objectTable, "markAsNoLongerNeeded", &LuaObjectMarkNoLongerNeeded, engine);
+    RegisterField(state, objectTable, "dontRemove", &LuaObjectDontRemove, engine);
+    RegisterField(state, objectTable, "isOnScreen", &LuaObjectIsOnScreen, engine);
+    bind("deleteObject", &LuaObjectDelete, objectTable);
+    bind("doesObjectExist", &LuaObjectExists, objectTable);
+    bind("getObjectPos", &LuaObjectGetPos, objectTable);
+    bind("setObjectPos", &LuaObjectSetPos, objectTable);
+    bind("getObjectHeading", &LuaObjectGetHeading, objectTable);
+    bind("setObjectHeading", &LuaObjectSetHeading, objectTable);
+
+    RegisterField(state, pickupTable, "create", &LuaPickupCreate, engine);
+    RegisterField(state, pickupTable, "createMoney", &LuaPickupCreateMoney, engine);
+    RegisterField(state, pickupTable, "createWithAmmo", &LuaPickupCreateWithAmmo, engine);
+    RegisterField(state, pickupTable, "hasBeenCollected", &LuaPickupHasBeenCollected, engine);
+    RegisterField(state, pickupTable, "remove", &LuaPickupRemove, engine);
+    RegisterField(state, pickupTable, "addBlip", &LuaPickupAddBlip, engine);
+
     bind("getGameTimer", &LuaGetGameTimer, -1);
     bind("getGroundZ", &LuaGetGroundZ, -1);
 
@@ -1494,6 +1745,10 @@ void GameApi::Bind(lua_State* state, LuaScript& script)
     lua_setglobal(state, "hud");
     lua_pushvalue(state, blipTable);
     lua_setglobal(state, "blip");
+    lua_pushvalue(state, objectTable);
+    lua_setglobal(state, "object");
+    lua_pushvalue(state, pickupTable);
+    lua_setglobal(state, "pickup");
 
     lua_newtable(state);
     int offsetsTable = lua_gettop(state);
@@ -1519,6 +1774,10 @@ void GameApi::Bind(lua_State* state, LuaScript& script)
     lua_setfield(state, gameTable, "hud");
     lua_pushvalue(state, blipTable);
     lua_setfield(state, gameTable, "blip");
+    lua_pushvalue(state, objectTable);
+    lua_setfield(state, gameTable, "object");
+    lua_pushvalue(state, pickupTable);
+    lua_setfield(state, gameTable, "pickup");
 
     lua_settop(state, gameTable - 1);
 }
