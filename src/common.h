@@ -9,7 +9,7 @@
 
 namespace moonloader::common {
 
-inline constexpr const char* PluginVersion = "1.6.19";
+inline constexpr const char* PluginVersion = "1.6.20";
 
 struct EngineSignatures {
     // GameMemory: resolves the native player ped getter.
