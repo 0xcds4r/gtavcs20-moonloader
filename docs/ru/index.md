@@ -448,7 +448,7 @@ memory.unhook(id) -- или memory.unhookAll()
 
 - `mode=standard|sandbox` — в `sandbox` неподписанные скрипты (кроме `trusted=...)` запускаются в песочнице: отключаются `ffi`, `os.execute`, `io.popen`, сетевые модули (`socket`, `ssl`, `mime`, `http`), `package.loadlib`; от `memory` остаётся только чтение (`base/module/valid/read/readBytes/readString/get*/scan/find`); `io.open/io.lines/io.input/io.output/dofile/loadfile/os.remove/os.rename` ограничены папкой `scripts/` и путями из `allow_paths=...`.
 - `warn_unsigned=1|0` — предупреждать в логе о неподписанных скриптах и скриптах, использующих опасные API (`ffi`, `memory.write/alloc/protect/call/hook`, `os.execute`, `io.popen`, сеть и т.п.).
-- `rsa_modulus=<hex>`, `rsa_exponent=<hex>` — публичный RSA-ключ (PKCS#1 v1.5 + SHA-256). Подпись скрипта — base64 в файле `<script>.lua.sig` (или `.luac.sig`); подписанные скрипты считаются доверенными и не ограничиваются песочницей.
+- Онлайн-инструмент подписи: [`/tools/sign.html`](/tools/sign.html). `rsa_modulus=<hex>`, `rsa_exponent=<hex>` — публичный RSA-ключ (PKCS#1 v1.5 + SHA-256). Подпись скрипта — base64 в файле `<script>.lua.sig` (или `.luac.sig`); подписанные скрипты считаются доверенными и не ограничиваются песочницей.
 - `trusted=autoload.lua,foo.lua` — имена скриптов, которым разрешён полный доступ в sandbox-режиме.
 - `ai_bridge_token=<token>` (или env `MOONLOADER_AI_TOKEN`) — включает авторизацию AI Bridge: запросы без `Authorization: Bearer <token>`, `X-Auth-Token: <token>` или `?token=<token>` получают `401`.
 - `allow_paths=C:\Games\GTAVCS20\logs;...` — дополнительные разрешённые префиксы путей (через `;`/`,`).

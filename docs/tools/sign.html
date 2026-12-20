@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MoonLoader — подпись скриптов / Script signing</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;background:#0a0811;color:#ece8f8;font:15px/1.5 system-ui,Segoe UI,Arial,sans-serif}
+header{display:flex;gap:16px;align-items:center;padding:16px 24px;border-bottom:1px solid #241b3b;background:#100c1c}
+header a{color:#b79cff;text-decoration:none}header .sp{flex:1}
+main{max-width:920px;margin:0 auto;padding:28px 20px 60px}
+h1{font-size:26px;margin:0 0 8px}h2{font-size:18px;margin:26px 0 10px;color:#cbb8ff}
+p{color:#b9b1d1}.card{border:1px solid #2a2144;background:#130f22;border-radius:12px;padding:18px;margin:14px 0}
+button,.btn{border:1px solid #4d3c80;background:#2a1f4d;color:#f1ecff;border-radius:8px;padding:9px 14px;font:inherit;cursor:pointer}
+button:hover,.btn:hover{background:#3a2b68}button:disabled{opacity:.45;cursor:not-allowed}
+input[type=file]{color:#cfc6e8;max-width:100%}
+textarea,pre{width:100%;background:#0c0917;color:#dcd6f2;border:1px solid #2a2144;border-radius:8px;padding:10px;font:13px/1.45 ui-monospace,Consolas,monospace}
+textarea{min-height:86px;resize:vertical}pre{white-space:pre-wrap;word-break:break-all;margin:8px 0 0}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0}
+.ok{color:#5ce1c0}.err{color:#ff7187}.muted{color:#8d84a8;font-size:13px}
+code{background:#1c1533;padding:1px 5px;border-radius:4px}
+</style>
+</head>
+<body>
+<header>
+  <a href="../">← MoonLoader</a><span class="sp"></span>
+  <a href="../ru/">Документация</a><a href="../en/">Docs</a><a href="../scm/">SCM</a>
+</header>
+<main>
+<h1>Подпись скриптов MoonLoader</h1>
+<p>Инструмент работает полностью в браузере: ключи и файлы никуда не отправляются. Подпись — RSA-2048 PKCS#1 v1.5 + SHA-256 в base64, формат совместим с <code>moonloader_security.ini</code>.</p>
+
+<div class="card">
+  <h2>1. Ключ RSA</h2>
+  <div class="row">
+    <button id="gen">Сгенерировать новый ключ</button>
+    <label class="btn">Загрузить приватный ключ (PKCS#8 PEM)<input id="keyFile" type="file" accept=".pem,.key,.txt" hidden></label>
+    <button id="dlKey" disabled>Скачать приватный ключ .pem</button>
+  </div>
+  <p id="keyStatus" class="muted">Ключ не выбран.</p>
+  <div id="iniBox" style="display:none">
+    <p>Вставь в <code>scripts/moonloader_security.ini</code>:</p>
+    <pre id="iniOut"></pre>
+    <div class="row"><button id="copyIni">Скопировать ini-блок</button></div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>2. Подписать скрипт</h2>
+  <div class="row">
+    <input id="srcFile" type="file" accept=".lua,.luac">
+    <button id="signBtn" disabled>Подписать и скачать .sig</button>
+  </div>
+  <p class="muted">Выбери <code>my_script.lua</code> — будет создан <code>my_script.lua.sig</code>. После любого изменения скрипта подпись нужно создать заново.</p>
+  <pre id="signOut">Подпись не создана.</pre>
+</div>
+
+<div class="card">
+  <h2>3. Как проверяется</h2>
+  <p>Плагин читает публичный ключ из <code>scripts/moonloader_security.ini</code> (<code>rsa_modulus</code>, <code>rsa_exponent</code>), хеширует файл скрипта SHA-256 и проверяет base64-подпись из файла <code>&lt;script&gt;.sig</code>. Подписанный скрипт считается доверенным и не ограничивается sandbox-режимом. В логе появится <code>Security: [имя] signature verified</code>.</p>
+  <p class="muted">Важно: приватный ключ храни только у себя; не клади его в папку игры или репозиторий.</p>
+</div>
+</main>
+<script>
+(function () {
+  'use strict';
+  const subtle = window.crypto && window.crypto.subtle;
+  const alg = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' };
+  let privateKey = null, publicKey = null, keyJwk = null, pemText = '';
+  const $ = (id) => document.getElementById(id);
+
+  function b64(buf) {
+    const bytes = new Uint8Array(buf); let s = '';
+    for (let i = 0; i < bytes.length; i += 0x8000)
+      s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(s);
+  }
+  function b64ToBytes(text) {
+    const bin = atob(text.replace(/\s+/g, ''));
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  function hex(bytes) {
+    return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+  }
+  function jwkToBytes(value) {
+    const s = value.replace(/-/g, '+').replace(/_/g, '/');
+    const pad = s.length % 4 ? '='.repeat(4 - (s.length % 4)) : '';
+    return b64ToBytes(s + pad);
+  }
+  function pemFromDer(der, label) {
+    const line = b64(der).replace(/(.{64})/g, '$1\n').replace(/\n$/, '');
+    return '-----BEGIN ' + label + '-----\n' + line + '\n-----END ' + label + '-----\n';
+  }
+  function showIni() {
+    if (!keyJwk) return;
+    const mod = hex(jwkToBytes(keyJwk.n)), exp = hex(jwkToBytes(keyJwk.e));
+    $('iniOut').textContent =
+      'mode=sandbox\nwarn_unsigned=1\ntrusted=autoload.lua\nrsa_modulus=' + mod + '\nrsa_exponent=' + exp;
+    $('iniBox').style.display = '';
+  }
+  function setKey(priv, pub, jwk, pem) {
+    privateKey = priv; publicKey = pub; keyJwk = jwk; pemText = pem || '';
+    $('signBtn').disabled = false;
+    $('dlKey').disabled = !pemText;
+    $('keyStatus').innerHTML = '<span class="ok">Ключ готов</span> — RSA-2048, SHA-256';
+    showIni();
+  }
+  function download(name, data, type) {
+    const blob = data instanceof Blob ? data : new Blob([data], { type: type || 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  $('gen').addEventListener('click', async () => {
+    if (!subtle) { $('keyStatus').innerHTML = '<span class="err">WebCrypto недоступен (нужен HTTPS/localhost).</span>'; return; }
+    $('keyStatus').textContent = 'Генерация ключа…';
+    try {
+      const pair = await subtle.generateKey({ ...alg, modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]) }, true, ['sign', 'verify']);
+      const pkcs8 = await subtle.exportKey('pkcs8', pair.privateKey);
+      const jwk = await subtle.exportKey('jwk', pair.privateKey);
+      pair.privateKey = await subtle.importKey('pkcs8', pkcs8, alg, true, ['sign']);
+      setKey(pair.privateKey, pair.publicKey, jwk, pemFromDer(pkcs8, 'PRIVATE KEY'));
+    } catch (e) { $('keyStatus').innerHTML = '<span class="err">Ошибка: ' + e.message + '</span>'; }
+  });
+  $('dlKey').addEventListener('click', () => {
+    if (pemText) download('moonloader_private.pem', pemText, 'application/x-pem-file');
+  });
+  $('keyFile').addEventListener('change', async (ev) => {
+    const file = ev.target.files[0]; if (!file) return;
+    try {
+      const text = await file.text();
+      const b64part = text.replace(/-----BEGIN [^-]+-----/, '').replace(/-----END [^-]+-----/, '').replace(/\s+/g, '');
+      const der = b64ToBytes(b64part).buffer;
+      const priv = await subtle.importKey('pkcs8', der, alg, true, ['sign']);
+      const jwk = await subtle.exportKey('jwk', priv);
+      const pubDer = await subtle.exportKey('spki', await subtle.importKey('jwk', { kty: 'RSA', n: jwk.n, e: jwk.e, alg: 'RS256', ext: true }, alg, true, ['verify']));
+      const pub = await subtle.importKey('spki', pubDer, alg, true, ['verify']);
+      setKey(priv, pub, jwk, text);
+    } catch (e) { $('keyStatus').innerHTML = '<span class="err">Не удалось загрузить ключ: ' + e.message + '</span>'; }
+  });
+  $('copyIni').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText($('iniOut').textContent); $('copyIni').textContent = 'Скопировано'; setTimeout(() => $('copyIni').textContent = 'Скопировать ini-блок', 1200); } catch (_) {}
+  });
+  $('signBtn').addEventListener('click', async () => {
+    const file = $('srcFile').files[0];
+    if (!privateKey || !publicKey) { $('signOut').textContent = 'Сначала выбери или сгенерируй ключ.'; return; }
+    if (!file) { $('signOut').textContent = 'Выбери файл скрипта (.lua или .luac).'; return; }
+    try {
+      const data = await file.arrayBuffer();
+      const sig = await subtle.sign(alg, privateKey, data);
+      const verified = await subtle.verify(alg, publicKey, sig, data);
+      const sigText = b64(sig);
+      $('signOut').innerHTML = '<span class="ok">Готово</span> · ' + file.name + '.sig · ' +
+        (verified ? 'подпись проверена локально' : 'ошибка проверки') + '\n\n' + sigText;
+      download(file.name + '.sig', sigText + '\n', 'text/plain');
+    } catch (e) { $('signOut').innerHTML = '<span class="err">Ошибка подписи: ' + e.message + '</span>'; }
+  });
+})();
+</script>
+</body>
+</html>

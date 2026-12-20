@@ -15,6 +15,7 @@
     <a href="{{ '/en/' | relative_url }}"{% if page.url contains '/en/' %} class="on"{% endif %}>Docs</a>
     <a href="{{ '/ru/' | relative_url }}"{% if page.url contains '/ru/' %} class="on"{% endif %}>Русский</a>
     <a href="{{ '/scm/' | relative_url }}"{% if page.url contains '/scm/' %} class="on"{% endif %}>SCM</a>
+    <a href="{{ '/tools/sign.html' | relative_url }}"{% if page.url contains '/tools/sign' %} class="on"{% endif %}>Sign</a>
   </nav>
   <span class="sp"></span>
   <button class="kb" id="kb">⌕ <span>{% if page.lang == 'ru' %}Поиск…{% else %}Search…{% endif %}</span><kbd>Ctrl K</kbd></button>
