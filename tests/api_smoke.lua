@@ -96,8 +96,27 @@ function main()
         patternOk = foundExact == memBuf and foundHi == memBuf and foundLo == memBuf + 1 and
             noMatch == nil and foundConcat == memBuf
     end
+    local ffiOk = false
+    if memBuf then
+        local ffi = require("ffi")
+        local cdataAddr = ffi.cast("uint64_t", memBuf)
+        local ptrAddr = ffi.cast("void*", memBuf)
+        local okPtr, ptrErr = pcall(function()
+            assert(memory.write(cdataAddr, 0x11223344, 4) == true)
+            assert(memory.read(cdataAddr, 4) == 0x11223344)
+            assert(memory.getint32(cdataAddr) == 0x11223344)
+            assert(memory.setint32(cdataAddr, 0x55667788) == true)
+            assert(memory.getint32(cdataAddr) == 0x55667788)
+            assert(memory.getfloat(cdataAddr) ~= nil)
+            assert(memory.writeString(ptrAddr, "abc", true) == true)
+            assert(memory.readString(ptrAddr, 8) == "abc")
+        end)
+        if not okPtr then print("API_TEST_FFI_ERR " .. tostring(ptrErr)) end
+        ffiOk = okPtr
+    end
     if memBuf then memory.free(memBuf) end
     check("memory negative writes", memOk)
+    check("memory FFI cdata addresses", ffiOk)
     check("memory pattern nibble wildcards", patternOk)
 
     local mx = input.getMousePos()

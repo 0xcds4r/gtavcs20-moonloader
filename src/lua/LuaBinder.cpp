@@ -1235,9 +1235,14 @@ bool SafeWrite(uintptr_t address, const void* buffer, size_t size, bool unprotec
 
 } // namespace
 
+namespace {
+bool CoerceNumber(lua_State* state, int index, double& out);
+uintptr_t LuaAddress(lua_State* state, int index);
+}
+
 int LuaBinder::MemoryRead(lua_State* state)
 {
-    uintptr_t address = static_cast<uintptr_t>(luaL_checknumber(state, 1));
+    uintptr_t address = LuaAddress(state, 1);
     int size = static_cast<int>(luaL_optinteger(state, 2, 4));
     if (size <= 0 || size > 8) return luaL_error(state, "memory.read: size must be 1..8");
     uint64_t value = 0;
@@ -1265,7 +1270,7 @@ uint64_t LuaWriteValue(lua_State* state, int index)
 
 int LuaBinder::MemoryWrite(lua_State* state)
 {
-    uintptr_t address = static_cast<uintptr_t>(luaL_checknumber(state, 1));
+    uintptr_t address = LuaAddress(state, 1);
     uint64_t value = LuaWriteValue(state, 2);
     int size = static_cast<int>(luaL_optinteger(state, 3, 4));
     bool unprotect = lua_toboolean(state, 4) != 0;
@@ -1276,7 +1281,7 @@ int LuaBinder::MemoryWrite(lua_State* state)
 
 int LuaBinder::MemoryGetInt(lua_State* state, int size)
 {
-    uintptr_t address = static_cast<uintptr_t>(luaL_checknumber(state, 1));
+    uintptr_t address = LuaAddress(state, 1);
     uint64_t value = 0;
     if (!SafeRead(address, &value, static_cast<size_t>(size))) {
         lua_pushnil(state);
@@ -1288,7 +1293,7 @@ int LuaBinder::MemoryGetInt(lua_State* state, int size)
 
 int LuaBinder::MemorySetInt(lua_State* state, int size)
 {
-    uintptr_t address = static_cast<uintptr_t>(luaL_checknumber(state, 1));
+    uintptr_t address = LuaAddress(state, 1);
     uint64_t value = LuaWriteValue(state, 2);
     bool unprotect = lua_toboolean(state, 3) != 0;
     lua_pushboolean(state, SafeWrite(address, &value, static_cast<size_t>(size), unprotect));
@@ -1304,7 +1309,7 @@ int LuaBinder::MemorySetInt32(lua_State* state) { return MemorySetInt(state, 4);
 
 int LuaBinder::MemoryGetFloat(lua_State* state)
 {
-    uintptr_t address = static_cast<uintptr_t>(luaL_checknumber(state, 1));
+    uintptr_t address = LuaAddress(state, 1);
     float value = 0.0f;
     if (!SafeRead(address, &value, sizeof(value))) {
         lua_pushnil(state);
@@ -1316,7 +1321,7 @@ int LuaBinder::MemoryGetFloat(lua_State* state)
 
 int LuaBinder::MemorySetFloat(lua_State* state)
 {
-    uintptr_t address = static_cast<uintptr_t>(luaL_checknumber(state, 1));
+    uintptr_t address = LuaAddress(state, 1);
     float value = static_cast<float>(luaL_checknumber(state, 2));
     bool unprotect = lua_toboolean(state, 3) != 0;
     lua_pushboolean(state, SafeWrite(address, &value, sizeof(value), unprotect));
@@ -1351,9 +1356,35 @@ bool CoerceNumber(lua_State* state, int index, double& out)
         lua_pop(state, 1);
         return false;
     }
+    if (lua_isnumber(state, -1)) {
+        out = lua_tonumber(state, -1);
+        lua_pop(state, 1);
+        return true;
+    }
+    lua_pop(state, 1);
+
+    // Pointer cdata (void*, T*) is not accepted by tonumber(); cast it via FFI.
+    lua_getglobal(state, "ffi");
+    if (!lua_istable(state, -1)) {
+        lua_pop(state, 1);
+        lua_getglobal(state, "require");
+        if (!lua_isfunction(state, -1)) { lua_pop(state, 1); return false; }
+        lua_pushliteral(state, "ffi");
+        if (lua_pcall(state, 1, 1, 0) != 0) { lua_pop(state, 1); return false; }
+        if (!lua_istable(state, -1)) { lua_pop(state, 1); return false; }
+    }
+    lua_getfield(state, -1, "cast");
+    if (!lua_isfunction(state, -1)) { lua_pop(state, 2); return false; }
+    lua_pushliteral(state, "uintptr_t");
+    lua_pushvalue(state, index);
+    if (lua_pcall(state, 2, 1, 0) != 0) { lua_pop(state, 2); return false; }
+    lua_getglobal(state, "tonumber");
+    if (!lua_isfunction(state, -1)) { lua_pop(state, 3); return false; }
+    lua_pushvalue(state, -2);
+    if (lua_pcall(state, 1, 1, 0) != 0) { lua_pop(state, 3); return false; }
     bool ok = lua_isnumber(state, -1) != 0;
     if (ok) out = lua_tonumber(state, -1);
-    lua_pop(state, 1);
+    lua_pop(state, 3);
     return ok;
 }
 

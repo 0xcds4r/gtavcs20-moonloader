@@ -371,6 +371,7 @@ local hits = memory.scan("48 8B 05 ?? ?? ?? ??", base, base + msize, 16)
 ```
 
 - `memory.find`/`memory.scan` patterns support `??`/`?`/`*` (any byte) and nibble masks `4?` / `?4` (e.g. `48 4?` matches bytes `0x40..0x4F`); spaces and commas between bytes are optional.
+- Address arguments of `memory.*` accept numbers, `uint64_t` cdata and pointer cdata (`ffi.cast("void*", addr)`).
 - `memory.protect(address, size, protection) -> ok, oldProtect`: string `"rwx"`, `"rw"`, `"rx"`, `"r"`, `"x"`, `"noaccess"`, or a numeric `PAGE_*` value;
 - `memory.alloc(size) -> address` (VirtualAlloc RWX) and `memory.free(address)`;
 - `memory.call(address, a1..a6) -> result` — calls a function with up to 6 integer/pointer arguments (Windows x64 integer ABI) and returns `rax` as a number; use FFI for float/double arguments and structs;

@@ -218,3 +218,4 @@ end
 - Fixed SCM string outputs (PushOutputValue 's'): vcs_script_string() caps at VCS_SCRIPT_SPACE_SIZE 300000 in the loader header, but VCS 20th script string table lies beyond that (e.g. "HAITI" at offset 1932168). ScmBridge now resolves offsets via ResolveScriptString (script space + readable, up to 16 MB). Added game.getZoneName(x,y,z). Verified in game: returns HAITI; smoke test 72 checks, errors=0.
 
 - memory.scan/find pattern parser rewritten token-wise: supports ??/?/* whole-byte wildcards, nibble wildcards 4? and ?4, concatenated pairs; fixed ScanPattern ignoring -2 high-nibble mask (previously matched anything). Verified in game with allocated buffer; smoke test 73 checks, errors=0.
+\n- memory.* address coercion unified through LuaAddress/CoerceNumber: numbers, cdata uint64_t and pointer cdata (void*/T*) now accepted; fallback uses FFI cast to uintptr_t + tonumber. Verified in game with ffi.cast pointers; 74 checks, errors=0.
