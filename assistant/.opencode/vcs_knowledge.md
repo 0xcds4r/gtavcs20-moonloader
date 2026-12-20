@@ -257,3 +257,5 @@ end
 - GameActions load path: require both WantToRestart and WantToLoad writes; if either fails, loadStatus=Failed and GameEvents::NotifyLoadFailed clears loadQueued_ suppression (previously only WantToLoad was checked and NotifyLoadFailed was omitted on write failure). Smoke test 94 checks, errors=0.
 
 - Smoke test covers console library: console.exec("echo ...") and "version" return captured output, console.is_open() false (95 checks, errors=0).
+
+- Added tests/ai_bridge_smoke.sh: launches game with MOONLOADER_AI_AUTOSTART=1, verifies /api/status (before/after save load), /api/lua, /api/console/exec, /api/scm/search, scripts write/read/delete, /api/screenshot PNG and /api/log; kills own timeout/wine pid on exit. Run passes (AI_BRIDGE_SMOKE_DONE).
