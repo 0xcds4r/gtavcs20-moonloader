@@ -293,7 +293,7 @@ local ok, output = console.exec("player")
 
 ## Other libraries
 
-- **`script`**: `script.load(file)`, `script.find(name)`, `script.list()`, `script.get(id)`, `script.this`; script objects expose properties and `pause`, `resume`, `unload`, `reload`, `isValid` methods. A dead script handle stays safe: `status == "dead"`, `isValid() == false`, `id` is available and methods are no-ops.
+- **`script`**: `script.load(file)`, `script.find(name)`, `script.list()`, `script.get(id)`, `script.this`; script objects expose properties and `pause`, `resume`, `unload`, `reload`, `isValid` methods. Metadata properties: `name`, `author`, `authors`, `version`, `versionNumber`, `description`, `url`, `moonloaderVersion`, `dependencies`, `properties`, `path`, `filename`, `id`, `status`. A dead script handle stays safe: `status == "dead"`, `isValid() == false`, `id` is available and methods are no-ops.
 - **`inicfg`**: `inicfg.load([defaultTable], [file])`, `inicfg.save(table, [file])`. Files live in `scripts/config/`.
 - **ImGui menus with free cursor**: `imgui.set_input_capture(true/false)` toggles mouse/keyboard capture and cursor for custom menus; cleared when the script unloads.
 - **Utilities**: `print(...)`, `wait(ms)`, `thisScript()`, `reloadScripts()`, `addEventHandler(event, fn)`, `removeEventHandler(event, fn)`, `getTickCount()`.

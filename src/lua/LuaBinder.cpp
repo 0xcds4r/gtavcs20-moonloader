@@ -596,14 +596,34 @@ int LuaBinder::ScriptAuthor(lua_State* state)
     return 0;
 }
 
+namespace {
+void AppendMetadataStrings(lua_State* state, int index, std::vector<std::string>& out)
+{
+    if (lua_istable(state, index)) {
+        lua_Integer length = static_cast<lua_Integer>(lua_objlen(state, index));
+        for (lua_Integer i = 1; i <= length; ++i) {
+            lua_rawgeti(state, index, i);
+            if (lua_isstring(state, -1)) {
+                const char* value = lua_tostring(state, -1);
+                if (value && *value) out.emplace_back(value);
+            }
+            lua_pop(state, 1);
+        }
+    } else if (lua_isstring(state, index)) {
+        const char* value = lua_tostring(state, index);
+        if (value && *value) out.emplace_back(value);
+    }
+}
+}
+
 int LuaBinder::ScriptAuthors(lua_State* state)
 {
     LuaScript* script = UpvalueScript(state);
     int count = lua_gettop(state);
-    for (int i = 1; i <= count; i++) {
-        const char* value = luaL_optstring(state, i, "");
-        if (!value[0]) continue;
-        auto& authors = script->MutableMetadata().authors;
+    std::vector<std::string> values;
+    for (int i = 1; i <= count; i++) AppendMetadataStrings(state, i, values);
+    auto& authors = script->MutableMetadata().authors;
+    for (const auto& value : values) {
         if (std::find(authors.begin(), authors.end(), value) == authors.end())
             authors.push_back(value);
     }
@@ -637,10 +657,8 @@ int LuaBinder::ScriptDependencies(lua_State* state)
 {
     LuaScript* script = UpvalueScript(state);
     int count = lua_gettop(state);
-    for (int i = 1; i <= count; i++) {
-        const char* value = luaL_optstring(state, i, "");
-        if (value[0]) script->MutableMetadata().dependencies.push_back(value);
-    }
+    for (int i = 1; i <= count; i++)
+        AppendMetadataStrings(state, i, script->MutableMetadata().dependencies);
     return 0;
 }
 
@@ -662,10 +680,8 @@ int LuaBinder::ScriptProperties(lua_State* state)
 {
     LuaScript* script = UpvalueScript(state);
     int count = lua_gettop(state);
-    for (int i = 1; i <= count; i++) {
-        const char* value = luaL_optstring(state, i, "");
-        if (value[0]) script->MutableMetadata().properties.push_back(value);
-    }
+    for (int i = 1; i <= count; i++)
+        AppendMetadataStrings(state, i, script->MutableMetadata().properties);
     return 0;
 }
 
@@ -1043,6 +1059,29 @@ int LuaBinder::ScriptObjectIndex(lua_State* state)
     }
     if (std::strcmp(key, "version") == 0) {
         lua_pushstring(state, target->Metadata().version.c_str());
+        return 1;
+    }
+    if (std::strcmp(key, "versionNumber") == 0) {
+        lua_pushnumber(state, static_cast<lua_Number>(target->Metadata().versionNumber));
+        return 1;
+    }
+    if (std::strcmp(key, "url") == 0) {
+        lua_pushstring(state, target->Metadata().url.c_str());
+        return 1;
+    }
+    if (std::strcmp(key, "moonloaderVersion") == 0) {
+        lua_pushnumber(state, static_cast<lua_Number>(target->Metadata().moonloaderVersion));
+        return 1;
+    }
+    if (std::strcmp(key, "dependencies") == 0 || std::strcmp(key, "properties") == 0) {
+        const auto& values = std::strcmp(key, "dependencies") == 0
+            ? target->Metadata().dependencies : target->Metadata().properties;
+        lua_newtable(state);
+        int index = 1;
+        for (const auto& value : values) {
+            lua_pushstring(state, value.c_str());
+            lua_rawseti(state, -2, index++);
+        }
         return 1;
     }
     if (std::strcmp(key, "description") == 0) {

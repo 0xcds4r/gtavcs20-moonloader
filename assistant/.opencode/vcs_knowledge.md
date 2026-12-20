@@ -309,3 +309,5 @@ end
 - inicfg writer now skips keys with unsupported value types entirely (instead of writing key= with empty value); smoke test asserts ignoredFn/bad/fn are absent after load (111 checks, errors=0).
 
 - tests/ai_bridge_smoke.sh now also tests POST /api/console/open (status console_open:true) and /api/console/close (console_open:false); passes (AI_BRIDGE_SMOKE_DONE).
+
+- script_authors/script_dependencies/script_properties now accept table arrays and variadic strings (previously table arg errored in luaL_optstring). Script objects expose versionNumber, url, moonloaderVersion, dependencies, properties. Smoke test checks metadata (112 checks, errors=0).

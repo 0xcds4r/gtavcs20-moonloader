@@ -1,6 +1,11 @@
 script_name("API Test")
 script_author("0xcds4r")
 script_version("1.0")
+script_version_number(7)
+script_url("https://example.test/script")
+script_moonloader(20)
+script_dependencies({ "dep1.lua", "dep2.lua" })
+script_properties("prop1", { "prop2", "prop3" })
 
 local lifecycle = { load = 0, start = 0, save = 0, saveSlot = nil }
 local windowMessages = { count = 0, last = nil, globalCount = 0 }
@@ -60,6 +65,13 @@ function main()
         tostring(game.getLoadStatus()))
     check("game loadSave validation", game.loadSave(-1) == false and game.loadSave(8) == false and game.loadSave(32) == false)
     check("game saveGame validation", game.saveGame(-1) == false and game.saveGame(8) == false)
+    local metaSelf = script.this
+    check("script metadata properties", metaSelf ~= nil and metaSelf.versionNumber == 7 and
+        metaSelf.url == "https://example.test/script" and metaSelf.moonloaderVersion == 20 and
+        type(metaSelf.dependencies) == "table" and #metaSelf.dependencies == 2 and
+        metaSelf.dependencies[1] == "dep1.lua" and metaSelf.dependencies[2] == "dep2.lua" and
+        type(metaSelf.properties) == "table" and #metaSelf.properties == 3 and
+        metaSelf.properties[3] == "prop3")
     check("script invalid lookups", script.load("__no_such_script__.lua") == nil and
         script.find("__no_such_script__") == nil and script.get(999999) == nil and
         script.this ~= nil and script.this.id == thisScript().id)
