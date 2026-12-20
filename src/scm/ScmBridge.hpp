@@ -62,6 +62,7 @@ class ScmBridge {
 public:
     static bool Initialize(uintptr_t gameBase);
     static bool IsAvailable();
+    static uint32_t ConsumeMissionPassed();
     static bool IsSafePatchActive();
     static std::vector<const ScmCommandInfo*> SearchCommands(const std::string& query, size_t limit = 50);
     static const ScmCommandInfo* FindCommand(const std::string& name);

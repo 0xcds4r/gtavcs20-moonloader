@@ -263,7 +263,9 @@ int LuaCarExists(lua_State* state)
 
 int LuaCharDelete(lua_State* state)
 {
+    ScriptEngine* engine = UpvalueEngine(state);
     uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    if (engine) engine->Events().UntrackPed(handle);
     bool ok = InvokeBool("delete_char", { ScmInput::MakeInt(handle) });
     lua_pushboolean(state, ok ? 1 : 0);
     return 1;
@@ -271,7 +273,9 @@ int LuaCharDelete(lua_State* state)
 
 int LuaCarDelete(lua_State* state)
 {
+    ScriptEngine* engine = UpvalueEngine(state);
     uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    if (engine) engine->Events().UntrackVehicle(handle);
     bool ok = InvokeBool("delete_car", { ScmInput::MakeInt(handle) });
     lua_pushboolean(state, ok ? 1 : 0);
     return 1;
@@ -706,6 +710,7 @@ int LuaGameLoadModel(lua_State* state)
 
 int LuaCarCreate(lua_State* state)
 {
+    ScriptEngine* engine = UpvalueEngine(state);
     int model = static_cast<int>(luaL_checkinteger(state, 1));
     float x = static_cast<float>(luaL_checknumber(state, 2));
     float y = static_cast<float>(luaL_checknumber(state, 3));
@@ -726,6 +731,7 @@ int LuaCarCreate(lua_State* state)
         return 2;
     }
     uint32_t handle = outputs[0];
+    if (engine) engine->Events().TrackVehicle(handle);
     if (heading != 0.0f) {
         InvokeBool("set_car_heading", { ScmInput::MakeInt(handle), ScmInput::MakeFloat(heading) });
     }
@@ -735,6 +741,7 @@ int LuaCarCreate(lua_State* state)
 
 int LuaCharCreate(lua_State* state)
 {
+    ScriptEngine* engine = UpvalueEngine(state);
     int model = static_cast<int>(luaL_checkinteger(state, 1));
     float x = static_cast<float>(luaL_checknumber(state, 2));
     float y = static_cast<float>(luaL_checknumber(state, 3));
@@ -756,6 +763,7 @@ int LuaCharCreate(lua_State* state)
         return 2;
     }
     uint32_t handle = outputs[0];
+    if (engine) engine->Events().TrackPed(handle);
     if (heading != 0.0f) {
         InvokeBool("set_char_heading", { ScmInput::MakeInt(handle), ScmInput::MakeFloat(heading) });
     }
@@ -1050,6 +1058,42 @@ uint64_t FileTimeToUnix(const FILETIME& ft)
     return (value.QuadPart - 116444736000000000ULL) / 10000000ULL;
 }
 
+}
+
+int LuaTrackPed(lua_State* state)
+{
+    ScriptEngine* engine = UpvalueEngine(state);
+    uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    if (engine) engine->Events().TrackPed(handle);
+    lua_pushboolean(state, engine != nullptr);
+    return 1;
+}
+
+int LuaUntrackPed(lua_State* state)
+{
+    ScriptEngine* engine = UpvalueEngine(state);
+    uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    if (engine) engine->Events().UntrackPed(handle);
+    lua_pushboolean(state, engine != nullptr);
+    return 1;
+}
+
+int LuaTrackVehicle(lua_State* state)
+{
+    ScriptEngine* engine = UpvalueEngine(state);
+    uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    if (engine) engine->Events().TrackVehicle(handle);
+    lua_pushboolean(state, engine != nullptr);
+    return 1;
+}
+
+int LuaUntrackVehicle(lua_State* state)
+{
+    ScriptEngine* engine = UpvalueEngine(state);
+    uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    if (engine) engine->Events().UntrackVehicle(handle);
+    lua_pushboolean(state, engine != nullptr);
+    return 1;
 }
 
 int LuaIsSaveSlotValid(lua_State* state)
@@ -2575,6 +2619,10 @@ void GameApi::Bind(lua_State* state, LuaScript& script)
     RegisterField(state, gameTable, "isPointOnScreen", &LuaIsPointOnScreen, engine);
     bind("getZoneName", &LuaGameGetZoneName, -1);
     bind("isSaveSlotValid", &LuaIsSaveSlotValid, -1);
+    bind("trackPed", &LuaTrackPed, -1);
+    bind("untrackPed", &LuaUntrackPed, -1);
+    bind("trackVehicle", &LuaTrackVehicle, -1);
+    bind("untrackVehicle", &LuaUntrackVehicle, -1);
     bind("getSaveSlotInfo", &LuaGetSaveSlotInfo, -1);
     bind("deleteSaveSlot", &LuaDeleteSaveSlot, -1);
     bind("getSaveDirectory", &LuaGetSaveDirectory, -1);

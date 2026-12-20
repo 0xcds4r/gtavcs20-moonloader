@@ -437,6 +437,25 @@ void ScriptEngine::DispatchGameEvents()
         BroadcastEvent("onSaveGame", [event](lua_State* state) {
             lua_pushinteger(state, static_cast<lua_Integer>(event.slot));
         }, 1);
+    } else if (event.type == GameEvents::Type::PlayerWasted) {
+        BroadcastEvent("onPlayerWasted", nullptr, 0);
+    } else if (event.type == GameEvents::Type::PlayerRespawn) {
+        BroadcastEvent("onPlayerRespawn", nullptr, 0);
+    } else if (event.type == GameEvents::Type::WeaponFired) {
+        BroadcastEvent("onWeaponFired", [event](lua_State* state) {
+            lua_pushinteger(state, static_cast<lua_Integer>(event.a));
+            lua_pushinteger(state, static_cast<lua_Integer>(event.b));
+        }, 2);
+    } else if (event.type == GameEvents::Type::MissionPassed) {
+        BroadcastEvent("onMissionPassed", nullptr, 0);
+    } else if (event.type == GameEvents::Type::PedKilled) {
+        BroadcastEvent("onPedKilled", [event](lua_State* state) {
+            lua_pushnumber(state, static_cast<lua_Number>(event.a));
+        }, 1);
+    } else if (event.type == GameEvents::Type::VehicleDestroyed) {
+        BroadcastEvent("onVehicleDestroyed", [event](lua_State* state) {
+            lua_pushnumber(state, static_cast<lua_Number>(event.a));
+        }, 1);
     }
 }
 

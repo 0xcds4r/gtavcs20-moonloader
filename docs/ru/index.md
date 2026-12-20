@@ -80,7 +80,7 @@ end
 
 ### События
 
-`onScriptLoad`, `onScriptTerminate`, `onScriptReload(script)`, `onSystemInitialized`, `onScriptMessage`, `onSystemMessage`, `onExitScript`, `onQuitGame`, `onWindowMessage(msg, wparam, lparam)` (сообщения WndProc игры, доставляются в worker-поток; очередь до 256 сообщений), а также игровые события жизненного цикла `onLoadGame()`, `onStartNewGame()` и `onSaveGame(slot)` (слот 0-based). Также доступны `addEventHandler(name, fn)` и `removeEventHandler(name, fn)` (возвращает число удалённых обработчиков). Обработчики можно добавлять из `main()`, событий и `lua_thread`; жизненные события доставляются в worker-поток плагина при загрузке сейва (`GenericLoad`), старте новой игры и успешном сохранении (`SaveSlot`).
+`onScriptLoad`, `onScriptTerminate`, `onScriptReload(script)`, `onSystemInitialized`, `onScriptMessage`, `onSystemMessage`, `onExitScript`, `onQuitGame`, `onWindowMessage(msg, wparam, lparam)` (сообщения WndProc игры, доставляются в worker-поток; очередь до 256 сообщений), а также игровые события жизненного цикла `onLoadGame()`, `onStartNewGame()` и `onSaveGame(slot)` (слот 0-based), а также геймплейные события `onPlayerWasted()`, `onPlayerRespawn()`, `onWeaponFired(weapon, ammo)`, `onMissionPassed()`, `onPedKilled(handle)`, `onVehicleDestroyed(handle)`. Также доступны `addEventHandler(name, fn)` и `removeEventHandler(name, fn)` (возвращает число удалённых обработчиков). Обработчики можно добавлять из `main()`, событий и `lua_thread`; жизненные события доставляются в worker-поток плагина при загрузке сейва (`GenericLoad`), старте новой игры и успешном сохранении (`SaveSlot`).
 
 ```lua
 function onScriptMessage(message, script)
@@ -180,6 +180,7 @@ end, 1, 2)
 - `game.cancelLoadSave()` — отменить ожидающий запрос.
 - `game.saveGame(slot) -> bool` — поставить в очередь сохранение в слот `0..7`; запись выполняется на игровом потоке (`SaveSlot`/`GenericSave`), после успеха рассылается событие `onSaveGame(slot)`. Повторный запрос до завершения вернёт `false`.
 - `game.getSaveStatus() -> "idle" | "pending" | "saved" | "failed"`, `game.cancelSaveGame()` — отменить ожидающее сохранение.
+- `game.trackPed(handle)` / `game.untrackPed(handle)`, `game.trackVehicle(handle)` / `game.untrackVehicle(handle)` — добавить сущность в отслеживание для `onPedKilled`/`onVehicleDestroyed` (сущности из `char.create`/`car.create` отслеживаются автоматически; удаление через `char.delete`/`car.delete` событие не вызывает).
 - `game.getSaveDirectory() -> string`, `game.isSaveSlotValid(slot) -> bool`, `game.getSaveSlotInfo(slot) -> table` (`slot`, `path`, `exists`, `valid`, `size`, `modified`), `game.deleteSaveSlot(slot) -> bool` — работа с файлами сохранений `GTAVCSsf1.b..GTAVCSsf8.b` в `Documents\GTA Vice City Stories User Files`.
 
 Пример: `examples/autoload.lua` (пропускает вступления через `game.skipIntro()` и загружает первый слот через `game.loadSave(0)`).

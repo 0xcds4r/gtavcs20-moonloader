@@ -143,7 +143,9 @@ bool LuaScript::HasEventBinding() const
     static const char* kEvents[] = {
         "onExitScript", "onQuitGame", "onScriptLoad", "onScriptTerminate",
         "onSystemInitialized", "onScriptMessage", "onSystemMessage",
-        "onWindowMessage", "onStartNewGame", "onLoadGame", "onSaveGame", "onScriptReload"
+        "onWindowMessage", "onStartNewGame", "onLoadGame", "onSaveGame", "onScriptReload",
+        "onPlayerWasted", "onPlayerRespawn", "onWeaponFired", "onMissionPassed",
+        "onPedKilled", "onVehicleDestroyed"
     };
     for (const char* event : kEvents) {
         if (HasGlobalFunction(event)) return true;

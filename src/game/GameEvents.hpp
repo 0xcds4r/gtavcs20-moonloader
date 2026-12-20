@@ -2,6 +2,9 @@
 
 #include <atomic>
 #include <cstdint>
+#include <deque>
+#include <mutex>
+#include <vector>
 
 namespace moonloader {
 
@@ -16,11 +19,19 @@ public:
         LoadGame,
         StartNewGame,
         SaveGame,
+        PlayerWasted,
+        PlayerRespawn,
+        WeaponFired,
+        MissionPassed,
+        PedKilled,
+        VehicleDestroyed,
     };
 
     struct Event {
         Type type = Type::None;
         int slot = -1;
+        uint32_t a = 0;
+        uint32_t b = 0;
     };
 
     explicit GameEvents(GameMemory& game);
@@ -31,11 +42,16 @@ public:
     Event Poll();
     void NotifyLoadQueued() { loadQueued_.store(true, std::memory_order_release); }
     void NotifyLoadFailed() { loadQueued_.store(false, std::memory_order_release); }
+    void TrackPed(uint32_t handle);
+    void UntrackPed(uint32_t handle);
+    void TrackVehicle(uint32_t handle);
+    void UntrackVehicle(uint32_t handle);
 
 private:
     static bool __fastcall GenericLoadDetour();
     static uint8_t __fastcall SaveSlotDetour(void* result, int slot);
     static bool __fastcall GenericSaveDetour(int handle);
+    void PollGameplay();
 
     GameMemory& game_;
     uintptr_t base_ = 0;
@@ -47,6 +63,14 @@ private:
     std::atomic<int> pendingLoad_{0};
     std::atomic<int> pendingSaveSlot_{-1};
     std::atomic<bool> loadQueued_{false};
+    uint32_t pendingMissionPassed_ = 0;
+    bool playerWasDead_ = false;
+    bool playerWasShooting_ = false;
+    uint64_t lastGameplayPoll_ = 0;
+    std::deque<Event> pendingEvents_;
+    std::mutex trackedMutex_;
+    std::vector<uint32_t> trackedPeds_;
+    std::vector<uint32_t> trackedVehicles_;
 };
 
 } // namespace moonloader

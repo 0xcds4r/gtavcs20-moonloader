@@ -2,9 +2,13 @@
 
 #include "GameMemory.hpp"
 #include "core/SafePatch.hpp"
+#include "scm/ScmBridge.hpp"
 #include "common.h"
 
 #include "MinHook.h"
+
+#include <algorithm>
+#include <cstring>
 
 namespace moonloader {
 
@@ -20,6 +24,65 @@ thread_local int g_currentSaveSlot = -1;
 } // namespace
 
 GameEvents::GameEvents(GameMemory& game) : game_(game) {}
+
+void GameEvents::TrackPed(uint32_t handle)
+{
+    if (!handle || handle == 0xFFFFFFFFu) return;
+    std::lock_guard<std::mutex> lock(trackedMutex_);
+    if (std::find(trackedPeds_.begin(), trackedPeds_.end(), handle) == trackedPeds_.end())
+        trackedPeds_.push_back(handle);
+}
+
+void GameEvents::UntrackPed(uint32_t handle)
+{
+    std::lock_guard<std::mutex> lock(trackedMutex_);
+    trackedPeds_.erase(std::remove(trackedPeds_.begin(), trackedPeds_.end(), handle), trackedPeds_.end());
+}
+
+void GameEvents::TrackVehicle(uint32_t handle)
+{
+    if (!handle || handle == 0xFFFFFFFFu) return;
+    std::lock_guard<std::mutex> lock(trackedMutex_);
+    if (std::find(trackedVehicles_.begin(), trackedVehicles_.end(), handle) == trackedVehicles_.end())
+        trackedVehicles_.push_back(handle);
+}
+
+void GameEvents::UntrackVehicle(uint32_t handle)
+{
+    std::lock_guard<std::mutex> lock(trackedMutex_);
+    trackedVehicles_.erase(std::remove(trackedVehicles_.begin(), trackedVehicles_.end(), handle),
+                           trackedVehicles_.end());
+}
+
+namespace {
+
+int32_t BitsToInt(uint32_t bits)
+{
+    int32_t value = 0;
+    std::memcpy(&value, &bits, sizeof(value));
+    return value;
+}
+
+bool InvokeCondition(const char* command, const std::vector<ScmInput>& inputs, bool& result)
+{
+    result = false;
+    if (!ScmBridge::IsAvailable()) return false;
+    std::vector<uint32_t> outputs;
+    std::string error;
+    return ScmBridge::Invoke(command, inputs, outputs, &error, 1000, &result);
+}
+
+bool InvokeGetInt(const char* command, const std::vector<ScmInput>& inputs, int32_t& value)
+{
+    if (!ScmBridge::IsAvailable()) return false;
+    std::vector<uint32_t> outputs;
+    std::string error;
+    if (!ScmBridge::Invoke(command, inputs, outputs, &error, 1000) || outputs.empty()) return false;
+    value = BitsToInt(outputs[0]);
+    return true;
+}
+
+}
 
 GameEvents::~GameEvents()
 {
@@ -121,13 +184,98 @@ bool __fastcall GameEvents::GenericSaveDetour(int handle)
     return saved;
 }
 
+void GameEvents::PollGameplay()
+{
+    if (!game_.IsGameLoaded() || !ScmBridge::IsAvailable()) return;
+    uint64_t now = GetTickCount64();
+    if (lastGameplayPoll_ != 0 && now - lastGameplayPoll_ < 100) return;
+    lastGameplayPoll_ = now;
+
+    uint32_t playerHandle = 0;
+    if (game_.GetPlayerHandle(playerHandle)) {
+        int32_t health = 0;
+        if (InvokeGetInt("get_char_health", { ScmInput::MakeInt(playerHandle) }, health)) {
+            bool dead = health <= 0;
+            if (dead && !playerWasDead_) pendingEvents_.push_back(Event{Type::PlayerWasted, -1, 0, 0});
+            else if (!dead && playerWasDead_) pendingEvents_.push_back(Event{Type::PlayerRespawn, -1, 0, 0});
+            playerWasDead_ = dead;
+        }
+        bool shooting = false;
+        if (InvokeCondition("is_char_shooting", { ScmInput::MakeInt(playerHandle) }, shooting)) {
+            if (shooting && !playerWasShooting_) {
+                int32_t weapon = 0;
+                int32_t ammo = 0;
+                if (InvokeGetInt("get_current_char_weapon", { ScmInput::MakeInt(playerHandle) }, weapon)) {
+                    InvokeGetInt("get_ammo_in_char_weapon",
+                                 { ScmInput::MakeInt(playerHandle), ScmInput::MakeInt(weapon) }, ammo);
+                }
+                pendingEvents_.push_back(Event{Type::WeaponFired, -1,
+                    static_cast<uint32_t>(weapon), static_cast<uint32_t>(ammo)});
+            }
+            playerWasShooting_ = shooting;
+        }
+    } else {
+        playerWasDead_ = false;
+        playerWasShooting_ = false;
+    }
+
+    std::vector<uint32_t> peds;
+    std::vector<uint32_t> vehicles;
+    {
+        std::lock_guard<std::mutex> lock(trackedMutex_);
+        peds = trackedPeds_;
+        vehicles = trackedVehicles_;
+    }
+    for (uint32_t handle : peds) {
+        bool exists = false;
+        bool known = InvokeCondition("does_char_exist", { ScmInput::MakeInt(handle) }, exists);
+        if (known && !exists) {
+            pendingEvents_.push_back(Event{Type::PedKilled, -1, handle, 0});
+            UntrackPed(handle);
+            continue;
+        }
+        int32_t health = 0;
+        if (known && InvokeGetInt("get_char_health", { ScmInput::MakeInt(handle) }, health) && health <= 0) {
+            pendingEvents_.push_back(Event{Type::PedKilled, -1, handle, 0});
+            UntrackPed(handle);
+        }
+    }
+    for (uint32_t handle : vehicles) {
+        bool exists = false;
+        bool known = InvokeCondition("does_vehicle_exist", { ScmInput::MakeInt(handle) }, exists);
+        if (known && !exists) {
+            pendingEvents_.push_back(Event{Type::VehicleDestroyed, -1, handle, 0});
+            UntrackVehicle(handle);
+            continue;
+        }
+        int32_t health = 0;
+        if (known && InvokeGetInt("get_car_health", { ScmInput::MakeInt(handle) }, health) && health <= 0) {
+            pendingEvents_.push_back(Event{Type::VehicleDestroyed, -1, handle, 0});
+            UntrackVehicle(handle);
+        }
+    }
+}
+
 GameEvents::Event GameEvents::Poll()
 {
+    if (!pendingEvents_.empty()) {
+        Event event = pendingEvents_.front();
+        pendingEvents_.pop_front();
+        return event;
+    }
+
     Event event;
     int saveSlot = pendingSaveSlot_.exchange(-1, std::memory_order_acq_rel);
     if (saveSlot >= 0) {
         event.type = Type::SaveGame;
         event.slot = saveSlot;
+        return event;
+    }
+
+    pendingMissionPassed_ += ScmBridge::ConsumeMissionPassed();
+    if (pendingMissionPassed_ > 0) {
+        --pendingMissionPassed_;
+        event.type = Type::MissionPassed;
         return event;
     }
 
@@ -142,6 +290,13 @@ GameEvents::Event GameEvents::Poll()
         }
     }
     previousLoaded_ = loaded;
+    if (event.type != Type::None) return event;
+
+    PollGameplay();
+    if (!pendingEvents_.empty()) {
+        event = pendingEvents_.front();
+        pendingEvents_.pop_front();
+    }
     return event;
 }
 

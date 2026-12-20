@@ -79,7 +79,7 @@ More examples are in `examples/`: `hello.lua`, `game_api.lua`, `scm.lua`, `imgui
 
 ### Events
 
-`onScriptLoad`, `onScriptTerminate`, `onScriptReload(script)`, `onSystemInitialized`, `onScriptMessage`, `onSystemMessage`, `onExitScript`, `onQuitGame`, `onWindowMessage(msg, wparam, lparam)` (game WndProc messages delivered to the worker thread; queue capped at 256), plus lifecycle events `onLoadGame()`, `onStartNewGame()` and `onSaveGame(slot)` (0-based slot). `addEventHandler(name, fn)` and `removeEventHandler(name, fn)` (returns the number of removed handlers) are also available; handlers may be registered from `main()`, event callbacks and `lua_thread`. Lifecycle events are delivered to the Lua worker thread when a save is loaded (`GenericLoad`), a new game starts, or a save completes (`SaveSlot`).
+`onScriptLoad`, `onScriptTerminate`, `onScriptReload(script)`, `onSystemInitialized`, `onScriptMessage`, `onSystemMessage`, `onExitScript`, `onQuitGame`, `onWindowMessage(msg, wparam, lparam)` (game WndProc messages delivered to the worker thread; queue capped at 256), plus lifecycle events `onLoadGame()`, `onStartNewGame()` and `onSaveGame(slot)` (0-based slot), plus gameplay events `onPlayerWasted()`, `onPlayerRespawn()`, `onWeaponFired(weapon, ammo)`, `onMissionPassed()`, `onPedKilled(handle)`, `onVehicleDestroyed(handle)`. `addEventHandler(name, fn)` and `removeEventHandler(name, fn)` (returns the number of removed handlers) are also available; handlers may be registered from `main()`, event callbacks and `lua_thread`. Lifecycle events are delivered to the Lua worker thread when a save is loaded (`GenericLoad`), a new game starts, or a save completes (`SaveSlot`).
 
 ```lua
 function onScriptMessage(message, script)
@@ -179,6 +179,7 @@ Available globally and through the `game`, `player`, `char` and `car` tables.
 - `game.cancelLoadSave()` — cancel a pending request.
 - `game.saveGame(slot) -> bool` — queue saving to slot `0..7`; the write runs on the game thread (`SaveSlot`/`GenericSave`) and dispatches `onSaveGame(slot)` on success. A second request before completion returns `false`.
 - `game.getSaveStatus() -> "idle" | "pending" | "saved" | "failed"`, `game.cancelSaveGame()` — cancel a pending save.
+- `game.trackPed(handle)` / `game.untrackPed(handle)`, `game.trackVehicle(handle)` / `game.untrackVehicle(handle)` — track entities for `onPedKilled`/`onVehicleDestroyed` (entities from `char.create`/`car.create` are tracked automatically; explicit `char.delete`/`car.delete` does not fire the event).
 - `game.getSaveDirectory() -> string`, `game.isSaveSlotValid(slot) -> bool`, `game.getSaveSlotInfo(slot) -> table` (`slot`, `path`, `exists`, `valid`, `size`, `modified`), `game.deleteSaveSlot(slot) -> bool` — inspect/delete save files `GTAVCSsf1.b..GTAVCSsf8.b` in `Documents\GTA Vice City Stories User Files`.
 
 See `examples/autoload.lua` (skips intro movies via `game.skipIntro()` and loads slot 0 via `game.loadSave(0)`).

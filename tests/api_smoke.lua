@@ -101,6 +101,44 @@ local function testReloadAndDeps(scriptsPath, check)
 
 end
 
+local function testGameplayEvents(check)
+    local seen = { ped = nil, vehicle = nil, mission = 0 }
+    local function onPed(handle) seen.ped = handle end
+    local function onVehicle(handle) seen.vehicle = handle end
+    local function onMission() seen.mission = seen.mission + 1 end
+    addEventHandler("onPedKilled", onPed)
+    addEventHandler("onVehicleDestroyed", onVehicle)
+    addEventHandler("onMissionPassed", onMission)
+
+    local px, py, pz = getPlayerPos()
+    local ped = px and char.create(14, px + 3.0, py + 3.0, pz, 4, 0.0) or nil
+    if ped then
+        char.setHealth(ped, 0)
+        local started = getTickCount()
+        while not seen.ped and getTickCount() - started < 1500 do wait(50) end
+        check("onPedKilled event", seen.ped == ped, tostring(seen.ped) .. "/" .. tostring(ped))
+        if char.exists(ped) then char.delete(ped) end
+    end
+    local carHandle = px and car.create(270, px + 4.0, py + 4.0, pz, 0.0) or nil
+    if carHandle then
+        car.setHealth(carHandle, 0)
+        local started = getTickCount()
+        while not seen.vehicle and getTickCount() - started < 1500 do wait(50) end
+        check("onVehicleDestroyed event", seen.vehicle == carHandle,
+            tostring(seen.vehicle) .. "/" .. tostring(carHandle))
+        if car.exists(carHandle) then car.delete(carHandle) end
+    end
+    local missionOk = scm.invokeSafe("register_mission_passed", "api_test")
+    local started = getTickCount()
+    while seen.mission == 0 and getTickCount() - started < 1500 do wait(50) end
+    check("onMissionPassed event", missionOk == true and seen.mission >= 1, tostring(seen.mission))
+
+    removeEventHandler("onPedKilled", onPed)
+    removeEventHandler("onVehicleDestroyed", onVehicle)
+    removeEventHandler("onMissionPassed", onMission)
+end
+
+
 function main()
     local errors = 0
     local function check(name, cond, detail)
@@ -635,6 +673,7 @@ function main()
     os.remove(victim2File)
 
     testReloadAndDeps(scriptsPath, check)
+    testGameplayEvents(check)
 
     local th, tm = getTimeOfDay()
     local gth, gtm = game.getTimeOfDay()

@@ -93,6 +93,7 @@ void CleanupOrphanOutputs()
 }
 
 VCS_ProcessOneCommandFn g_originalProcessCmd = nullptr;
+std::atomic<uint32_t> g_pendingMissionPassed{0};
 uint32_t g_slotDoneOffset[VCS_SCRIPT_CALL_SLOTS] = {};
 volatile LONG g_slotFault[VCS_SCRIPT_CALL_SLOTS] = {};
 volatile LONG g_slotFaultCode[VCS_SCRIPT_CALL_SLOTS] = {};
@@ -107,6 +108,17 @@ int __fastcall SafeProcessCommand(VCSScript* script)
     uint32_t ip = script->current_ip;
     const uint32_t base = VCS_SCRIPT_CALL_BASE;
     const uint32_t limit = base + static_cast<uint32_t>(VCS_SCRIPT_CALL_SLOTS) * VCS_SCRIPT_CALL_SLOT_SIZE;
+    if (rt && script) {
+        uint8_t* space = vcs_script_space();
+        uint32_t readIp = script->current_ip;
+        if (space && vcs_memory_readable(reinterpret_cast<uintptr_t>(space) + readIp, 2)) {
+            uint16_t opcode = 0;
+            std::memcpy(&opcode, space + readIp, sizeof(opcode));
+            if (opcode == 0x01eb || opcode == 0x036a || opcode == 0x022b) {
+                g_pendingMissionPassed.fetch_add(1, std::memory_order_release);
+            }
+        }
+    }
     if (rt && ip >= base && ip < limit) {
         int slot = static_cast<int>((ip - base) / VCS_SCRIPT_CALL_SLOT_SIZE);
         bool busy = InterlockedCompareExchange(&rt->call_slots[slot].busy, 0, 0) != 0;
@@ -557,6 +569,11 @@ bool ScmBridge::IsAvailable()
 uintptr_t ScmBridge::ScriptSpaceBase()
 {
     return reinterpret_cast<uintptr_t>(vcs_script_space());
+}
+
+uint32_t ScmBridge::ConsumeMissionPassed()
+{
+    return g_pendingMissionPassed.exchange(0, std::memory_order_acq_rel);
 }
 
 uint32_t ScmBridge::ScriptSpaceSize()
