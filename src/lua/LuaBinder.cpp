@@ -982,12 +982,19 @@ int LuaBinder::ScriptObjectIndex(lua_State* state)
 {
     auto* reference = static_cast<ScriptReference*>(luaL_checkudata(state, 1, kScriptMeta));
     if (!reference || !reference->engine) return 0;
+    const char* key = luaL_checkstring(state, 2);
     LuaScript* target = reference->engine->FindScriptById(reference->id);
     if (!target) {
+        if (std::strcmp(key, "isValid") == 0) { lua_pushcfunction(state, &LuaBinder::ScriptMethodIsValid); return 1; }
+        if (std::strcmp(key, "pause") == 0) { lua_pushcfunction(state, &LuaBinder::ScriptMethodPause); return 1; }
+        if (std::strcmp(key, "resume") == 0) { lua_pushcfunction(state, &LuaBinder::ScriptMethodResume); return 1; }
+        if (std::strcmp(key, "unload") == 0) { lua_pushcfunction(state, &LuaBinder::ScriptMethodUnload); return 1; }
+        if (std::strcmp(key, "reload") == 0) { lua_pushcfunction(state, &LuaBinder::ScriptMethodReload); return 1; }
+        if (std::strcmp(key, "status") == 0) { lua_pushstring(state, "dead"); return 1; }
+        if (std::strcmp(key, "id") == 0) { lua_pushnumber(state, reference->id); return 1; }
         lua_pushnil(state);
         return 1;
     }
-    const char* key = luaL_checkstring(state, 2);
     if (std::strcmp(key, "name") == 0) {
         lua_pushstring(state, target->Name().c_str());
         return 1;

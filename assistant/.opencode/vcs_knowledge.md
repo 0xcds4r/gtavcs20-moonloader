@@ -220,3 +220,5 @@ end
 - memory.scan/find pattern parser rewritten token-wise: supports ??/?/* whole-byte wildcards, nibble wildcards 4? and ?4, concatenated pairs; fixed ScanPattern ignoring -2 high-nibble mask (previously matched anything). Verified in game with allocated buffer; smoke test 73 checks, errors=0.
 
 - memory.* address coercion unified through LuaAddress/CoerceNumber: numbers, cdata uint64_t and pointer cdata (void*/T*) now accepted; fallback uses FFI cast to uintptr_t + tonumber. Verified in game with ffi.cast pointers; 74 checks, errors=0.
+
+- Dead script handles: ScriptObjectIndex now returns methods/status="dead"/id even after target removed; previously victim:isValid() threw "attempt to call method isValid (a nil value)" after unload. Smoke test now self-creates temp module/victim and verifies script.load/pause/resume/unload/onScriptTerminate (78 checks, errors=0).

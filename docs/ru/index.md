@@ -320,7 +320,7 @@ local ok, output = console.exec("player")
 
 ## Другие библиотеки
 
-- **`script`**: `script.load(file)`, `script.find(name)`, `script.list()`, `script.get(id)`, `script.this`; у скрипта есть свойства и методы `pause`, `resume`, `unload`, `reload`, `isValid`.
+- **`script`**: `script.load(file)`, `script.find(name)`, `script.list()`, `script.get(id)`, `script.this`; у скрипта есть свойства и методы `pause`, `resume`, `unload`, `reload`, `isValid`. У выгруженного скрипта объект остаётся безопасным: `status == "dead"`, `isValid() == false`, `id` доступен, а методы — no-op.
 - **`inicfg`**: `inicfg.load([defaultTable], [file])`, `inicfg.save(table, [file])`. Файлы хранятся в `scripts/config/`.
 - **ImGui-меню со свободным курсором**: `imgui.set_input_capture(true/false)` включает/выключает перехват мыши/клавиатуры и курсор для собственных меню; сбрасывается при выгрузке скрипта.
 - **Утилиты**: `print(...)`, `wait(ms)`, `thisScript()`, `reloadScripts()`, `addEventHandler(event, fn)`, `removeEventHandler(event, fn)`, `getTickCount()`.

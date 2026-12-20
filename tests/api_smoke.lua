@@ -135,8 +135,13 @@ function main()
     check("event handler add/remove", callsBefore >= 1 and removed2 == 1 and eventCalls == callsBefore,
         tostring(callsBefore) .. "/" .. tostring(removed2) .. "/" .. tostring(eventCalls))
 
+    local scriptsPath = getScriptsDirectory() .. "\\"
+    local moduleFile = scriptsPath .. "zz_test_module.lua"
+    local mfh = io.open(moduleFile, "wb")
+    if mfh then mfh:write("return { value = 42 }\n"); mfh:close() end
     local mod = require("zz_test_module")
     check("require user module", type(mod) == "table" and mod.value == 42, mod and mod.value)
+    os.remove(moduleFile)
 
     local drawCalls = 0
     imgui.on_draw(function() drawCalls = drawCalls + 1 end)
@@ -155,6 +160,35 @@ function main()
     check("script library", type(scripts) == "table" and #scripts >= 1 and me ~= nil and
         type(me.name) == "string" and script.find("API Test") ~= nil and script.get(me.id) ~= nil and
         me:isValid() == true)
+
+    local victimFile = scriptsPath .. "zz_victim.lua"
+    local vfh = io.open(victimFile, "wb")
+    if vfh then
+        vfh:write("function main()\n  while true do wait(100) end\nend\n")
+        vfh:close()
+    end
+    local terminated = nil
+    local function onTerminate(target, reason)
+        if target and target.name == "zz_victim" then terminated = { target.id, reason } end
+    end
+    addEventHandler("onScriptTerminate", onTerminate)
+    local victim = script.load("zz_victim.lua")
+    check("script.load", victim ~= nil and victim.name == "zz_victim" and
+        victim.filename == "zz_victim.lua" and victim:isValid() == true)
+    if victim then
+        wait(120)
+        victim:pause()
+        check("script.pause", victim.status == "paused", tostring(victim.status))
+        victim:resume()
+        check("script.resume", victim.status == "running", tostring(victim.status))
+        victim:unload()
+        wait(200)
+        check("script.unload/onScriptTerminate", victim:isValid() == false and terminated ~= nil and
+            terminated[1] == victim.id and terminated[2] == false,
+            tostring(terminated and terminated[1]) .. "/" .. tostring(victim.id) .. "/" .. tostring(terminated and terminated[2]))
+    end
+    removeEventHandler("onScriptTerminate", onTerminate)
+    os.remove(victimFile)
 
     local pzx, pzy, pzz = getPlayerPos()
     local zoneName = pzx and game.getZoneName(pzx, pzy, pzz) or nil
