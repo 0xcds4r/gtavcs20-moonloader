@@ -291,3 +291,5 @@ end
 - Smoke test verifies raw scm.invokeSafe("get_name_of_zone",...) returns Lua string "HAITI" matching game.getZoneName, covering PushOutputValue string output path (106 checks, errors=0).
 
 - onWindowMessage smoke test now verifies both global function and addEventHandler registration receive each message equally (106 checks, errors=0).
+
+- Fixed ScriptEngine::Tick losing reload requests from Lua: the loop consumed reloadRequested_ with exchange(false) then broke, so the final deferred RequestReload never happened. Now reloadDuringTick local flag triggers RequestReload() for next frame. Verified with temp script calling reloadScripts() from onSystemInitialized -> "Reloading scripts" / second onSystemInitialized / "Scripts reloaded: 8". Smoke tests pass (106 checks; AI bridge pass).

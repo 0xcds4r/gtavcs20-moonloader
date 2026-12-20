@@ -365,17 +365,19 @@ void ScriptEngine::Tick()
 
     uint64_t now = GetTickCount64();
     size_t count = scripts_.size();
+    bool reloadDuringTick = false;
     for (size_t i = 0; i < count && i < scripts_.size(); ++i) {
         LuaScript* script = scripts_[i].get();
         if (!script) continue;
         script->Update(now);
         if (reloadRequested_.exchange(false)) {
+            reloadDuringTick = true;
             break;
         }
     }
     RemoveFinishedScripts();
     ticking_.store(false);
-    if (reloadRequested_.exchange(false)) {
+    if (reloadDuringTick || reloadRequested_.exchange(false)) {
         // Deferred to the next frame to avoid re-entrant script updates.
         RequestReload();
     }
