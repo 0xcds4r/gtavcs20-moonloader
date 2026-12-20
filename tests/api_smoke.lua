@@ -483,6 +483,12 @@ function main()
     check("getTimeOfDay", type(th) == "number" and type(tm) == "number" and
         th >= 0 and th <= 23 and tm >= 0 and tm <= 59 and th == gth and tm == gtm,
         tostring(th) .. ":" .. tostring(tm))
+    local setTimeOk = game.setTimeOfDay(th, tm)
+    local th2, tm2 = getTimeOfDay()
+    check("game.setTimeOfDay", setTimeOk == true and th2 == th and tm2 == tm,
+        tostring(setTimeOk) .. "/" .. tostring(th2) .. ":" .. tostring(tm2))
+    check("hud toggles", type(hud) == "table" and hud.setVisible(true) == true and
+        hud.setRadarVisible(true) == true)
     store_weather()
     local forceOk = game.forceWeather(5)
     local releaseOk = game.releaseWeather()

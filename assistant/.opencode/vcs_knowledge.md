@@ -301,3 +301,5 @@ end
 - Smoke test verifies getGameTimer (nonnegative) and getGroundZ at player position returns numeric ground Z (108 checks, errors=0).
 
 - ImGui smoke test expanded inside on_draw: checkbox, slider_float, drag_float/int, input_text/multiline/int/float, combo, color_edit3, progress_bar, collapsing_header, is_item_hovered/clicked, push/pop_item_width all return expected values without errors (108 checks, errors=0).
+
+- Smoke test verifies game.setTimeOfDay roundtrip with current hour/minute and hud.setVisible/setRadarVisible(true) (110 checks, errors=0).
