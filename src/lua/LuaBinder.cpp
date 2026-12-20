@@ -171,12 +171,9 @@ void WriteIniTable(std::ostringstream& out, lua_State* state, int tableIndex, co
     while (lua_next(state, tableIndex) != 0) {
         if (lua_isstring(state, -2)) {
             std::string key = lua_tostring(state, -2);
-            if (!lua_istable(state, -1)) {
-                if (prefix.empty()) {
-                    out << key << "=";
-                    WriteIniScalar(out, state, -1);
-                    out << "\r\n";
-                }
+            if (!lua_istable(state, -1) && prefix.empty()) {
+                std::ostringstream scalar;
+                if (WriteIniScalar(scalar, state, -1)) out << key << "=" << scalar.str() << "\r\n";
             }
         }
         lua_pop(state, 1);
@@ -195,9 +192,8 @@ void WriteIniSections(std::ostringstream& out, lua_State* state, int tableIndex)
             while (lua_next(state, sectionIndex) != 0) {
                 if (lua_isstring(state, -2)) {
                     std::string key = lua_tostring(state, -2);
-                    out << key << "=";
-                    WriteIniScalar(out, state, -1);
-                    out << "\r\n";
+                    std::ostringstream scalar;
+                    if (WriteIniScalar(scalar, state, -1)) out << key << "=" << scalar.str() << "\r\n";
                 }
                 lua_pop(state, 1);
             }

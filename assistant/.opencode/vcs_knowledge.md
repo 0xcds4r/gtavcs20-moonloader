@@ -305,3 +305,5 @@ end
 - Smoke test verifies game.setTimeOfDay roundtrip with current hour/minute and hud.setVisible/setRadarVisible(true) (110 checks, errors=0).
 
 - inicfg.save now calls fs::EnsureParentDirectory so nested config paths (e.g. subdir/file.ini) work; smoke test saves/loads sub/zz_api_test_sub/nested.ini and removes file+dir (111 checks, errors=0).
+
+- inicfg writer now skips keys with unsupported value types entirely (instead of writing key= with empty value); smoke test asserts ignoredFn/bad/fn are absent after load (111 checks, errors=0).

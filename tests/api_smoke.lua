@@ -241,8 +241,10 @@ function main()
     local iniLoaded = inicfg.load({ title = "default", section = { a = "x", extra = "keep" } }, "zz_api_test.ini")
     local iniOk = iniSaved == true and iniLoaded ~= nil and iniLoaded.title == "  spaced  " and
         iniLoaded.number == 12.5 and iniLoaded.enabled == true and
+        iniLoaded.ignoredFn == nil and
         iniLoaded.section and iniLoaded.section.a == "text" and iniLoaded.section.b == 42 and
-        iniLoaded.section.c == false and iniLoaded.section.extra == "keep"
+        iniLoaded.section.c == false and iniLoaded.section.extra == "keep" and
+        iniLoaded.section.bad == nil and iniLoaded.section.fn == nil
     local configFile = getConfigDirectory() .. "\\zz_api_test.ini"
     os.remove(configFile)
     check("inicfg roundtrip", iniOk)
