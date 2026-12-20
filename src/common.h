@@ -66,11 +66,14 @@ struct GameOffsets {
     static constexpr uintptr_t GameNotLoaded = FrontEndManager + 0x78;
     static constexpr uintptr_t NoMovies = 0x1B513D3;       // gbNoMovies
     static constexpr uintptr_t MovieSkipFlag = 0x2549FE0;  // skip movie wait states
+    static constexpr uintptr_t SaveResultFlag = 0x2549944; // int32 result of last SaveSlot call
     static constexpr uint32_t CheckSlotRva = 0x880A40;     // CheckSlotDataValid(slot)
     static constexpr uint32_t DoSettingsRva = 0x6032A0;    // DoSettingsBeforeStartingAGame(this)
     static constexpr uint32_t FrontendIdleRva = 0x69A7C0;  // rsFRONTENDIDLE handler (game logic thread)
     static constexpr uint32_t GenericLoadRva = 0x880D10;   // GenericLoad() save loader
-    static constexpr uint32_t SaveSlotRva = 0x883800;      // SaveSlot(result, slot) save writer
+    static constexpr uint32_t SaveSlotRva = 0x884520;      // SaveSlot(result, slot) save entry
+    static constexpr uint32_t GenericSaveRva = 0x881B10;   // GenericSave(fileHandle) save writer
+    static constexpr uint32_t GameIdleRva = 0x69ACF0;      // rsIDLE handler (gameplay logic thread)
 };
 
 enum class GameState : int32_t {

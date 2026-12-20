@@ -32,12 +32,14 @@ public:
 
 private:
     static bool __fastcall GenericLoadDetour();
-    static bool __fastcall SaveSlotDetour(void* result, int slot);
+    static uint8_t __fastcall SaveSlotDetour(void* result, int slot);
+    static bool __fastcall GenericSaveDetour(int handle);
 
     GameMemory& game_;
     uintptr_t base_ = 0;
     void* originalGenericLoad_ = nullptr;
     void* originalSaveSlot_ = nullptr;
+    void* originalGenericSave_ = nullptr;
     bool hooksInstalled_ = false;
     bool previousLoaded_ = false;
     std::atomic<int> pendingLoad_{0};

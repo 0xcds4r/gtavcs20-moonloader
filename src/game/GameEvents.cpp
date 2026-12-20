@@ -11,9 +11,11 @@ namespace moonloader {
 namespace {
 
 using GenericLoadFn = bool (__fastcall*)();
-using SaveSlotFn = bool (__fastcall*)(void* result, int slot);
+using SaveSlotFn = uint8_t (__fastcall*)(void* result, int slot);
+using GenericSaveFn = bool (__fastcall*)(int handle);
 
 GameEvents* g_activeEvents = nullptr;
+thread_local int g_currentSaveSlot = -1;
 
 } // namespace
 
@@ -38,13 +40,17 @@ bool GameEvents::Initialize(uintptr_t base)
         if (status != MH_OK && status != MH_ERROR_ALREADY_INITIALIZED) return false;
         void* genericLoad = reinterpret_cast<void*>(base_ + common::GameOffsets::GenericLoadRva);
         void* saveSlot = reinterpret_cast<void*>(base_ + common::GameOffsets::SaveSlotRva);
+        void* genericSave = reinterpret_cast<void*>(base_ + common::GameOffsets::GenericSaveRva);
         MH_STATUS s1 = MH_CreateHook(genericLoad, reinterpret_cast<void*>(&GameEvents::GenericLoadDetour),
                                      &originalGenericLoad_);
         MH_STATUS s2 = MH_CreateHook(saveSlot, reinterpret_cast<void*>(&GameEvents::SaveSlotDetour),
                                      &originalSaveSlot_);
+        MH_STATUS s3 = MH_CreateHook(genericSave, reinterpret_cast<void*>(&GameEvents::GenericSaveDetour),
+                                     &originalGenericSave_);
         bool ok1 = s1 == MH_OK && MH_EnableHook(genericLoad) == MH_OK;
         bool ok2 = s2 == MH_OK && MH_EnableHook(saveSlot) == MH_OK;
-        hooksInstalled_ = ok1 && ok2;
+        bool ok3 = s3 == MH_OK && MH_EnableHook(genericSave) == MH_OK;
+        hooksInstalled_ = ok1 && ok2 && ok3;
     }
     return hooksInstalled_;
 }
@@ -54,14 +60,18 @@ void GameEvents::Shutdown()
     if (hooksInstalled_ && base_) {
         void* genericLoad = reinterpret_cast<void*>(base_ + common::GameOffsets::GenericLoadRva);
         void* saveSlot = reinterpret_cast<void*>(base_ + common::GameOffsets::SaveSlotRva);
+        void* genericSave = reinterpret_cast<void*>(base_ + common::GameOffsets::GenericSaveRva);
         MH_DisableHook(genericLoad);
         MH_RemoveHook(genericLoad);
         MH_DisableHook(saveSlot);
         MH_RemoveHook(saveSlot);
+        MH_DisableHook(genericSave);
+        MH_RemoveHook(genericSave);
         hooksInstalled_ = false;
     }
     originalGenericLoad_ = nullptr;
     originalSaveSlot_ = nullptr;
+    originalGenericSave_ = nullptr;
     if (g_activeEvents == this) g_activeEvents = nullptr;
 }
 
@@ -81,18 +91,31 @@ bool __fastcall GameEvents::GenericLoadDetour()
     return result;
 }
 
-bool __fastcall GameEvents::SaveSlotDetour(void* result, int slot)
+uint8_t __fastcall GameEvents::SaveSlotDetour(void* result, int slot)
 {
     auto original = reinterpret_cast<SaveSlotFn>(g_activeEvents ? g_activeEvents->originalSaveSlot_ : nullptr);
+    if (!original) return 0;
+    int previous = g_currentSaveSlot;
+    g_currentSaveSlot = slot;
+    uint8_t value = 0;
+    bool safe = SafePatch::Run([&]() { value = original(result, slot); });
+    g_currentSaveSlot = previous;
+    if (!safe) SafePatch::Report("GameEvents::SaveSlot");
+    return value;
+}
+
+bool __fastcall GameEvents::GenericSaveDetour(int handle)
+{
+    auto original = reinterpret_cast<GenericSaveFn>(g_activeEvents ? g_activeEvents->originalGenericSave_ : nullptr);
     if (!original) return false;
     bool saved = false;
-    bool safe = SafePatch::Run([&]() { saved = original(result, slot); });
+    bool safe = SafePatch::Run([&]() { saved = original(handle); });
     if (!safe) {
-        SafePatch::Report("GameEvents::SaveSlot");
+        SafePatch::Report("GameEvents::GenericSave");
         return false;
     }
-    if (saved && g_activeEvents) {
-        g_activeEvents->pendingSaveSlot_.store(slot, std::memory_order_release);
+    if (saved && g_activeEvents && g_currentSaveSlot >= 0) {
+        g_activeEvents->pendingSaveSlot_.store(g_currentSaveSlot, std::memory_order_release);
     }
     return saved;
 }

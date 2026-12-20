@@ -923,6 +923,30 @@ int LuaPickupAddBlip(lua_State* state)
     return 1;
 }
 
+int LuaSaveGame(lua_State* state)
+{
+    ScriptEngine* engine = UpvalueEngine(state);
+    int slot = static_cast<int>(luaL_checkinteger(state, 1));
+    bool accepted = engine && engine->Actions().RequestSaveGame(slot);
+    lua_pushboolean(state, accepted ? 1 : 0);
+    return 1;
+}
+
+int LuaCancelSaveGame(lua_State* state)
+{
+    ScriptEngine* engine = UpvalueEngine(state);
+    if (engine) engine->Actions().CancelSaveGame();
+    return 0;
+}
+
+int LuaGetSaveStatus(lua_State* state)
+{
+    ScriptEngine* engine = UpvalueEngine(state);
+    const char* status = engine ? GameActions::SaveStatusName(engine->Actions().GetSaveStatus()) : "unknown";
+    lua_pushstring(state, status);
+    return 1;
+}
+
 int LuaLoadSave(lua_State* state)
 {
     ScriptEngine* engine = UpvalueEngine(state);
@@ -2116,6 +2140,9 @@ void GameApi::Bind(lua_State* state, LuaScript& script)
     RegisterField(state, gameTable, "loadSave", &LuaLoadSave, engine);
     RegisterField(state, gameTable, "cancelLoadSave", &LuaCancelLoadSave, engine);
     RegisterField(state, gameTable, "getLoadStatus", &LuaGetLoadStatus, engine);
+    RegisterField(state, gameTable, "saveGame", &LuaSaveGame, engine);
+    RegisterField(state, gameTable, "cancelSaveGame", &LuaCancelSaveGame, engine);
+    RegisterField(state, gameTable, "getSaveStatus", &LuaGetSaveStatus, engine);
     RegisterField(state, gameTable, "getTimeOfDay", &LuaGetTimeOfDay, engine);
     RegisterField(state, gameTable, "isModelLoaded", &LuaIsModelLoaded, engine);
     RegisterField(state, gameTable, "markModelAsNoLongerNeeded", &LuaMarkModelAsNoLongerNeeded, engine);

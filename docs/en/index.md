@@ -177,6 +177,8 @@ Available globally and through the `game`, `player`, `char` and `car` tables.
 - `game.loadSave(slot) -> bool` — queue loading a slot (0 = `GTAVCSsf1.b`); the request is executed on the game thread in the main menu (via an `rsFRONTENDIDLE` hook) using the same sequence as the Load Game menu action: slot validation, `DoSettingsBeforeStartingAGame`, `m_bWantToRestart`, `m_bWantToLoad`. If called during startup/gameplay, it stays pending until the main menu appears. A second request before completion returns `false`.
 - `game.getLoadStatus() -> "idle" | "pending" | "scheduled" | "no_valid_save" | "failed"`.
 - `game.cancelLoadSave()` — cancel a pending request.
+- `game.saveGame(slot) -> bool` — queue saving to slot `0..7`; the write runs on the game thread (`SaveSlot`/`GenericSave`) and dispatches `onSaveGame(slot)` on success. A second request before completion returns `false`.
+- `game.getSaveStatus() -> "idle" | "pending" | "saved" | "failed"`, `game.cancelSaveGame()` — cancel a pending save.
 
 See `examples/autoload.lua` (skips intro movies via `game.skipIntro()` and loads slot 0 via `game.loadSave(0)`).
 

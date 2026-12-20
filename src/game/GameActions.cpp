@@ -14,6 +14,7 @@ namespace {
 using CheckSlotFn = bool (__fastcall*)(int slot);
 using DoSettingsFn = void (__fastcall*)(void* menuManager);
 using FrontendIdleFn = void (__fastcall*)(void* param);
+using SaveSlotFn = uint8_t (__fastcall*)(void* result, int slot);
 
 GameActions* g_activeActions = nullptr;
 
@@ -45,31 +46,39 @@ bool GameActions::Initialize(uintptr_t base)
     base_ = base;
     pendingSlot_.store(-1, std::memory_order_relaxed);
     loadStatus_.store(static_cast<int>(LoadStatus::Idle), std::memory_order_relaxed);
+    pendingSaveSlot_.store(-1, std::memory_order_relaxed);
+    saveStatus_.store(static_cast<int>(SaveStatus::Idle), std::memory_order_relaxed);
     g_activeActions = this;
     if (!base_) return false;
     if (!hookInstalled_) {
         MH_STATUS status = MH_Initialize();
         if (status != MH_OK && status != MH_ERROR_ALREADY_INITIALIZED) return false;
-        void* target = reinterpret_cast<void*>(base_ + common::GameOffsets::FrontendIdleRva);
-        status = MH_CreateHook(target, reinterpret_cast<void*>(&GameActions::FrontendIdleDetour),
-                               &originalFrontendIdle_);
-        if (status == MH_OK) {
-            status = MH_EnableHook(target);
-            if (status == MH_OK) hookInstalled_ = true;
-        }
+        void* frontend = reinterpret_cast<void*>(base_ + common::GameOffsets::FrontendIdleRva);
+        void* gameIdle = reinterpret_cast<void*>(base_ + common::GameOffsets::GameIdleRva);
+        MH_STATUS s1 = MH_CreateHook(frontend, reinterpret_cast<void*>(&GameActions::FrontendIdleDetour),
+                                     &originalFrontendIdle_);
+        MH_STATUS s2 = MH_CreateHook(gameIdle, reinterpret_cast<void*>(&GameActions::GameIdleDetour),
+                                     &originalGameIdle_);
+        bool ok1 = s1 == MH_OK && MH_EnableHook(frontend) == MH_OK;
+        bool ok2 = s2 == MH_OK && MH_EnableHook(gameIdle) == MH_OK;
+        hookInstalled_ = ok1 && ok2;
     }
-    return true;
+    return hookInstalled_;
 }
 
 void GameActions::Shutdown()
 {
     if (hookInstalled_ && base_) {
-        void* target = reinterpret_cast<void*>(base_ + common::GameOffsets::FrontendIdleRva);
-        MH_DisableHook(target);
-        MH_RemoveHook(target);
+        void* frontend = reinterpret_cast<void*>(base_ + common::GameOffsets::FrontendIdleRva);
+        void* gameIdle = reinterpret_cast<void*>(base_ + common::GameOffsets::GameIdleRva);
+        MH_DisableHook(frontend);
+        MH_RemoveHook(frontend);
+        MH_DisableHook(gameIdle);
+        MH_RemoveHook(gameIdle);
         hookInstalled_ = false;
     }
     originalFrontendIdle_ = nullptr;
+    originalGameIdle_ = nullptr;
     if (g_activeActions == this) g_activeActions = nullptr;
 }
 
@@ -77,6 +86,13 @@ void __fastcall GameActions::FrontendIdleDetour(void* param)
 {
     if (g_activeActions) g_activeActions->Tick();
     auto original = reinterpret_cast<FrontendIdleFn>(g_activeActions ? g_activeActions->originalFrontendIdle_ : nullptr);
+    if (original) original(param);
+}
+
+void __fastcall GameActions::GameIdleDetour(void* param)
+{
+    if (g_activeActions) g_activeActions->Tick();
+    auto original = reinterpret_cast<FrontendIdleFn>(g_activeActions ? g_activeActions->originalGameIdle_ : nullptr);
     if (original) original(param);
 }
 
@@ -88,6 +104,38 @@ bool GameActions::RequestLoadSave(int slot)
         return false;
     loadStatus_.store(static_cast<int>(LoadStatus::Pending), std::memory_order_release);
     return true;
+}
+
+bool GameActions::RequestSaveGame(int slot)
+{
+    if (!base_ || slot < 0 || slot > 7) return false;
+    int expected = -1;
+    if (!pendingSaveSlot_.compare_exchange_strong(expected, slot, std::memory_order_acq_rel))
+        return false;
+    saveStatus_.store(static_cast<int>(SaveStatus::Pending), std::memory_order_release);
+    return true;
+}
+
+void GameActions::CancelSaveGame()
+{
+    int slot = pendingSaveSlot_.exchange(-1, std::memory_order_acq_rel);
+    if (slot >= 0) saveStatus_.store(static_cast<int>(SaveStatus::Idle), std::memory_order_release);
+}
+
+GameActions::SaveStatus GameActions::GetSaveStatus() const
+{
+    return static_cast<SaveStatus>(saveStatus_.load(std::memory_order_acquire));
+}
+
+const char* GameActions::SaveStatusName(SaveStatus status)
+{
+    switch (status) {
+    case SaveStatus::Idle: return "idle";
+    case SaveStatus::Pending: return "pending";
+    case SaveStatus::Saved: return "saved";
+    case SaveStatus::Failed: return "failed";
+    }
+    return "unknown";
 }
 
 void GameActions::CancelLoadSave()
@@ -116,6 +164,28 @@ const char* GameActions::StatusName(LoadStatus status)
 void GameActions::Tick()
 {
     if (!base_) return;
+
+    const int saveSlot = pendingSaveSlot_.load(std::memory_order_acquire);
+    if (saveSlot >= 0 &&
+        game_.GameState() == static_cast<int32_t>(common::GameState::PlayingGame) &&
+        game_.IsGameLoaded()) {
+        SaveSlotFn saveSlotFn = reinterpret_cast<SaveSlotFn>(base_ + common::GameOffsets::SaveSlotRva);
+        int code = -1;
+        bool safe = SafePatch::Run([&]() {
+            code = static_cast<int>(saveSlotFn(
+                reinterpret_cast<void*>(base_ + common::GameOffsets::SaveResultFlag), saveSlot));
+        });
+        int status = 0;
+        uintptr_t statusAddress = base_ + common::GameOffsets::SaveResultFlag;
+        if (vcs_memory_readable(statusAddress, sizeof(int32_t)))
+            status = *reinterpret_cast<volatile int32_t*>(statusAddress);
+        pendingSaveSlot_.store(-1, std::memory_order_release);
+        bool success = safe && status == 0;
+        saveStatus_.store(static_cast<int>(success ? SaveStatus::Saved : SaveStatus::Failed),
+                          std::memory_order_release);
+        return;
+    }
+
     const int slot = pendingSlot_.load(std::memory_order_acquire);
     if (slot < 0) return;
 

@@ -214,6 +214,18 @@ function main()
         (ix == nil or (type(ix) == "number" and type(iy) == "number" and type(iz) == "number")),
         tostring(ir) .. "/" .. tostring(ix))
 
+    local saveAccepted = game.saveGame(7)
+    check("game.saveGame accepted", saveAccepted == true and game.getSaveStatus() == "pending",
+        tostring(saveAccepted) .. "/" .. tostring(game.getSaveStatus()))
+    local saveStart = getTickCount()
+    while game.getSaveStatus() == "pending" and getTickCount() - saveStart < 5000 do
+        wait(50)
+    end
+    check("game.saveGame status", game.getSaveStatus() == "saved", game.getSaveStatus())
+    wait(300)
+    check("onSaveGame event", lifecycle.save >= 1 and lifecycle.saveSlot == 7,
+        tostring(lifecycle.save) .. "/" .. tostring(lifecycle.saveSlot))
+
     local queued = game.loadSave(0)
     local pendingStatus = game.getLoadStatus()
     game.cancelLoadSave()

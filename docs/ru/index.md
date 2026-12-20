@@ -178,6 +178,8 @@ end, 1, 2)
 - `game.loadSave(slot) -> bool` — поставить в очередь загрузку слота (0 = `GTAVCSsf1.b`); запрос выполняется на игровом потоке в главном меню (через хук `rsFRONTENDIDLE`) той же последовательностью, что и пункт Load Game: проверка слота, `DoSettingsBeforeStartingAGame`, `m_bWantToRestart`, `m_bWantToLoad`. Если идёт загрузка/игра, запрос остаётся в очереди до появления главного меню. Повторный запрос до выполнения вернёт `false`.
 - `game.getLoadStatus() -> "idle" | "pending" | "scheduled" | "no_valid_save" | "failed"`.
 - `game.cancelLoadSave()` — отменить ожидающий запрос.
+- `game.saveGame(slot) -> bool` — поставить в очередь сохранение в слот `0..7`; запись выполняется на игровом потоке (`SaveSlot`/`GenericSave`), после успеха рассылается событие `onSaveGame(slot)`. Повторный запрос до завершения вернёт `false`.
+- `game.getSaveStatus() -> "idle" | "pending" | "saved" | "failed"`, `game.cancelSaveGame()` — отменить ожидающее сохранение.
 
 Пример: `examples/autoload.lua` (пропускает вступления через `game.skipIntro()` и загружает первый слот через `game.loadSave(0)`).
 
