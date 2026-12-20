@@ -18,6 +18,7 @@ public:
     LuaThread(const LuaThread&) = delete;
     LuaThread& operator=(const LuaThread&) = delete;
 
+    uint64_t Id() const { return id_; }
     lua_State* State() const { return state_; }
     bool IsMain() const { return mainThread_; }
     bool IsFinished() const { return finished_; }
@@ -33,6 +34,7 @@ private:
     static constexpr uint64_t kForever = ~static_cast<uint64_t>(0);
 
     LuaScript& script_;
+    uint64_t id_ = 0;
     lua_State* state_ = nullptr;
     int registryRef_ = -1;
     bool mainThread_ = false;

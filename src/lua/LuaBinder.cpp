@@ -46,7 +46,7 @@ struct ScriptReference {
 
 struct ThreadReference {
     LuaScript* script;
-    LuaThread* thread;
+    uint64_t threadId;
 };
 
 constexpr const char* kScriptMeta = "MoonLoader.Script";
@@ -55,8 +55,8 @@ constexpr const char* kThreadMeta = "MoonLoader.Thread";
 LuaThread* ResolveThread(lua_State* state)
 {
     auto* reference = static_cast<ThreadReference*>(luaL_checkudata(state, 1, kThreadMeta));
-    if (!reference || !reference->thread || !reference->script) return nullptr;
-    return reference->thread;
+    if (!reference || !reference->threadId || !reference->script) return nullptr;
+    return reference->script->FindThreadById(reference->threadId);
 }
 
 LuaScript* ResolveScript(lua_State* state, int index)
@@ -225,7 +225,7 @@ void LuaBinder::PushScriptReference(lua_State* state, ScriptEngine& engine, LuaS
     lua_setmetatable(state, -2);
 }
 
-void LuaBinder::PushThreadReference(lua_State* state, LuaScript* script, void* thread)
+void LuaBinder::PushThreadReference(lua_State* state, LuaScript* script, LuaThread* thread)
 {
     if (!script || !thread) {
         lua_pushnil(state);
@@ -233,7 +233,7 @@ void LuaBinder::PushThreadReference(lua_State* state, LuaScript* script, void* t
     }
     auto* reference = static_cast<ThreadReference*>(lua_newuserdata(state, sizeof(ThreadReference)));
     reference->script = script;
-    reference->thread = static_cast<LuaThread*>(thread);
+    reference->threadId = thread->Id();
     luaL_getmetatable(state, kThreadMeta);
     lua_setmetatable(state, -2);
 }

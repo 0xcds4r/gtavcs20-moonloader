@@ -59,6 +59,7 @@ public:
     void RenderImGui();
 
     LuaThread* SpawnThread(lua_State* callerState, int argumentCount);
+    LuaThread* FindThreadById(uint64_t id) const;
     void NotifyThreadFinished(LuaThread& thread);
 
 private:

@@ -154,6 +154,17 @@ function main()
     wait(300)
     check("imgui.on_draw from coroutine", drawCalls > 0, drawCalls)
     check("lua_thread coroutine", threadRuns == 2, threadRuns)
+    wait(60)
+    local deadThreadOk = th:status() == "dead"
+    th:terminate()
+    local parkedThread = lua_thread.create(function() wait(10000) end)
+    wait(50)
+    parkedThread:terminate()
+    wait(80)
+    local terminatedStatus = parkedThread:status()
+    parkedThread:terminate()
+    check("thread handle lifecycle", deadThreadOk and terminatedStatus == "dead",
+        tostring(deadThreadOk) .. "/" .. tostring(terminatedStatus))
 
     local me = thisScript()
     local scripts = script.list()

@@ -11,12 +11,19 @@ extern "C" {
 
 #include <windows.h>
 
+#include <atomic>
+
 namespace moonloader {
+
+namespace {
+std::atomic<uint64_t> g_nextThreadId{1};
+}
 
 LuaThread::LuaThread(LuaScript& script, lua_State* state, int registryRef, bool mainThread,
                      std::string name, int initialArguments)
-    : script_(script), state_(state), registryRef_(registryRef), mainThread_(mainThread),
-      wakeTick_(0), pendingArguments_(initialArguments), name_(std::move(name))
+    : script_(script), id_(g_nextThreadId.fetch_add(1, std::memory_order_relaxed)), state_(state),
+      registryRef_(registryRef), mainThread_(mainThread), wakeTick_(0),
+      pendingArguments_(initialArguments), name_(std::move(name))
 {
 }
 

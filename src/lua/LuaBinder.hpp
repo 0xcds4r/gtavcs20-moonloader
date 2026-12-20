@@ -10,13 +10,14 @@ extern "C" {
 namespace moonloader {
 
 class LuaScript;
+class LuaThread;
 class ScriptEngine;
 
 class LuaBinder {
 public:
     static void Bind(ScriptEngine& engine, LuaScript& script);
     static void PushScriptReference(lua_State* state, ScriptEngine& engine, LuaScript* script);
-    static void PushThreadReference(lua_State* state, LuaScript* script, void* thread);
+    static void PushThreadReference(lua_State* state, LuaScript* script, LuaThread* thread);
 
 private:
     static LuaScript* UpvalueScript(lua_State* state);

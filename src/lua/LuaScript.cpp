@@ -98,6 +98,15 @@ void LuaScript::CreateMainThread()
     raw->Resume();
 }
 
+LuaThread* LuaScript::FindThreadById(uint64_t id) const
+{
+    if (!id) return nullptr;
+    for (const auto& thread : threads_) {
+        if (thread && thread->Id() == id) return thread.get();
+    }
+    return nullptr;
+}
+
 LuaThread* LuaScript::SpawnThread(lua_State* callerState, int argumentCount)
 {
     if (!callerState || argumentCount <= 0) return nullptr;
