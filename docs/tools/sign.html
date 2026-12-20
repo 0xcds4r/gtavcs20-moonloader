@@ -37,6 +37,7 @@ code{background:#1c1533;padding:1px 5px;border-radius:4px}
     <button id="gen">Сгенерировать новый ключ</button>
     <label class="btn">Загрузить приватный ключ (PKCS#8 PEM)<input id="keyFile" type="file" accept=".pem,.key,.txt" hidden></label>
     <button id="dlKey" disabled>Скачать приватный ключ .pem</button>
+    <button id="dlPub" disabled>Скачать публичный ключ .pub</button>
   </div>
   <p id="keyStatus" class="muted">Ключ не выбран.</p>
   <div id="iniBox" style="display:none">
@@ -59,7 +60,7 @@ code{background:#1c1533;padding:1px 5px;border-radius:4px}
 <div class="card">
   <h2>3. Как проверяется</h2>
   <p>Плагин читает публичный ключ из <code>scripts/moonloader_security.ini</code> (<code>rsa_modulus</code>, <code>rsa_exponent</code>), хеширует файл скрипта SHA-256 и проверяет base64-подпись из файла <code>&lt;script&gt;.sig</code>. Подписанный скрипт считается доверенным и не ограничивается sandbox-режимом. В логе появится <code>Security: [имя] signature verified</code>.</p>
-  <p class="muted">Важно: приватный ключ храни только у себя; не клади его в папку игры или репозиторий.</p>
+  <p class="muted">Несколько авторов: каждый публикует свой <code>.pub</code> (формат <code>rsa_modulus</code>/<code>rsa_exponent</code>) или PEM-ключ <code>-----BEGIN PUBLIC KEY-----</code>. Пользователь кладёт доверенные ключи в <code>scripts/keys/*.pub</code> или перечисляет их в <code>trusted_keys=keys/alice.pub,keys/bob.pub</code>; подпись проверяется по всем доверенным ключам. Приватный ключ храни только у себя.</p>
 </div>
 </main>
 <script>
@@ -105,6 +106,7 @@ code{background:#1c1533;padding:1px 5px;border-radius:4px}
     privateKey = priv; publicKey = pub; keyJwk = jwk; pemText = pem || '';
     $('signBtn').disabled = false;
     $('dlKey').disabled = !pemText;
+    $('dlPub').disabled = !keyJwk;
     $('keyStatus').innerHTML = '<span class="ok">Ключ готов</span> — RSA-2048, SHA-256';
     showIni();
   }
@@ -128,6 +130,11 @@ code{background:#1c1533;padding:1px 5px;border-radius:4px}
   });
   $('dlKey').addEventListener('click', () => {
     if (pemText) download('moonloader_private.pem', pemText, 'application/x-pem-file');
+  });
+  $('dlPub').addEventListener('click', () => {
+    if (!keyJwk) return;
+    const mod = hex(jwkToBytes(keyJwk.n)), exp = hex(jwkToBytes(keyJwk.e));
+    download('author.pub', 'rsa_modulus=' + mod + '\nrsa_exponent=' + exp + '\n');
   });
   $('keyFile').addEventListener('change', async (ev) => {
     const file = ev.target.files[0]; if (!file) return;
