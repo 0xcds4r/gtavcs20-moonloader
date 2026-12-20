@@ -574,6 +574,9 @@ function main()
         player.isWantedLevelGreater(currentWanted + 1) == false)
     local playerCar = getPlayerCar()
     check("getPlayerCar type", playerCar == nil or type(playerCar) == "number")
+    check("player.isInCar", type(isPlayerInCar(12345)) == "boolean" and
+        player.isInCar(12345) == isPlayerInCar(12345) and
+        type(getPlayerChar()) == "number" and type(isCharInAnyCar(getPlayerChar())) == "boolean")
     check("char conditions", type(char.isOnScreen(getPlayerChar())) == "boolean" and
         type(char.isShooting(getPlayerChar())) == "boolean" and
         type(char.isStopped(getPlayerChar())) == "boolean" and

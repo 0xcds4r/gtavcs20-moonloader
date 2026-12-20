@@ -123,6 +123,7 @@ end, 1, 2)
 | `getPlayerCar()` | Хендл машины или `nil` (на пешем ходу `nil`) |
 | `isPlayerOnFoot()` | Игрок пешком |
 | `isPlayerInAnyCar()` | Игрок в машине |
+| `isPlayerInCar(car)` / `player.isInCar(car)` | Игрок находится в указанной машине (`is_char_in_car`) |
 | `isPlayerDead()`, `isPlayerAlive()` | Проверка состояния |
 | `getPlayerMoney()`, `setPlayerMoney(v)`, `addPlayerMoney(v)` | Деньги |
 | `player.setFrozen(bool)` / `freezePlayer(bool)` | Заморозить/разморозить позицию игрока (`freeze_char_position`) |

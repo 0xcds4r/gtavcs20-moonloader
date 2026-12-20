@@ -1283,6 +1283,18 @@ int LuaSetPlayerWantedLevel(lua_State* state)
     return 1;
 }
 
+int LuaIsPlayerInCar(lua_State* state)
+{
+    ScriptEngine* engine = UpvalueEngine(state);
+    uint32_t car = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    uint32_t handle = 0;
+    bool result = false;
+    bool ok = GetPlayerHandle(engine, handle) &&
+        InvokeCondition2Ints("is_char_in_car", static_cast<int>(handle), static_cast<int>(car), result);
+    lua_pushboolean(state, (ok && result) ? 1 : 0);
+    return 1;
+}
+
 int LuaIsPlayerWantedLevelGreater(lua_State* state)
 {
     ScriptEngine* engine = UpvalueEngine(state);
@@ -2221,6 +2233,8 @@ void GameApi::Bind(lua_State* state, LuaScript& script)
     bind("setPlayerWantedLevel", &LuaSetPlayerWantedLevel, playerTable);
     bind("clearPlayerWantedLevel", &LuaClearPlayerWantedLevel, playerTable);
     bind("isPlayerWantedLevelGreater", &LuaIsPlayerWantedLevelGreater, playerTable);
+    bind("isPlayerInCar", &LuaIsPlayerInCar, playerTable);
+    RegisterField(state, playerTable, "isInCar", &LuaIsPlayerInCar, engine);
     RegisterField(state, playerTable, "isWantedLevelGreater", &LuaIsPlayerWantedLevelGreater, engine);
     bind("getPlayerCurrentWeapon", &LuaPlayerGetCurrentWeapon, playerTable);
     bind("getPlayerAmmoInWeapon", &LuaPlayerGetAmmoInWeapon, playerTable);

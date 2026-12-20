@@ -122,6 +122,7 @@ Available globally and through the `game`, `player`, `char` and `car` tables.
 | `getPlayerCar()` | Vehicle handle or `nil` (returns `nil` when on foot) |
 | `isPlayerOnFoot()` | Player is on foot |
 | `isPlayerInAnyCar()` | Player is in a vehicle |
+| `isPlayerInCar(car)` / `player.isInCar(car)` | Player is in the specified vehicle (`is_char_in_car`) |
 | `isPlayerDead()`, `isPlayerAlive()` | State checks |
 | `getPlayerMoney()`, `setPlayerMoney(v)`, `addPlayerMoney(v)` | Money |
 | `player.setFrozen(bool)` / `freezePlayer(bool)` | Freeze/unfreeze player position (`freeze_char_position`) |
