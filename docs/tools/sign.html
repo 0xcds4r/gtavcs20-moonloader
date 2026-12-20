@@ -1,14 +1,16 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MoonLoader — подпись скриптов / Script signing</title>
+<title>MoonLoader — Script signing</title>
 <style>
 :root{color-scheme:dark}*{box-sizing:border-box}
 body{margin:0;background:#0a0811;color:#ece8f8;font:15px/1.5 system-ui,Segoe UI,Arial,sans-serif}
 header{display:flex;gap:16px;align-items:center;padding:16px 24px;border-bottom:1px solid #241b3b;background:#100c1c}
 header a{color:#b79cff;text-decoration:none}header .sp{flex:1}
+header button.lang{border:1px solid #3a2d62;background:#1a1430;color:#dfd7ff;border-radius:6px;padding:4px 9px;font:inherit;font-size:13px;cursor:pointer}
+header button.lang.on{background:#3a2b68;border-color:#6d57ad}
 main{max-width:920px;margin:0 auto;padding:28px 20px 60px}
 h1{font-size:26px;margin:0 0 8px}h2{font-size:18px;margin:26px 0 10px;color:#cbb8ff}
 p{color:#b9b1d1}.card{border:1px solid #2a2144;background:#130f22;border-radius:12px;padding:18px;margin:14px 0}
@@ -24,51 +26,134 @@ code{background:#1c1533;padding:1px 5px;border-radius:4px}
 </head>
 <body>
 <header>
-  <a href="../">← MoonLoader</a><span class="sp"></span>
-  <a href="../ru/">Документация</a><a href="../en/">Docs</a><a href="../scm/">SCM</a>
+  <a href="../" data-i18n="back">← MoonLoader</a><span class="sp"></span>
+  <a href="../ru/">Docs (RU)</a><a href="../en/">Docs (EN)</a><a href="../scm/">SCM</a>
+  <button class="lang on" id="langEn">EN</button>
+  <button class="lang" id="langRu">RU</button>
 </header>
 <main>
-<h1>Подпись скриптов MoonLoader</h1>
-<p>Инструмент работает полностью в браузере: ключи и файлы никуда не отправляются. Подпись — RSA-2048 PKCS#1 v1.5 + SHA-256 в base64, формат совместим с <code>moonloader_security.ini</code>.</p>
+<h1 data-i18n="title">MoonLoader Script Signing</h1>
+<p data-i18n="intro">This tool works entirely in your browser: keys and files are never sent anywhere. Signature format: RSA-2048 PKCS#1 v1.5 + SHA-256, base64, compatible with <code>moonloader_security.ini</code>.</p>
 
 <div class="card">
-  <h2>1. Ключ RSA</h2>
+  <h2 data-i18n="s1">1. RSA key</h2>
   <div class="row">
-    <button id="gen">Сгенерировать новый ключ</button>
-    <label class="btn">Загрузить приватный ключ (PKCS#8 PEM)<input id="keyFile" type="file" accept=".pem,.key,.txt" hidden></label>
-    <button id="dlKey" disabled>Скачать приватный ключ .pem</button>
-    <button id="dlPub" disabled>Скачать публичный ключ .pub</button>
+    <button id="gen" data-i18n="gen">Generate new key</button>
+    <label class="btn"><span data-i18n="loadKey">Load private key (PKCS#8 PEM)</span><input id="keyFile" type="file" accept=".pem,.key,.txt" hidden></label>
+    <button id="dlKey" disabled data-i18n="dlKey">Download private key .pem</button>
+    <button id="dlPub" disabled data-i18n="dlPub">Download public key .pub</button>
   </div>
-  <p id="keyStatus" class="muted">Ключ не выбран.</p>
+  <p id="keyStatus" class="muted" data-i18n="noKey">No key selected.</p>
   <div id="iniBox" style="display:none">
-    <p>Вставь в <code>scripts/moonloader_security.ini</code>:</p>
+    <p data-i18n="iniHint">Paste this into <code>scripts/moonloader_security.ini</code>:</p>
     <pre id="iniOut"></pre>
-    <div class="row"><button id="copyIni">Скопировать ini-блок</button></div>
+    <div class="row"><button id="copyIni" data-i18n="copyIni">Copy ini block</button></div>
   </div>
 </div>
 
 <div class="card">
-  <h2>2. Подписать скрипт</h2>
+  <h2 data-i18n="s2">2. Sign a script</h2>
   <div class="row">
     <input id="srcFile" type="file" accept=".lua,.luac">
-    <button id="signBtn" disabled>Подписать и скачать .sig</button>
+    <button id="signBtn" disabled data-i18n="signBtn">Sign and download .sig</button>
   </div>
-  <p class="muted">Выбери <code>my_script.lua</code> — будет создан <code>my_script.lua.sig</code>. После любого изменения скрипта подпись нужно создать заново.</p>
-  <pre id="signOut">Подпись не создана.</pre>
+  <p class="muted" data-i18n="signHint">Pick <code>my_script.lua</code> — <code>my_script.lua.sig</code> will be created next to it. Re-sign after any change to the script.</p>
+  <pre id="signOut" data-i18n="notSigned">No signature yet.</pre>
 </div>
 
 <div class="card">
-  <h2>3. Как проверяется</h2>
-  <p>Плагин читает публичный ключ из <code>scripts/moonloader_security.ini</code> (<code>rsa_modulus</code>, <code>rsa_exponent</code>), хеширует файл скрипта SHA-256 и проверяет base64-подпись из файла <code>&lt;script&gt;.sig</code>. Подписанный скрипт считается доверенным и не ограничивается sandbox-режимом. В логе появится <code>Security: [имя] signature verified</code>.</p>
-  <p class="muted">Несколько авторов: каждый публикует свой <code>.pub</code> (формат <code>rsa_modulus</code>/<code>rsa_exponent</code>) или PEM-ключ <code>-----BEGIN PUBLIC KEY-----</code>. Пользователь кладёт доверенные ключи в <code>scripts/keys/*.pub</code> или перечисляет их в <code>trusted_keys=keys/alice.pub,keys/bob.pub</code>; подпись проверяется по всем доверенным ключам. Приватный ключ храни только у себя.</p>
+  <h2 data-i18n="s3">3. How it is verified</h2>
+  <p data-i18n="verifyDesc">The plugin reads the public key(s) from <code>scripts/moonloader_security.ini</code> (<code>rsa_modulus</code>, <code>rsa_exponent</code>, <code>trusted_keys</code>) and <code>scripts/keys/*.pub</code>, hashes the script with SHA-256, and verifies the base64 signature from <code>&lt;script&gt;.sig</code>. Signed scripts are trusted and bypass sandbox mode. The log will show <code>Security: [name] signature verified</code>.</p>
+  <p class="muted" data-i18n="multiAuthor">Multiple authors: each author publishes a <code>.pub</code> file (<code>rsa_modulus</code>/<code>rsa_exponent</code>) or a PEM public key <code>-----BEGIN PUBLIC KEY-----</code>. Users put trusted keys into <code>scripts/keys/*.pub</code> or list them in <code>trusted_keys=keys/alice.pub,keys/bob.pub</code>; a signature is accepted if it matches any trusted key. Keep the private key secret.</p>
 </div>
 </main>
 <script>
 (function () {
   'use strict';
+  const I18N = {
+    en: {
+      title: 'MoonLoader Script Signing',
+      back: '← MoonLoader',
+      intro: 'This tool works entirely in your browser: keys and files are never sent anywhere. Signature format: RSA-2048 PKCS#1 v1.5 + SHA-256, base64, compatible with moonloader_security.ini.',
+      s1: '1. RSA key', gen: 'Generate new key', loadKey: 'Load private key (PKCS#8 PEM)',
+      dlKey: 'Download private key .pem', dlPub: 'Download public key .pub', noKey: 'No key selected.',
+      iniHint: 'Paste this into scripts/moonloader_security.ini:', copyIni: 'Copy ini block', copied: 'Copied',
+      s2: '2. Sign a script', signBtn: 'Sign and download .sig',
+      signHint: 'Pick my_script.lua — my_script.lua.sig will be created next to it. Re-sign after any change to the script.',
+      notSigned: 'No signature yet.', s3: '3. How it is verified',
+      verifyDesc: 'The plugin reads the public key(s) from scripts/moonloader_security.ini (rsa_modulus, rsa_exponent, trusted_keys) and scripts/keys/*.pub, hashes the script with SHA-256, and verifies the base64 signature from <script>.sig. Signed scripts are trusted and bypass sandbox mode. The log will show Security: [name] signature verified.',
+      multiAuthor: 'Multiple authors: each author publishes a .pub file (rsa_modulus/rsa_exponent) or a PEM public key -----BEGIN PUBLIC KEY-----. Users put trusted keys into scripts/keys/*.pub or list them in trusted_keys=keys/alice.pub,keys/bob.pub; a signature is accepted if it matches any trusted key. Keep the private key secret.',
+      keyReady: 'Key ready', keyGen: 'Generating key…', keyErr: 'Error: ', webcrypto: 'WebCrypto is unavailable (HTTPS/localhost required).',
+      keyLoadErr: 'Could not load key: ', needKey: 'Choose or generate a key first.', needFile: 'Choose a script file (.lua or .luac).',
+      done: 'Done', verified: 'signature verified locally', verifyFail: 'verification failed', signErr: 'Signing error: '
+    },
+    ru: {
+      title: 'Подпись скриптов MoonLoader',
+      back: '← MoonLoader',
+      intro: 'Инструмент работает полностью в браузере: ключи и файлы никуда не отправляются. Формат подписи: RSA-2048 PKCS#1 v1.5 + SHA-256, base64, совместим с moonloader_security.ini.',
+      s1: '1. Ключ RSA', gen: 'Сгенерировать новый ключ', loadKey: 'Загрузить приватный ключ (PKCS#8 PEM)',
+      dlKey: 'Скачать приватный ключ .pem', dlPub: 'Скачать публичный ключ .pub', noKey: 'Ключ не выбран.',
+      iniHint: 'Вставь в scripts/moonloader_security.ini:', copyIni: 'Скопировать ini-блок', copied: 'Скопировано',
+      s2: '2. Подписать скрипт', signBtn: 'Подписать и скачать .sig',
+      signHint: 'Выбери my_script.lua — будет создан my_script.lua.sig. После любого изменения скрипта подпись нужно создать заново.',
+      notSigned: 'Подпись не создана.', s3: '3. Как проверяется',
+      verifyDesc: 'Плагин читает публичные ключи из scripts/moonloader_security.ini (rsa_modulus, rsa_exponent, trusted_keys) и scripts/keys/*.pub, хеширует скрипт SHA-256 и проверяет base64-подпись из <script>.sig. Подписанный скрипт считается доверенным и не ограничивается sandbox-режимом. В логе появится Security: [имя] signature verified.',
+      multiAuthor: 'Несколько авторов: каждый публикует свой .pub (rsa_modulus/rsa_exponent) или PEM-ключ -----BEGIN PUBLIC KEY-----. Пользователь кладёт доверенные ключи в scripts/keys/*.pub или перечисляет их в trusted_keys=keys/alice.pub,keys/bob.pub; подпись принимается, если совпала с любым доверенным ключом. Приватный ключ храни только у себя.',
+      keyReady: 'Ключ готов', keyGen: 'Генерация ключа…', keyErr: 'Ошибка: ', webcrypto: 'WebCrypto недоступен (нужен HTTPS/localhost).',
+      keyLoadErr: 'Не удалось загрузить ключ: ', needKey: 'Сначала выбери или сгенерируй ключ.', needFile: 'Выбери файл скрипта (.lua или .luac).',
+      done: 'Готово', verified: 'подпись проверена локально', verifyFail: 'ошибка проверки', signErr: 'Ошибка подписи: '
+    }
+  };
+  let lang = 'en';
+  try {
+    const q = new URLSearchParams(location.search).get('lang');
+    const saved = localStorage.getItem('ml_sign_lang');
+    if (q === 'ru' || q === 'en') lang = q;
+    else if (saved === 'ru') lang = 'ru';
+  } catch (_) {}
+  function t(key) { return (I18N[lang] && I18N[lang][key]) || I18N.en[key] || key; }
+  function applyLang() {
+    document.documentElement.lang = lang;
+    document.title = t('title');
+    document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
+    const intro = document.querySelector('[data-i18n="intro"]');
+    if (intro) intro.innerHTML = lang === 'ru'
+      ? 'Инструмент работает полностью в браузере: ключи и файлы никуда не отправляются. Формат подписи: RSA-2048 PKCS#1 v1.5 + SHA-256, base64, совместим с <code>moonloader_security.ini</code>.'
+      : 'This tool works entirely in your browser: keys and files are never sent anywhere. Signature format: RSA-2048 PKCS#1 v1.5 + SHA-256, base64, compatible with <code>moonloader_security.ini</code>.';
+    const iniHint = document.querySelector('[data-i18n="iniHint"]');
+    if (iniHint) iniHint.innerHTML = lang === 'ru'
+      ? 'Вставь в <code>scripts/moonloader_security.ini</code>:'
+      : 'Paste this into <code>scripts/moonloader_security.ini</code>:';
+    const signHint = document.querySelector('[data-i18n="signHint"]');
+    if (signHint) signHint.innerHTML = lang === 'ru'
+      ? 'Выбери <code>my_script.lua</code> — будет создан <code>my_script.lua.sig</code>. После любого изменения скрипта подпись нужно создать заново.'
+      : 'Pick <code>my_script.lua</code> — <code>my_script.lua.sig</code> will be created next to it. Re-sign after any change to the script.';
+    const verifyDesc = document.querySelector('[data-i18n="verifyDesc"]');
+    if (verifyDesc) verifyDesc.innerHTML = lang === 'ru'
+      ? 'Плагин читает публичные ключи из <code>scripts/moonloader_security.ini</code> (<code>rsa_modulus</code>, <code>rsa_exponent</code>, <code>trusted_keys</code>) и <code>scripts/keys/*.pub</code>, хеширует скрипт SHA-256 и проверяет base64-подпись из <code>&lt;script&gt;.sig</code>. Подписанный скрипт считается доверенным и не ограничивается sandbox-режимом. В логе появится <code>Security: [имя] signature verified</code>.'
+      : 'The plugin reads the public key(s) from <code>scripts/moonloader_security.ini</code> (<code>rsa_modulus</code>, <code>rsa_exponent</code>, <code>trusted_keys</code>) and <code>scripts/keys/*.pub</code>, hashes the script with SHA-256, and verifies the base64 signature from <code>&lt;script&gt;.sig</code>. Signed scripts are trusted and bypass sandbox mode. The log will show <code>Security: [name] signature verified</code>.';
+    const multi = document.querySelector('[data-i18n="multiAuthor"]');
+    if (multi) multi.innerHTML = lang === 'ru'
+      ? 'Несколько авторов: каждый публикует свой <code>.pub</code> (формат <code>rsa_modulus</code>/<code>rsa_exponent</code>) или PEM-ключ <code>-----BEGIN PUBLIC KEY-----</code>. Пользователь кладёт доверенные ключи в <code>scripts/keys/*.pub</code> или перечисляет их в <code>trusted_keys=keys/alice.pub,keys/bob.pub</code>; подпись принимается, если совпала с любым доверенным ключом. Приватный ключ храни только у себя.'
+      : 'Multiple authors: each author publishes a <code>.pub</code> file (<code>rsa_modulus</code>/<code>rsa_exponent</code>) or a PEM public key <code>-----BEGIN PUBLIC KEY-----</code>. Users put trusted keys into <code>scripts/keys/*.pub</code> or list them in <code>trusted_keys=keys/alice.pub,keys/bob.pub</code>; a signature is accepted if it matches any trusted key. Keep the private key secret.';
+    document.getElementById('langEn').classList.toggle('on', lang === 'en');
+    document.getElementById('langRu').classList.toggle('on', lang === 'ru');
+    if (!privateKey) document.getElementById('keyStatus').textContent = t('noKey');
+    if (!signedOnce) document.getElementById('signOut').textContent = t('notSigned');
+    else if (lastSig) renderSigned(lastSig.name, lastSig.text, lastSig.verified);
+  }
+  function setLang(next) {
+    lang = next;
+    try { localStorage.setItem('ml_sign_lang', lang); } catch (_) {}
+    applyLang();
+  }
+  document.getElementById('langEn').addEventListener('click', () => setLang('en'));
+  document.getElementById('langRu').addEventListener('click', () => setLang('ru'));
+
   const subtle = window.crypto && window.crypto.subtle;
   const alg = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' };
   let privateKey = null, publicKey = null, keyJwk = null, pemText = '';
+  let signedOnce = false, lastSig = null;
   const $ = (id) => document.getElementById(id);
 
   function b64(buf) {
@@ -83,9 +168,7 @@ code{background:#1c1533;padding:1px 5px;border-radius:4px}
     for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
     return out;
   }
-  function hex(bytes) {
-    return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
-  }
+  function hex(bytes) { return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join(''); }
   function jwkToBytes(value) {
     const s = value.replace(/-/g, '+').replace(/_/g, '/');
     const pad = s.length % 4 ? '='.repeat(4 - (s.length % 4)) : '';
@@ -98,8 +181,7 @@ code{background:#1c1533;padding:1px 5px;border-radius:4px}
   function showIni() {
     if (!keyJwk) return;
     const mod = hex(jwkToBytes(keyJwk.n)), exp = hex(jwkToBytes(keyJwk.e));
-    $('iniOut').textContent =
-      'mode=sandbox\nwarn_unsigned=1\ntrusted=autoload.lua\nrsa_modulus=' + mod + '\nrsa_exponent=' + exp;
+    $('iniOut').textContent = 'mode=sandbox\nwarn_unsigned=1\ntrusted=autoload.lua\nrsa_modulus=' + mod + '\nrsa_exponent=' + exp;
     $('iniBox').style.display = '';
   }
   function setKey(priv, pub, jwk, pem) {
@@ -107,7 +189,7 @@ code{background:#1c1533;padding:1px 5px;border-radius:4px}
     $('signBtn').disabled = false;
     $('dlKey').disabled = !pemText;
     $('dlPub').disabled = !keyJwk;
-    $('keyStatus').innerHTML = '<span class="ok">Ключ готов</span> — RSA-2048, SHA-256';
+    $('keyStatus').innerHTML = '<span class="ok">' + t('keyReady') + '</span> — RSA-2048, SHA-256';
     showIni();
   }
   function download(name, data, type) {
@@ -116,17 +198,21 @@ code{background:#1c1533;padding:1px 5px;border-radius:4px}
     const a = document.createElement('a'); a.href = url; a.download = name; a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
+  function renderSigned(name, text, verified) {
+    $('signOut').innerHTML = '<span class="ok">' + t('done') + '</span> · ' + name + '.sig · ' +
+      (verified ? t('verified') : t('verifyFail')) + '\n\n' + text;
+  }
 
   $('gen').addEventListener('click', async () => {
-    if (!subtle) { $('keyStatus').innerHTML = '<span class="err">WebCrypto недоступен (нужен HTTPS/localhost).</span>'; return; }
-    $('keyStatus').textContent = 'Генерация ключа…';
+    if (!subtle) { $('keyStatus').innerHTML = '<span class="err">' + t('webcrypto') + '</span>'; return; }
+    $('keyStatus').textContent = t('keyGen');
     try {
       const pair = await subtle.generateKey({ ...alg, modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]) }, true, ['sign', 'verify']);
       const pkcs8 = await subtle.exportKey('pkcs8', pair.privateKey);
       const jwk = await subtle.exportKey('jwk', pair.privateKey);
       pair.privateKey = await subtle.importKey('pkcs8', pkcs8, alg, true, ['sign']);
       setKey(pair.privateKey, pair.publicKey, jwk, pemFromDer(pkcs8, 'PRIVATE KEY'));
-    } catch (e) { $('keyStatus').innerHTML = '<span class="err">Ошибка: ' + e.message + '</span>'; }
+    } catch (e) { $('keyStatus').innerHTML = '<span class="err">' + t('keyErr') + e.message + '</span>'; }
   });
   $('dlKey').addEventListener('click', () => {
     if (pemText) download('moonloader_private.pem', pemText, 'application/x-pem-file');
@@ -147,25 +233,30 @@ code{background:#1c1533;padding:1px 5px;border-radius:4px}
       const pubDer = await subtle.exportKey('spki', await subtle.importKey('jwk', { kty: 'RSA', n: jwk.n, e: jwk.e, alg: 'RS256', ext: true }, alg, true, ['verify']));
       const pub = await subtle.importKey('spki', pubDer, alg, true, ['verify']);
       setKey(priv, pub, jwk, text);
-    } catch (e) { $('keyStatus').innerHTML = '<span class="err">Не удалось загрузить ключ: ' + e.message + '</span>'; }
+    } catch (e) { $('keyStatus').innerHTML = '<span class="err">' + t('keyLoadErr') + e.message + '</span>'; }
   });
   $('copyIni').addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText($('iniOut').textContent); $('copyIni').textContent = 'Скопировано'; setTimeout(() => $('copyIni').textContent = 'Скопировать ini-блок', 1200); } catch (_) {}
+    try {
+      await navigator.clipboard.writeText($('iniOut').textContent);
+      $('copyIni').textContent = t('copied');
+      setTimeout(() => { $('copyIni').textContent = t('copyIni'); }, 1200);
+    } catch (_) {}
   });
   $('signBtn').addEventListener('click', async () => {
     const file = $('srcFile').files[0];
-    if (!privateKey || !publicKey) { $('signOut').textContent = 'Сначала выбери или сгенерируй ключ.'; return; }
-    if (!file) { $('signOut').textContent = 'Выбери файл скрипта (.lua или .luac).'; return; }
+    if (!privateKey || !publicKey) { $('signOut').textContent = t('needKey'); return; }
+    if (!file) { $('signOut').textContent = t('needFile'); return; }
     try {
       const data = await file.arrayBuffer();
       const sig = await subtle.sign(alg, privateKey, data);
       const verified = await subtle.verify(alg, publicKey, sig, data);
       const sigText = b64(sig);
-      $('signOut').innerHTML = '<span class="ok">Готово</span> · ' + file.name + '.sig · ' +
-        (verified ? 'подпись проверена локально' : 'ошибка проверки') + '\n\n' + sigText;
+      signedOnce = true; lastSig = { name: file.name, text: sigText, verified };
+      renderSigned(file.name, sigText, verified);
       download(file.name + '.sig', sigText + '\n', 'text/plain');
-    } catch (e) { $('signOut').innerHTML = '<span class="err">Ошибка подписи: ' + e.message + '</span>'; }
+    } catch (e) { $('signOut').innerHTML = '<span class="err">' + t('signErr') + e.message + '</span>'; }
   });
+  applyLang();
 })();
 </script>
 </body>
