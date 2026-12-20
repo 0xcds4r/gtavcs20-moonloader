@@ -200,12 +200,15 @@ function main()
     if hookCode then
         memory.writeBytes(hookCode, string.char(0xB8, 0x2A, 0x00, 0x00, 0x00, 0xC3, 0x90, 0x90, 0x90, 0x90))
         local rawResult = memory.call(hookCode)
+        local ffiLib = require("ffi")
+        local cdataCall = memory.call(ffiLib.cast("void*", hookCode))
         local hookCalls = 0
         local hookMode = 0
         local hid, herr = memory.hook(hookCode, function(original, a, b, c, d, e, f)
             hookCalls = hookCalls + 1
             if hookMode == 1 then return 77 end
             if hookMode == 2 then return original(a, b, c, d, e, f) + 1 end
+            if hookMode == 3 then return false end
             return nil
         end)
         local dupId, dupErr = memory.hook(hookCode, function(original) return nil end)
@@ -214,12 +217,14 @@ function main()
         local callOriginal = false
         local callPassthrough = false
         local callDisabled = false
+        local callBoolFalse = false
         local callAfterUnhook = false
         local stats1, stats2, orig = nil, nil, nil
         if hid then
             hookMode = 1; callOverride = memory.call(hookCode) == 77
             hookMode = 2; callOriginal = memory.call(hookCode) == 43
             hookMode = 0; callPassthrough = memory.call(hookCode) == 42
+            hookMode = 3; callBoolFalse = memory.call(hookCode) == 0
             orig = memory.callOriginal(hid, 0, 0, 0, 0, 0, 0)
             memory.hookEnabled(hid, false)
             local before = hookCalls
@@ -230,10 +235,11 @@ function main()
             callAfterUnhook = memory.call(hookCode) == 42
             stats2 = memory.hookStats(hid)
         end
-        hookOk = rawResult == 42 and hid ~= nil and dupId == nil and type(dupErr) == "string" and
-            stats0 ~= nil and stats0.target == hookCode and callOverride and callOriginal and
-            callPassthrough and orig == 42 and callDisabled and stats1 ~= nil and
-            stats1.calls == 3 and stats1.skipped == 0 and stats1.errors == 0 and stats2 == nil and callAfterUnhook
+        hookOk = rawResult == 42 and cdataCall == 42 and hid ~= nil and dupId == nil and
+            type(dupErr) == "string" and stats0 ~= nil and stats0.target == hookCode and
+            callOverride and callOriginal and callPassthrough and callBoolFalse and orig == 42 and
+            callDisabled and stats1 ~= nil and stats1.calls == 4 and stats1.skipped == 0 and
+            stats1.errors == 0 and stats2 == nil and callAfterUnhook
         hookDetail = tostring(rawResult) .. "/" .. tostring(hid) .. "/" .. tostring(dupErr) ..
             "/" .. tostring(stats1 and stats1.calls)
         if dupId then memory.unhook(dupId) end

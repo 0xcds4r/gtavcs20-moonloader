@@ -321,3 +321,5 @@ end
 - object.create/create_object_no_offset now validate model via EnsureModelLoaded (optional timeout 5th arg), return nil+error on invalid/unloaded model; PushHandleOrNil normalizes 0xFFFFFFFF to nil. Smoke test object.create(0) returns nil/"model 0 was not loaded" (115 checks, errors=0).
 
 - car.create and char.create also treat 0xFFFFFFFF handle as creation failure (in addition to 0). Smoke 115 checks, errors=0; reload and AI bridge smokes pass.
+
+- memory.hook smoke test now also checks memory.call with FFI pointer cdata and callback returning boolean false (overrides with 0, skips original); stats.calls==4 (115 checks, errors=0).
