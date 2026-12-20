@@ -633,6 +633,9 @@ function main()
     local path = package.path or ""
     check("package.path scripts", path:find("scripts", 1, true) ~= nil, path)
 
+    local badObject, badObjectErr = object.create(0, 0, 0, 0)
+    check("object.create invalid model", badObject == nil and type(badObjectErr) == "string",
+        tostring(badObject) .. "/" .. tostring(badObjectErr))
     check("object API", type(object) == "table" and type(object.create) == "function" and
         type(object.delete) == "function" and type(object.getPos) == "function" and
         type(object.setPos) == "function" and type(object.setVelocity) == "function" and

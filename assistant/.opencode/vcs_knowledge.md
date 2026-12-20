@@ -317,3 +317,5 @@ end
 - Added char.isInCar(handle, carHandle), char.isInModel(handle, model), char.isModel(handle, model) (is_char_in_car/is_char_in_model/is_char_model). Smoke test checks types (113 checks, errors=0).
 
 - GetVehicleOfChar (getPlayerCar/getCharCar) now rejects 0 and 0xFFFFFFFF invalid car handles from store_car_char_is_in. Smoke test checks getPlayerCar nil/number (114 checks, errors=0).
+
+- object.create/create_object_no_offset now validate model via EnsureModelLoaded (optional timeout 5th arg), return nil+error on invalid/unloaded model; PushHandleOrNil normalizes 0xFFFFFFFF to nil. Smoke test object.create(0) returns nil/"model 0 was not loaded" (115 checks, errors=0).

@@ -405,10 +405,12 @@ int LuaAddExplosion(lua_State* state)
 
 bool PushHandleOrNil(lua_State* state, const std::vector<uint32_t>& outputs)
 {
-    if (outputs.empty()) { lua_pushnil(state); return false; }
+    if (outputs.empty() || outputs[0] == 0xFFFFFFFFu) { lua_pushnil(state); return false; }
     lua_pushnumber(state, static_cast<lua_Number>(outputs[0]));
     return true;
 }
+
+bool EnsureModelLoaded(int model, uint32_t timeoutMs);
 
 int LuaObjectCreateCommon(lua_State* state, const char* command)
 {
@@ -416,13 +418,23 @@ int LuaObjectCreateCommon(lua_State* state, const char* command)
     float x = static_cast<float>(luaL_checknumber(state, 2));
     float y = static_cast<float>(luaL_checknumber(state, 3));
     float z = static_cast<float>(luaL_checknumber(state, 4));
+    uint32_t timeout = static_cast<uint32_t>(luaL_optinteger(state, 5, 3000));
+    if (!EnsureModelLoaded(model, timeout)) {
+        lua_pushnil(state);
+        lua_pushfstring(state, "model %d was not loaded", model);
+        return 2;
+    }
     std::vector<uint32_t> outputs;
     if (!InvokeOutputs(command, { ScmInput::MakeInt(model), ScmInput::MakeFloat(x),
         ScmInput::MakeFloat(y), ScmInput::MakeFloat(z) }, outputs)) {
         lua_pushnil(state);
-        return 1;
+        lua_pushliteral(state, "create_object failed");
+        return 2;
     }
-    PushHandleOrNil(state, outputs);
+    if (!PushHandleOrNil(state, outputs)) {
+        lua_pushliteral(state, "create_object failed");
+        return 2;
+    }
     return 1;
 }
 
