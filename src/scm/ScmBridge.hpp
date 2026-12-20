@@ -71,6 +71,7 @@ public:
     static bool GetCommandMetadata(uint16_t opcode, ScmCommandMetadata& out);
     static uintptr_t ScriptSpaceBase();
     static uint32_t ScriptSpaceSize();
+    static bool ScriptString(uint32_t offset, std::string& out);
     static void BindLua(lua_State* state, LuaScript& script);
     static int LuaDispatch(lua_State* state);
     static int LuaMakeInt(lua_State* state);

@@ -173,6 +173,16 @@ uint32_t ReadIntegerBits(lua_State* state, int index, char type)
     return static_cast<uint32_t>(i);
 }
 
+const char* ResolveScriptString(uint32_t offset)
+{
+    if (!offset || offset > 16u * 1024u * 1024u) return nullptr;
+    uint8_t* space = vcs_script_space();
+    if (!space) return nullptr;
+    const char* text = reinterpret_cast<const char*>(space + offset);
+    if (!vcs_memory_readable(reinterpret_cast<uintptr_t>(text), 1)) return nullptr;
+    return text;
+}
+
 void PushOutputValue(lua_State* state, uint32_t bits, char type)
 {
     switch (type) {
@@ -186,8 +196,8 @@ void PushOutputValue(lua_State* state, uint32_t bits, char type)
         lua_pushboolean(state, bits ? 1 : 0);
         break;
     case 's': {
-        const char* text = vcs_script_string(bits);
-        if (text && vcs_memory_readable(bits, 1)) {
+        const char* text = ResolveScriptString(bits);
+        if (text) {
             lua_pushstring(state, text);
         } else {
             lua_pushnumber(state, static_cast<lua_Number>(bits));
@@ -552,6 +562,16 @@ uintptr_t ScmBridge::ScriptSpaceBase()
 uint32_t ScmBridge::ScriptSpaceSize()
 {
     return vcs_script_space_size();
+}
+
+bool ScmBridge::ScriptString(uint32_t offset, std::string& out)
+{
+    out.clear();
+    if (!offset) return false;
+    const char* text = ResolveScriptString(offset);
+    if (!text) return false;
+    out = text;
+    return true;
 }
 
 int ScmBridge::InputCount(const ScmCommandInfo& info)

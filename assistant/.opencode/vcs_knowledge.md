@@ -214,3 +214,5 @@ end
 - Compatibility aliases: getCursorPos/setCursorPos (+ input table); input.isAnyKeyDown/getDownKeys; memory.write/setint negative number conversion fixed via LuaWriteValue; ScmBridge orphan output buffers cleaned up when slots finish (no permanent leak on timeout).
 
 - Filesystem globals added: doesFileExist, doesDirectoryExist, getWorkingDirectory([simple]), getGameDirectory, getScriptsDirectory, getConfigDirectory (use GamePaths from ScriptEngine). Smoke test passes (71 checks, errors=0).
+
+- Fixed SCM string outputs (PushOutputValue 's'): vcs_script_string() caps at VCS_SCRIPT_SPACE_SIZE 300000 in the loader header, but VCS 20th script string table lies beyond that (e.g. "HAITI" at offset 1932168). ScmBridge now resolves offsets via ResolveScriptString (script space + readable, up to 16 MB). Added game.getZoneName(x,y,z). Verified in game: returns HAITI; smoke test 72 checks, errors=0.

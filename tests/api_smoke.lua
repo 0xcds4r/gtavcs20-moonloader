@@ -125,6 +125,10 @@ function main()
         type(me.name) == "string" and script.find("API Test") ~= nil and script.get(me.id) ~= nil and
         me:isValid() == true)
 
+    local pzx, pzy, pzz = getPlayerPos()
+    local zoneName = pzx and game.getZoneName(pzx, pzy, pzz) or nil
+    check("game.getZoneName", type(zoneName) == "string" and #zoneName > 0, tostring(zoneName))
+
     local workDir = getWorkingDirectory()
     local gameDir = getGameDirectory()
     local scriptsDir = getScriptsDirectory()
