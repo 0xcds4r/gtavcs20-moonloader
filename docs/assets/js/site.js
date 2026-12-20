@@ -9,18 +9,20 @@ const lb=document.createElement('div');lb.className='ov lb';document.body.append
 document.addEventListener('click',e=>{const i=e.target.closest('#doc img,.shot img');if(i){lb.innerHTML='<img src="'+i.src+'" alt="">';lb.classList.add('show')}});
 const doc=$('#doc'),idx=[];
 if(doc){
-  $$('div.highlighter-rouge',doc).forEach(b=>{const l=(b.className.match(/language-([\w-]+)/)||[])[1]||'text',h=document.createElement('div');h.className='ch';h.innerHTML='<span>'+l+'</span><button type="button">'+L.copy+'</button>';b.prepend(h);const btn=h.lastChild;btn.onclick=async()=>{await navigator.clipboard.writeText($('pre',b).innerText);btn.textContent=L.ok;setTimeout(()=>btn.textContent=L.copy,1400)}});
+  $$('pre',doc).forEach(p=>{let b=p.closest('div.highlighter-rouge');if(!b){b=document.createElement('div');b.className='highlighter-rouge';p.replaceWith(b);b.append(p)}if($('.ch',b))return;const l=((b.className+' '+(p.firstElementChild?p.firstElementChild.className:'')).match(/language-([\w-]+)/)||[])[1]||'text',h=document.createElement('div');h.className='ch';h.innerHTML='<span>'+l+'</span><button type="button">'+L.copy+'</button>';b.prepend(h);const btn=h.lastChild;btn.onclick=async()=>{await navigator.clipboard.writeText(p.innerText);btn.textContent=L.ok;setTimeout(()=>btn.textContent=L.copy,1400)}});
   $$('table',doc).forEach(t=>{const w=document.createElement('div');w.className='tw';t.replaceWith(w);w.append(t)});
   const hs=$$('h2,h3',doc),T=hs.map(h=>h.textContent.trim()),seen=new Set();
   hs.forEach(h=>{if(!h.id||/^section/.test(h.id)){const s=T[hs.indexOf(h)].toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-|-$/g,'')||'s';let n=s,k=1;while(seen.has(n)||document.getElementById(n))n=s+'-'+k++;h.id=n}seen.add(h.id);const a=document.createElement('a');a.className='anc';a.href='#'+h.id;a.textContent='#';h.prepend(a)});
   if(location.hash){const t=document.getElementById(decodeURIComponent(location.hash.slice(1)));t&&t.scrollIntoView()}
-  const side=$('#side');let tree='',open=0;
-  hs.forEach((h,i)=>{const a='<a href="#'+h.id+'" data-id="'+h.id+'">'+esc(T[i])+'</a>';if(h.tagName==='H2'){tree+=(open?'</div></div>':'')+'<div class="g shut">'+a+'<div class="sub">';open=1}else tree+=a});
-  side.innerHTML='<input class="f" placeholder="'+L.flt+'"><div class="tl"><button>'+L.all+'</button><button>'+L.min+'</button></div>'+tree+(open?'</div></div>':'');
-  const gs=()=>$$('.g',side);$$('.tl button',side).forEach((b,i)=>b.onclick=()=>gs().forEach(g=>g.classList.toggle('shut',!!i)));
-  side.onclick=e=>{const a=e.target.closest('a');if(!a)return;if(a.parentNode.classList.contains('g')&&e.target===a)a.parentNode.classList.toggle('shut');document.body.classList.remove('nav')};
+  const side=$('#side'),G=[];
+  hs.forEach((h,i)=>{const o={id:h.id,t:esc(T[i]),k:[]};if(h.tagName==='H2')G.push(o);else if(G.length)G[G.length-1].k.push(o)});
+  const A=o=>'<a href="#'+o.id+'" data-id="'+o.id+'">'+o.t+'</a>';
+  const tree=G.map((g,n)=>'<div class="g shut"><div class="gh"><i>'+String(n+1).padStart(2,'0')+'</i>'+A(g)+(g.k.length?'<button class="cv" aria-label="toggle"></button>':'')+'</div>'+(g.k.length?'<div class="sub">'+g.k.map(A).join('')+'</div>':'')+'</div>').join('');
+  side.innerHTML='<input class="f" placeholder="'+L.flt+'"><div class="tl"><button>'+L.all+'</button><button>'+L.min+'</button></div>'+tree;
+  const gs=()=>$$('.g',side);$$('.tl button',side).forEach((b,i)=>b.onclick=()=>gs().forEach(g=>{g.classList.toggle('shut',!!i);g.dataset.pin=i?'':'1'}));
+  side.onclick=e=>{const c=e.target.closest('.cv');if(c){const g=c.closest('.g');g.classList.toggle('shut');g.dataset.pin=g.classList.contains('shut')?'':'1';return}const a=e.target.closest('a');if(a){a.closest('.g').classList.remove('shut');document.body.classList.remove('nav')}};
   $('.f',side).oninput=e=>{const v=e.target.value.toLowerCase();gs().forEach(g=>{let any=0;$$('a',g).forEach((a,i)=>{const m=!v||a.textContent.toLowerCase().includes(v);any|=m;if(i)a.classList.toggle('hid',!m)});g.classList.toggle('hid',!any);if(v&&any)g.classList.remove('shut')})};
-  const io=new IntersectionObserver(es=>es.forEach(en=>{if(!en.isIntersecting)return;$$('a.on',side).forEach(x=>x.classList.remove('on'));const a=$('a[data-id="'+en.target.id+'"]',side);if(!a)return;a.classList.add('on');a.closest('.g').classList.remove('shut');const r=a.getBoundingClientRect(),s=side.getBoundingClientRect();if(r.top<s.top+60||r.bottom>s.bottom-20)side.scrollTop+=r.top-s.top-140}),{rootMargin:'-70px 0px -78% 0px'});
+  const io=new IntersectionObserver(es=>es.forEach(en=>{if(!en.isIntersecting)return;$$('a.on',side).forEach(x=>x.classList.remove('on'));const a=$('a[data-id="'+en.target.id+'"]',side);if(!a)return;a.classList.add('on');const ag=a.closest('.g'),fl=$('.f',side).value;gs().forEach(g=>{g.classList.toggle('cur',g===ag);if(g===ag)g.classList.remove('shut');else if(!fl&&!g.dataset.pin)g.classList.add('shut')});const r=a.getBoundingClientRect(),s=side.getBoundingClientRect();if(r.top<s.top+60||r.bottom>s.bottom-20)side.scrollTop+=r.top-s.top-140}),{rootMargin:'-70px 0px -78% 0px'});
   hs.forEach(h=>io.observe(h));
   let cur='',cid='';$$('h1,h2,h3,p,li,pre,td',doc).forEach(el=>{if(/^H/.test(el.tagName)){cur=el.textContent.replace(/^#/,'').trim();cid=el.id;idx.push({h:cur,t:'',id:cid,hd:1})}else if(!(el.tagName==='P'&&el.closest('li')))idx.push({h:cur,t:el.textContent.replace(/\s+/g,' '),id:cid})});
   const g=$('#bgr');g&&(g.onclick=()=>document.body.classList.toggle('nav'));
