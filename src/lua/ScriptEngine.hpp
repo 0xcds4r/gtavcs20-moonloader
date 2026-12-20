@@ -41,6 +41,7 @@ public:
     void Start();
     void Shutdown(bool quitGame);
     void Tick();
+    void OnFrame();
     void NotifyFrame();
     void RenderImGui();
 

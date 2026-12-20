@@ -8,6 +8,7 @@
 #include "ui/ImGuiLayer.hpp"
 #include "ai/AiBridge.hpp"
 
+#include <atomic>
 #include <memory>
 
 struct VCSPLUGIN_Context;
@@ -33,6 +34,8 @@ private:
     std::unique_ptr<ScriptEngine> engine_;
     std::unique_ptr<Console> console_;
     std::unique_ptr<AiBridge> ai_;
+    std::atomic<ScriptEngine*> engineRaw_{nullptr};
+    std::atomic<AiBridge*> aiRaw_{nullptr};
     bool initialized_ = false;
 };
 

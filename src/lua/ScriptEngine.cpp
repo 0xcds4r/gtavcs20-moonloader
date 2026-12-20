@@ -82,26 +82,12 @@ void ScriptEngine::Start()
     frameEvent_ = CreateEventA(nullptr, FALSE, FALSE, nullptr);
     stopWorker_.store(false);
     workerThread_ = CreateThread(nullptr, 0, &ScriptEngine::WorkerProc, this, 0, nullptr);
-    if (frameHook_) {
-        FrameHookEvents events;
-        events.onFrame = [this]() {
-            RenderImGui();
-            NotifyFrame();
-        };
-        events.onAfterFrame = [this](void* device) {
-            if (afterFrameCallback_) afterFrameCallback_(device);
-        };
-        events.onDeviceCreated = [this](void* device, void* hwnd) {
-            if (imgui_) imgui_->OnDeviceCreated(device, hwnd);
-        };
-        events.onDevicePreReset = [this]() {
-            if (imgui_) imgui_->OnDevicePreReset();
-        };
-        events.onDevicePostReset = [this]() {
-            if (imgui_) imgui_->OnDevicePostReset();
-        };
-        frameHook_->Install(std::move(events));
-    }
+}
+
+void ScriptEngine::OnFrame()
+{
+    RenderImGui();
+    NotifyFrame();
 }
 
 DWORD WINAPI ScriptEngine::WorkerProc(LPVOID param)

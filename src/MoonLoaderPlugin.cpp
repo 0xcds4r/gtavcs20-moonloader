@@ -35,6 +35,31 @@ int MoonLoaderPlugin::Initialize(const VCSPLUGIN_Context* context, const void* p
     if (SafePatch::Initialize()) logger_.Info("SAFE_PATCH crash guard enabled");
     else logger_.Warning("SAFE_PATCH crash guard could not be initialized");
 
+    // Install the D3D9 frame hook before heavy signature scans: the game starts
+    // creating its device early, and a delayed IAT hook misses Direct3DCreate9.
+    imgui_ = std::make_unique<ImGuiLayer>(logger_);
+    auto frameHook = std::make_unique<D3D9FrameHook>(logger_, context->base);
+    {
+        FrameHookEvents events;
+        events.onFrame = [this]() {
+            if (ScriptEngine* engine = engineRaw_.load(std::memory_order_acquire))
+                engine->OnFrame();
+        };
+        events.onAfterFrame = [this](void* device) {
+            if (AiBridge* ai = aiRaw_.load(std::memory_order_acquire)) ai->OnEndScene(device);
+        };
+        events.onDeviceCreated = [this](void* device, void* hwnd) {
+            if (imgui_) imgui_->OnDeviceCreated(device, hwnd);
+        };
+        events.onDevicePreReset = [this]() {
+            if (imgui_) imgui_->OnDevicePreReset();
+        };
+        events.onDevicePostReset = [this]() {
+            if (imgui_) imgui_->OnDevicePostReset();
+        };
+        frameHook->Install(std::move(events));
+    }
+
     GameAddresses::Instance().Resolve(context->base);
      {
         const GameAddresses& addresses = GameAddresses::Instance();
@@ -62,22 +87,20 @@ int MoonLoaderPlugin::Initialize(const VCSPLUGIN_Context* context, const void* p
         logger_.Info("Console input hooks installed");
     }
 
-    imgui_ = std::make_unique<ImGuiLayer>(logger_);
-    auto frameHook = std::make_unique<D3D9FrameHook>(logger_, context->base);
     engine_ = std::make_unique<ScriptEngine>(logger_, paths_, game_, std::move(frameHook), imgui_.get());
     if (!engine_->Initialize(context->base)) {
         logger_.Error("failed to initialize script engine");
         engine_.reset();
+        frameHook.reset();
         return 0;
     }
+    engineRaw_.store(engine_.get(), std::memory_order_release);
     console_ = std::make_unique<Console>(logger_, *engine_, paths_, game_);
     console_->Initialize();
     engine_->SetConsole(console_.get());
-    engine_->SetAfterFrameCallback([this](void* device) {
-        if (ai_) ai_->OnEndScene(device);
-    });
     engine_->Start();
     ai_ = std::make_unique<AiBridge>(logger_, paths_, game_, *engine_, *console_);
+    aiRaw_.store(ai_.get(), std::memory_order_release);
     console_->SetAiBridge(ai_.get());
     char autoStart[16] = {};
     DWORD autoStartLen = GetEnvironmentVariableA("MOONLOADER_AI_AUTOSTART", autoStart, sizeof(autoStart));

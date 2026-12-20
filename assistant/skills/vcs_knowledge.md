@@ -355,3 +355,5 @@ All files are available locally (you have read/shell):
 - GameSignatures.cpp resolves GameState, FrontEndManager, MenuActive/WantToRestart/WantToLoad/GameNotLoaded, NoMovies/MovieSkipFlag, SaveResultFlag, pool slots (ped/vehicle/object) via RIP-relative patterns and CheckSlot/DoSettings/FrontendIdle/GenericLoad/SaveSlot/GenericSave/GameIdle via function prologues; legacy RVAs remain only as fallback. Log line: "Game signatures resolved: 19/19".
 
 - game.skipIntro() sets only gbNoMovies (byte RVA 0x1B513D3); do NOT set MovieSkipFlag (0x2549FE0) — it advances movie states without stopping playback, causing the intro video to flicker over loading/gameplay.
+
+- D3D9 frame hook MUST be installed before heavy signature scans: game creates its device early, and a delayed Direct3DCreate9 IAT hook misses it (no EndScene/ImGui/window events). MoonLoaderPlugin installs D3D9FrameHook first with callbacks routed through atomic engineRaw_/aiRaw_ pointers; ScriptEngine::OnFrame is invoked by the hook.
