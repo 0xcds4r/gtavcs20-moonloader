@@ -34,6 +34,15 @@ bool ResolveFunction(uintptr_t base, const char* pattern, uintptr_t& out)
 
 } // namespace
 
+bool GameAddresses::ResolveNoMoviesAddress(uintptr_t base, uintptr_t& out)
+{
+    using namespace common;
+    return ResolveRipTarget(base, GameSignatures::NoMovies, GameSignatures::NoMoviesDisp,
+                            GameSignatures::NoMoviesNext, out) ||
+        ResolveRipTarget(base, GameSignatures::NoMoviesAlt, GameSignatures::NoMoviesDisp,
+                         GameSignatures::NoMoviesNext, out);
+}
+
 GameAddresses& GameAddresses::Instance()
 {
     static GameAddresses addresses;

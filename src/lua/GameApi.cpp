@@ -1239,6 +1239,22 @@ int LuaUntrackVehicle(lua_State* state)
     return 1;
 }
 
+int LuaGameSetGlobalEntityEvents(lua_State* state)
+{
+    ScriptEngine* engine = UpvalueEngine(state);
+    bool enabled = lua_toboolean(state, 1) != 0;
+    if (engine) engine->Events().SetGlobalEntityEvents(enabled);
+    lua_pushboolean(state, engine ? 1 : 0);
+    return 1;
+}
+
+int LuaGameGetGlobalEntityEvents(lua_State* state)
+{
+    ScriptEngine* engine = UpvalueEngine(state);
+    lua_pushboolean(state, (engine && engine->Events().GlobalEntityEvents()) ? 1 : 0);
+    return 1;
+}
+
 int LuaIsSaveSlotValid(lua_State* state)
 {
     int slot = static_cast<int>(luaL_checkinteger(state, 1));
@@ -2809,6 +2825,8 @@ void GameApi::Bind(lua_State* state, LuaScript& script)
     bind("untrackVehicle", &LuaUntrackVehicle, -1);
     bind("trackObject", &LuaTrackObject, -1);
     bind("untrackObject", &LuaUntrackObject, -1);
+    bind("setGlobalEntityEvents", &LuaGameSetGlobalEntityEvents, -1);
+    bind("getGlobalEntityEvents", &LuaGameGetGlobalEntityEvents, -1);
     bind("getPeds", &LuaGameGetPeds, -1);
     bind("getNearbyPeds", &LuaGameGetNearbyPeds, -1);
     bind("getTrackedPeds", &LuaGameGetTrackedPeds, -1);

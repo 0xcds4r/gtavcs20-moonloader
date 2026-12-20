@@ -29,6 +29,7 @@ struct GameAddresses {
     int total = 0;
 
     static GameAddresses& Instance();
+    static bool ResolveNoMoviesAddress(uintptr_t base, uintptr_t& out);
     bool Resolve(uintptr_t base);
     void Reset();
 };

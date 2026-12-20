@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <deque>
 #include <functional>
+#include <unordered_set>
 #include <mutex>
 #include <vector>
 
@@ -45,6 +46,8 @@ public:
     Event Poll();
     void NotifyLoadQueued() { loadQueued_.store(true, std::memory_order_release); }
     void NotifyLoadFailed() { loadQueued_.store(false, std::memory_order_release); }
+    void SetGlobalEntityEvents(bool enabled) { globalEntityEvents_.store(enabled, std::memory_order_release); }
+    bool GlobalEntityEvents() const { return globalEntityEvents_.load(std::memory_order_acquire); }
     void SetQuitCallback(std::function<void()> callback) { quitCallback_ = std::move(callback); }
     void TrackPed(uint32_t handle);
     void UntrackPed(uint32_t handle);
@@ -91,6 +94,12 @@ private:
     std::vector<uint32_t> trackedPeds_;
     std::vector<uint32_t> trackedVehicles_;
     std::vector<uint32_t> trackedObjects_;
+    std::atomic<bool> globalEntityEvents_{true};
+    std::unordered_set<uint32_t> livePeds_;
+    std::unordered_set<uint32_t> liveVehicles_;
+    std::unordered_set<uint32_t> reportedDeadPeds_;
+    std::unordered_set<uint32_t> reportedDeadVehicles_;
+    bool entityBaselineSeeded_ = false;
 };
 
 } // namespace moonloader

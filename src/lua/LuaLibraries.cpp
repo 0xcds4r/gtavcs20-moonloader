@@ -1,4 +1,5 @@
 #include "LuaLibraries.hpp"
+#include "SharedState.hpp"
 
 #include <cstring>
 
@@ -67,6 +68,7 @@ void RegisterLuaLibraries(lua_State* state)
     SetPreloadCFunction(state, "ssl.context", &luaopen_ssl_context);
     SetPreloadCFunction(state, "ssl.x509", &luaopen_ssl_x509);
     SetPreloadCFunction(state, "ssl.config", &luaopen_ssl_config);
+    SetPreloadCFunction(state, "shared", &SharedState::Open);
 
     SetPreloadLuaModule(state, "socket", kLuaSocket);
     SetPreloadLuaModule(state, "mime", kLuaMime);
@@ -81,6 +83,19 @@ void RegisterLuaLibraries(lua_State* state)
     SetPreloadLuaModule(state, "ssl", kLuaSsl);
     SetPreloadLuaModule(state, "ssl.https", kLuaHttps);
 
+    lua_pop(state, 2);
+    SharedState::Open(state);
+    lua_pushvalue(state, -1);
+    lua_setglobal(state, "shared");
+    lua_getglobal(state, "package");
+    if (lua_istable(state, -1)) {
+        lua_getfield(state, -1, "loaded");
+        if (lua_istable(state, -1)) {
+            lua_pushvalue(state, 1);
+            lua_setfield(state, -2, "shared");
+        }
+        lua_pop(state, 1);
+    }
     lua_pop(state, 2);
 }
 

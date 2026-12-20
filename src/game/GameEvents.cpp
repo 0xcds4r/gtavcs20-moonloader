@@ -289,7 +289,14 @@ bool __fastcall GameEvents::GenericSaveDetour(int handle)
 
 void GameEvents::PollGameplay()
 {
-    if (!game_.IsGameLoaded() || !ScmBridge::IsAvailable()) return;
+    if (!game_.IsGameLoaded() || !ScmBridge::IsAvailable()) {
+        livePeds_.clear();
+        liveVehicles_.clear();
+        reportedDeadPeds_.clear();
+        reportedDeadVehicles_.clear();
+        entityBaselineSeeded_ = false;
+        return;
+    }
     uint64_t now = GetTickCount64();
     if (lastGameplayPoll_ != 0 && now - lastGameplayPoll_ < 100) return;
     lastGameplayPoll_ = now;
@@ -366,6 +373,8 @@ void GameEvents::PollGameplay()
         if (known && dead) {
             pendingEvents_.push_back(Event{Type::PedKilled, -1, handle, 0});
             UntrackPed(handle);
+            livePeds_.erase(handle);
+            reportedDeadPeds_.insert(handle);
         }
     }
     for (uint32_t handle : vehicles) {
@@ -393,8 +402,84 @@ void GameEvents::PollGameplay()
         if (known && dead) {
             pendingEvents_.push_back(Event{Type::VehicleDestroyed, -1, handle, 0});
             UntrackVehicle(handle);
+            liveVehicles_.erase(handle);
+            reportedDeadVehicles_.insert(handle);
         }
     }
+
+    if (!globalEntityEvents_.load(std::memory_order_acquire)) return;
+    std::vector<uint32_t> currentPeds;
+    std::vector<uint32_t> currentVehicles;
+    game_.GetPeds(currentPeds, 1024);
+    game_.GetVehicles(currentVehicles, 1024);
+    auto isTracked = [](const std::vector<uint32_t>& list, uint32_t handle) {
+        return std::find(list.begin(), list.end(), handle) != list.end();
+    };
+    if (!entityBaselineSeeded_) {
+        livePeds_.clear();
+        liveVehicles_.clear();
+        reportedDeadPeds_.clear();
+        reportedDeadVehicles_.clear();
+        for (uint32_t handle : currentPeds) {
+            if (isTracked(peds, handle)) continue;
+            float health = 0.0f;
+            if (game_.GetPedHealth(handle, health) && PlausibleHealth(health) && health > 0.0f)
+                livePeds_.insert(handle);
+            else
+                reportedDeadPeds_.insert(handle);
+        }
+        for (uint32_t handle : currentVehicles) {
+            if (isTracked(vehicles, handle)) continue;
+            float health = 0.0f;
+            if (game_.GetVehicleHealth(handle, health) && PlausibleHealth(health) && health > 0.0f)
+                liveVehicles_.insert(handle);
+            else
+                reportedDeadVehicles_.insert(handle);
+        }
+        entityBaselineSeeded_ = true;
+        return;
+    }
+    std::unordered_set<uint32_t> nextPeds;
+    for (uint32_t handle : currentPeds) {
+        if (isTracked(peds, handle)) continue;
+        float health = 0.0f;
+        bool alive = game_.GetPedHealth(handle, health) && PlausibleHealth(health) && health > 0.0f;
+        if (alive) {
+            nextPeds.insert(handle);
+            reportedDeadPeds_.erase(handle);
+        } else if (reportedDeadPeds_.insert(handle).second) {
+            pendingEvents_.push_back(Event{Type::PedKilled, -1, handle, 0});
+        }
+    }
+    for (uint32_t handle : livePeds_) {
+        if (nextPeds.find(handle) == nextPeds.end()) {
+            bool stillInPool = std::find(currentPeds.begin(), currentPeds.end(), handle) != currentPeds.end();
+            if (!stillInPool && reportedDeadPeds_.insert(handle).second)
+                pendingEvents_.push_back(Event{Type::PedKilled, -1, handle, 0});
+        }
+    }
+    livePeds_ = std::move(nextPeds);
+
+    std::unordered_set<uint32_t> nextVehicles;
+    for (uint32_t handle : currentVehicles) {
+        if (isTracked(vehicles, handle)) continue;
+        float health = 0.0f;
+        bool alive = game_.GetVehicleHealth(handle, health) && PlausibleHealth(health) && health > 0.0f;
+        if (alive) {
+            nextVehicles.insert(handle);
+            reportedDeadVehicles_.erase(handle);
+        } else if (reportedDeadVehicles_.insert(handle).second) {
+            pendingEvents_.push_back(Event{Type::VehicleDestroyed, -1, handle, 0});
+        }
+    }
+    for (uint32_t handle : liveVehicles_) {
+        if (nextVehicles.find(handle) == nextVehicles.end()) {
+            bool stillInPool = std::find(currentVehicles.begin(), currentVehicles.end(), handle) != currentVehicles.end();
+            if (!stillInPool && reportedDeadVehicles_.insert(handle).second)
+                pendingEvents_.push_back(Event{Type::VehicleDestroyed, -1, handle, 0});
+        }
+    }
+    liveVehicles_ = std::move(nextVehicles);
 }
 
 void WINAPI GameEvents::ExitProcessDetour(UINT code)

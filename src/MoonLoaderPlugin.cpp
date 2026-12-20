@@ -64,6 +64,22 @@ int MoonLoaderPlugin::Initialize(const VCSPLUGIN_Context* context, const void* p
     } else {
         logger_.Info("Console input hooks installed");
     }
+    // If an autoload script is present, set gbNoMovies before heavy signature
+    // scanning so the startup state machine cannot enter logo/intro movies
+    // before Lua runs game.skipIntro().
+    {
+        std::string autoloadPath = paths_.ScriptsDir();
+        if (!autoloadPath.empty() && autoloadPath.back() != '\\' && autoloadPath.back() != '/')
+            autoloadPath += '\\';
+        autoloadPath += "autoload.lua";
+        if (GetFileAttributesA(autoloadPath.c_str()) != INVALID_FILE_ATTRIBUTES) {
+            uintptr_t noMovies = 0;
+            if (GameAddresses::ResolveNoMoviesAddress(context->base, noMovies) &&
+                vcs_memory_readable(noMovies, 1)) {
+                *reinterpret_cast<volatile uint8_t*>(noMovies) = 1;
+            }
+        }
+    }
 
     GameAddresses::Instance().Resolve(context->base);
      {

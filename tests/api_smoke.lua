@@ -101,6 +101,23 @@ local function testReloadAndDeps(scriptsPath, check)
 
 end
 
+local function testSharedState(check)
+    shared.set("api_num", 42)
+    shared.set("api_str", "ok")
+    shared.set("api_bool", true)
+    check("shared state", shared.get("api_num") == 42 and shared.get("api_str") == "ok" and
+        shared.get("api_bool") == true and shared.get("api_missing", "default") == "default")
+    local found = false
+    for _, key in ipairs(shared.keys()) do
+        if key == "api_num" then found = true end
+    end
+    shared.remove("api_num")
+    shared.remove("api_str")
+    shared.remove("api_bool")
+    check("shared keys/remove", found and shared.get("api_num") == nil and
+        require("shared") == shared)
+end
+
 local function testGameplayEvents(check)
     local seen = { ped = nil, vehicle = nil, mission = 0 }
     local function onPed(handle) seen.ped = handle end
@@ -132,6 +149,19 @@ local function testGameplayEvents(check)
     local started = getTickCount()
     while seen.mission == 0 and getTickCount() - started < 1500 do wait(50) end
     check("onMissionPassed event", missionOk == true and seen.mission >= 1, tostring(seen.mission))
+
+    check("global entity events API", type(game.setGlobalEntityEvents) == "function" and
+        game.getGlobalEntityEvents() == true)
+    local untrackedCar = px and car.create(270, px + 6.0, py + 6.0, pz, 0.0) or nil
+    if untrackedCar then
+        game.untrackVehicle(untrackedCar)
+        seen.vehicle = nil
+        car.setHealth(untrackedCar, 0)
+        local waitStart = getTickCount()
+        while seen.vehicle ~= untrackedCar and getTickCount() - waitStart < 1500 do wait(50) end
+        check("onVehicleDestroyed untracked via global pool", seen.vehicle == untrackedCar)
+        if car.exists(untrackedCar) then car.delete(untrackedCar) end
+    end
 
     removeEventHandler("onPedKilled", onPed)
     removeEventHandler("onVehicleDestroyed", onVehicle)
@@ -742,6 +772,7 @@ function main()
     os.remove(victim2File)
 
     testReloadAndDeps(scriptsPath, check)
+    testSharedState(check)
     testGameplayEvents(check)
     testEntityObjects(check)
 
