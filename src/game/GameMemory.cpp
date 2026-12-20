@@ -115,13 +115,11 @@ bool GameMemory::IsGameLoaded() const
 bool GameMemory::SkipIntro() const
 {
     if (!base_) return false;
-    bool ok = WriteByte(GameAddresses::Instance().noMovies, 1);
-    const uintptr_t skipAddress = GameAddresses::Instance().movieSkipFlag;
-    if (vcs_memory_readable(skipAddress, sizeof(int32_t)) &&
-        *reinterpret_cast<volatile int32_t*>(skipAddress) == 0) {
-        *reinterpret_cast<volatile int32_t*>(skipAddress) = 1;
-    }
-    return ok;
+    // gbNoMovies makes the startup state machine jump straight from STARTUP to
+    // INIT_ONCE, so logo/intro movies are never started. Do not set the movie
+    // skip flag here: if a movie is already playing, skipping its wait states
+    // lets the movie overlay keep rendering on top of loading/gameplay.
+    return WriteByte(GameAddresses::Instance().noMovies, 1);
 }
 
 uintptr_t GameMemory::GetPlayerPed() const

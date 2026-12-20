@@ -353,3 +353,5 @@ All files are available locally (you have read/shell):
 - Partial VCS 20th x64 structs in src/game/VcsStructures.hpp: CEntity (position +0x38), CPed (health +0x46C, vehicle +0x4D8, inVehicle +0x4E0, stride 0x970), CPlayerPed, CVehicle (health +0x2B8, stride 0x768), CObject (stride 0x238), CPool (data +0, flags +8, size +0x10, used +0x14), CPools globals at base+0x19B9348 (ped +0x10, vehicle +0x18, object +0x30); unknown fields are char padding with static_asserts.
 
 - GameSignatures.cpp resolves GameState, FrontEndManager, MenuActive/WantToRestart/WantToLoad/GameNotLoaded, NoMovies/MovieSkipFlag, SaveResultFlag, pool slots (ped/vehicle/object) via RIP-relative patterns and CheckSlot/DoSettings/FrontendIdle/GenericLoad/SaveSlot/GenericSave/GameIdle via function prologues; legacy RVAs remain only as fallback. Log line: "Game signatures resolved: 19/19".
+
+- game.skipIntro() sets only gbNoMovies (byte RVA 0x1B513D3); do NOT set MovieSkipFlag (0x2549FE0) — it advances movie states without stopping playback, causing the intro video to flicker over loading/gameplay.

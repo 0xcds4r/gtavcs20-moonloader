@@ -175,7 +175,7 @@ end, 1, 2)
 
 `getGameTimer()`, `getGroundZ(x, y, z)`, `game.requestModel(id)`, `game.isModelLoaded(id)`, `game.markModelAsNoLongerNeeded(id)` / `releaseModel(id)`, `game.clearArea(x, y, z, radius, [flags])`, `game.setTimeOfDay(hour, minute)`, `game.getTimeOfDay()` / `getTimeOfDay()` → `hour, minute`, `game.forceWeather(id)`, `game.releaseWeather()`, `game.forceWeatherNow(id)`, `game.addExplosion(x, y, z, type)`, `game.playSoundAt(x, y, z, id)`, `game.isPointOnScreen(x, y, z, [radius])`, `game.getState()`, `game.isGameLoaded()` / `game.isLoaded()`, `game.isMenuActive()`, `game.skipIntro()`.
 
-`game.state`: `STARTUP=0`, `INIT_LOGO_MPEG=1`, `LOGO_MPEG=2`, `INIT_INTRO_MPEG=3`, `INTRO_MPEG=4`, `INIT_ONCE=5`, `INIT_FRONTEND=6`, `FRONTEND=7`, `INIT_PLAYING_GAME=8`, `PLAYING_GAME=9`. `game.isGameLoaded()` — состояние `PLAYING_GAME`, `m_bGameNotLoaded == false` и игрок доступен. `game.skipIntro()` выставляет `gbNoMovies` и флаг пропуска ожидания видео (вызывать как можно раньше, например из `main()` при загрузке скрипта).
+`game.state`: `STARTUP=0`, `INIT_LOGO_MPEG=1`, `LOGO_MPEG=2`, `INIT_INTRO_MPEG=3`, `INTRO_MPEG=4`, `INIT_ONCE=5`, `INIT_FRONTEND=6`, `FRONTEND=7`, `INIT_PLAYING_GAME=8`, `PLAYING_GAME=9`. `game.isGameLoaded()` — состояние `PLAYING_GAME`, `m_bGameNotLoaded == false` и игрок доступен. `game.skipIntro()` выставляет только `gbNoMovies` — машина состояний стартует сразу с `INIT_ONCE`, не запуская лого/интро (вызывать как можно раньше, например из `main()`). Флаг пропуска ожидания видео намеренно не трогается, иначе уже запущенный ролик может продолжать рисоваться поверх загрузки/игры.
 
 ### Загрузка сохранения из скрипта
 
