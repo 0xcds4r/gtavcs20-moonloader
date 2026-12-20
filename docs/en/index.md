@@ -464,7 +464,7 @@ In the repository's `assistant/` directory — see `assistant/README.md` (`setup
 
 ## Architecture
 
-```
+```text
 src/
   common.h                     game binary signatures, offsets and vtable slots
   main.cpp                     DLL export (VCSPLUGIN_Init)
