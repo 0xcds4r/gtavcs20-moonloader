@@ -244,7 +244,7 @@ local ok, handle = scm.invokeSafe("create_car", 116, 0.0, 0.0, 10.0)
 local ok2, money = scm.safe.store_score(getPlayerChar())
 ```
 
-`scm.describe` возвращает таблицу `{name, opcode, args, types, outputMask, condition, variadic, inputCount, outputCount, description, inputNames, inputTypes, outputNames, outputTypes, inputs = {{name, type}, ...}, outputs = {{name, type}, ...}}` или `nil, err`. `scm.invoke(name, ...)` вызывает команду по строковому имени (синтаксис аргументов как у одноимённой функции); `scm.invokeSafe` — безопасный вариант без `pcall`.
+{% raw %}`scm.describe` возвращает таблицу `{name, opcode, args, types, outputMask, condition, variadic, inputCount, outputCount, description, inputNames, inputTypes, outputNames, outputTypes, inputs = {{name, type}, ...}, outputs = {{name, type}, ...}}` или `nil, err`.{% endraw %} `scm.invoke(name, ...)` вызывает команду по строковому имени (синтаксис аргументов как у одноимённой функции); `scm.invokeSafe` — безопасный вариант без `pcall`.
 
 Условия возвращают дополнительный `boolean`:
 
