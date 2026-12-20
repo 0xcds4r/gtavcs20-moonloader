@@ -5,6 +5,7 @@
 #include "game/GameSignatures.hpp"
 #include "input/InputHook.hpp"
 #include "core/SafePatch.hpp"
+#include "core/Security.hpp"
 #include "scm/ScmBridge.hpp"
 
 #include <windows.h>
@@ -32,6 +33,7 @@ int MoonLoaderPlugin::Initialize(const VCSPLUGIN_Context* context, const void* p
     logger_.Info("Game directory: " + paths_.GameDir());
     logger_.Info("Scripts directory: " + paths_.ScriptsDir());
     SafePatch::SetLogger(&logger_);
+    SecurityManager::Instance().Initialize(paths_.ScriptsDir(), logger_);
     if (SafePatch::Initialize()) logger_.Info("SAFE_PATCH crash guard enabled");
     else logger_.Warning("SAFE_PATCH crash guard could not be initialized");
 

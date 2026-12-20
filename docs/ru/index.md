@@ -441,6 +441,18 @@ memory.unhook(id) -- или memory.unhookAll()
 - При исключении в коллбэке `SAFE_PATCH` логирует ошибку и вызывает оригинал; при ошибке Lua счётчик `errors` растёт.
 - Не путайте `memory.hook` с событиями игры: `onPedKilled`, `onVehicleDestroyed`, `onPlayerWasted` и другие реализованы отдельно в `GameEvents`.
 
+
+### Безопасность скриптов
+
+Настраивается файлом `<game>/scripts/moonloader_security.ini` (ключ=значение, `#` — комментарий):
+
+- `mode=standard|sandbox` — в `sandbox` неподписанные скрипты (кроме `trusted=...)` запускаются в песочнице: отключаются `ffi`, `os.execute`, `io.popen`, сетевые модули (`socket`, `ssl`, `mime`, `http`), `package.loadlib`; от `memory` остаётся только чтение (`base/module/valid/read/readBytes/readString/get*/scan/find`); `io.open/io.lines/io.input/io.output/dofile/loadfile/os.remove/os.rename` ограничены папкой `scripts/` и путями из `allow_paths=...`.
+- `warn_unsigned=1|0` — предупреждать в логе о неподписанных скриптах и скриптах, использующих опасные API (`ffi`, `memory.write/alloc/protect/call/hook`, `os.execute`, `io.popen`, сеть и т.п.).
+- `rsa_modulus=<hex>`, `rsa_exponent=<hex>` — публичный RSA-ключ (PKCS#1 v1.5 + SHA-256). Подпись скрипта — base64 в файле `<script>.lua.sig` (или `.luac.sig`); подписанные скрипты считаются доверенными и не ограничиваются песочницей.
+- `trusted=autoload.lua,foo.lua` — имена скриптов, которым разрешён полный доступ в sandbox-режиме.
+- `ai_bridge_token=<token>` (или env `MOONLOADER_AI_TOKEN`) — включает авторизацию AI Bridge: запросы без `Authorization: Bearer <token>`, `X-Auth-Token: <token>` или `?token=<token>` получают `401`.
+- `allow_paths=C:\Games\GTAVCS20\logs;...` — дополнительные разрешённые префиксы путей (через `;`/`,`).
+
 ## AI Bridge (HTTP API)
 
 Для ИИ-разработки во время работы игры MoonLoader поднимает локальный HTTP API (по умолчанию выключен; включите в F1 → Live Edit → Start live edit или задайте `MOONLOADER_AI_AUTOSTART=1`) на **`http://127.0.0.1:38765/`** (переопределяется через `MOONLOADER_AI_PORT`). Сервер слушает только loopback и не имеет аутентификации — не открывайте его во внешнюю сеть.

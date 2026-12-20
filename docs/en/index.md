@@ -414,6 +414,18 @@ memory.unhook(id) -- or memory.unhookAll()
 - On an exception inside the callback, `SAFE_PATCH` logs the error and calls the original; Lua errors increment `errors`.
 - These are native function hooks, not high-level game events (`onPedKilled` etc.); gameplay/lifecycle events are implemented separately in `GameEvents`.
 
+
+### Script security
+
+Configured via `<game>/scripts/moonloader_security.ini` (`key=value`, `#` comments):
+
+- `mode=standard|sandbox` — in `sandbox`, unsigned scripts (except `trusted=...`) run sandboxed: `ffi`, `os.execute`, `io.popen`, network modules (`socket`, `ssl`, `mime`, `http`) and `package.loadlib` are disabled; `memory` becomes read-only (`base/module/valid/read/readBytes/readString/get*/scan/find`); `io.open/io.lines/io.input/io.output/dofile/loadfile/os.remove/os.rename` are limited to the `scripts/` folder and `allow_paths=...`.
+- `warn_unsigned=1|0` — log warnings for unsigned scripts and dangerous API usage (`ffi`, `memory.write/alloc/protect/call/hook`, `os.execute`, `io.popen`, network, etc.).
+- `rsa_modulus=<hex>`, `rsa_exponent=<hex>` — RSA public key (PKCS#1 v1.5 + SHA-256). Script signature is base64 in `<script>.lua.sig` (or `.luac.sig`); signed scripts are trusted and bypass the sandbox.
+- `trusted=autoload.lua,foo.lua` — filenames allowed full access in sandbox mode.
+- `ai_bridge_token=<token>` (or env `MOONLOADER_AI_TOKEN`) — enables AI Bridge auth: requests without `Authorization: Bearer <token>`, `X-Auth-Token: <token>` or `?token=<token>` get `401`.
+- `allow_paths=C:\Games\GTAVCS20\logs;...` — extra allowed path prefixes (`;`/`,` separated).
+
 ## AI Bridge (HTTP API)
 
 For AI-assisted development while the game is running, MoonLoader serves a local HTTP API (disabled by default; enable via F1 → Live Edit → Start live edit or `MOONLOADER_AI_AUTOSTART=1`) on **`http://127.0.0.1:38765/`** (override with `MOONLOADER_AI_PORT`). It listens on loopback only and has no authentication; do not expose it to untrusted networks.

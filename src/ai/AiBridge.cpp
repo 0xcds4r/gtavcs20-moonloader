@@ -6,6 +6,7 @@
 #include "common.h"
 #include "core/FileSystem.hpp"
 #include "core/SafePatch.hpp"
+#include "core/Security.hpp"
 #include "lua/LuaScript.hpp"
 #include "scm/ScmBridge.hpp"
 
@@ -186,6 +187,7 @@ struct HttpRequest {
     std::string path;
     std::string query;
     std::string body;
+    std::string headersLower;
 };
 
 bool ReadHttpRequest(SOCKET socket, HttpRequest& request)
@@ -220,6 +222,7 @@ bool ReadHttpRequest(SOCKET socket, HttpRequest& request)
 
     size_t contentLength = 0;
     std::string lowerHeaders = Lower(headers);
+    request.headersLower = lowerHeaders;
     size_t contentPos = lowerHeaders.find("content-length:");
     if (contentPos != std::string::npos) {
         size_t valueStart = contentPos + std::strlen("content-length:");
@@ -785,6 +788,11 @@ void AiBridge::HandleClient(uintptr_t clientRaw)
 
     if (request.method == "OPTIONS") {
         SendResponse(client, 204, "No Content", "text/plain", nullptr, 0);
+        return;
+    }
+    if (!SecurityManager::Instance().IsAiAuthorized(request.headersLower, request.query)) {
+        const char* body = "{\"ok\":false,\"error\":\"unauthorized\"}";
+        SendResponse(client, 401, "Unauthorized", "application/json; charset=utf-8", body, std::strlen(body));
         return;
     }
 

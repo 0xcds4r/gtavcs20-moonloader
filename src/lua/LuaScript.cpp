@@ -1,5 +1,6 @@
 #include "LuaScript.hpp"
 #include "core/SafePatch.hpp"
+#include "core/Security.hpp"
 #include "core/NativeHook.hpp"
 #include "ui/ImGuiLayer.hpp"
 
@@ -60,6 +61,11 @@ bool LuaScript::Load()
     }
 
     LuaBinder::Bind(engine_, *this);
+    SecurityManager::Instance().InspectScript(path_, filename_, name_);
+    if (!SecurityManager::Instance().ApplySandboxIfNeeded(state_.Raw(), path_, filename_)) {
+        state_.Close();
+        return false;
+    }
     std::string error;
     if (!state_.LoadFile(path_, error)) {
         engine_.Log().Error("[" + filename_ + "] " + error);
