@@ -38,9 +38,14 @@ def _pick(env_name: str, candidates):
 
 
 WHISPER = _pick("WHISPER_CLI", [
+    str(ROOT / "tools/whisper.cpp/build/bin/Release/whisper-cli.exe"),
+    str(ROOT / "tools/whisper.cpp/build/bin/whisper-cli.exe"),
+    str(ROOT / "tools/whisper.cpp/build/bin/Release/main.exe"),
+    str(ROOT / "tools/whisper.cpp/build/bin/main.exe"),
     str(ROOT / "tools/whisper.cpp/build/bin/whisper-cli"),
     str(ROOT / "tools/whisper.cpp/build/bin/main"),
     _which("whisper-cli"),
+    _which("whisper-cli.exe"),
     _which("whisper"),
 ])
 MODEL = _pick("WHISPER_MODEL", [
@@ -48,20 +53,25 @@ MODEL = _pick("WHISPER_MODEL", [
     str(STATE_DIR / "ggml-base.bin"),
 ])
 PIPER = _pick("PIPER_BIN", [
+    str(ROOT / "tools/piper/piper.exe"),
     str(ROOT / "tools/piper/piper"),
+    str(ROOT / ".venv/Scripts/piper.exe"),
     str(ROOT / ".venv/bin/piper"),
     _which("piper"),
+    _which("piper.exe"),
 ])
 PIPER_MODEL = _pick("PIPER_MODEL", [
     str(ROOT / "models/ru_RU-irina-medium.onnx"),
     str(STATE_DIR / "ru_RU-irina-medium.onnx"),
 ])
 EDGE = _pick("EDGE_TTS", [
+    str(ROOT / ".venv/Scripts/edge-tts.exe"),
     str(ROOT / ".venv/bin/edge-tts"),
     _which("edge-tts"),
+    _which("edge-tts.exe"),
 ])
 EDGE_VOICE = os.environ.get("EDGE_VOICE", "ru-RU-SvetlanaNeural")
-ESPEAK = os.environ.get("ESPEAK_BIN", _which("espeak-ng") or _which("espeak"))
+ESPEAK = os.environ.get("ESPEAK_BIN", _which("espeak-ng") or _which("espeak-ng.exe") or _which("espeak") or _which("espeak.exe"))
 SESSION = os.environ.get("VOICE_SESSION", "ses_voice_chat_main")
 AGENT_CWD = os.environ.get("VOICE_AGENT_CWD", str(ROOT))
 AGENT_NAME = os.environ.get("VOICE_AGENT_NAME", "voice-chat")
