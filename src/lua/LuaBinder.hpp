@@ -73,6 +73,12 @@ private:
     static int IsCursorVisible(lua_State* state);
     static int GetTickCount(lua_State* state);
     static int GetScreenResolution(lua_State* state);
+    static int DoesFileExist(lua_State* state);
+    static int DoesDirectoryExist(lua_State* state);
+    static int GetWorkingDirectory(lua_State* state);
+    static int GetGameDirectory(lua_State* state);
+    static int GetScriptsDirectory(lua_State* state);
+    static int GetConfigDirectory(lua_State* state);
     static int IsPlayerPlaying(lua_State* state);
     static int GetPlayerPosition(lua_State* state);
     static int GetPlayerPed(lua_State* state);

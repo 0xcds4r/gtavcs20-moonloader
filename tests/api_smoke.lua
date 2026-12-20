@@ -125,6 +125,22 @@ function main()
         type(me.name) == "string" and script.find("API Test") ~= nil and script.get(me.id) ~= nil and
         me:isValid() == true)
 
+    local workDir = getWorkingDirectory()
+    local gameDir = getGameDirectory()
+    local scriptsDir = getScriptsDirectory()
+    local configDir = getConfigDirectory()
+    check("directory helpers", type(workDir) == "string" and type(gameDir) == "string" and
+        type(scriptsDir) == "string" and type(configDir) == "string" and #workDir > 0 and #gameDir > 0,
+        tostring(workDir) .. "|" .. tostring(scriptsDir))
+    check("doesDirectoryExist", doesDirectoryExist(gameDir) == true and
+        doesDirectoryExist(scriptsDir) == true and doesDirectoryExist(gameDir .. "\\__nope__") == false)
+    local testFile = scriptsDir .. "\\__ml_exists_test.tmp"
+    local fh = io.open(testFile, "w")
+    if fh then fh:write("x"); fh:close() end
+    check("doesFileExist", doesFileExist(testFile) == true and
+        doesFileExist(scriptsDir) == false and doesFileExist(scriptsDir .. "\\__nope__.tmp") == false)
+    os.remove(testFile)
+
     local sw, sh = getScreenResolution()
     local isw, ish = input.getScreenResolution()
     check("getScreenResolution", type(sw) == "number" and type(sh) == "number" and

@@ -1,5 +1,7 @@
 #include "LuaBinder.hpp"
 
+#include "core/FileSystem.hpp"
+#include "core/GamePaths.hpp"
 #include "core/SafePatch.hpp"
 #include "core/NativeHook.hpp"
 #include "core/WindowFocus.hpp"
@@ -318,6 +320,12 @@ void LuaBinder::Bind(ScriptEngine& engine, LuaScript& script)
     RegisterGlobal(state, "isPlayerPlaying", &LuaBinder::IsPlayerPlaying, script);
     RegisterGlobal(state, "getPlayerPos", &LuaBinder::GetPlayerPosition, script);
     RegisterGlobal(state, "getPlayerPed", &LuaBinder::GetPlayerPed, script);
+    RegisterGlobal(state, "doesFileExist", &LuaBinder::DoesFileExist, script);
+    RegisterGlobal(state, "doesDirectoryExist", &LuaBinder::DoesDirectoryExist, script);
+    RegisterGlobal(state, "getWorkingDirectory", &LuaBinder::GetWorkingDirectory, script);
+    RegisterGlobal(state, "getGameDirectory", &LuaBinder::GetGameDirectory, script);
+    RegisterGlobal(state, "getScriptsDirectory", &LuaBinder::GetScriptsDirectory, script);
+    RegisterGlobal(state, "getConfigDirectory", &LuaBinder::GetConfigDirectory, script);
 
     RegisterScriptObject(state, script);
     RegisterScriptLibrary(state, script);
@@ -863,6 +871,63 @@ int LuaBinder::IsCursorVisible(lua_State* state)
 int LuaBinder::GetTickCount(lua_State* state)
 {
     lua_pushnumber(state, static_cast<lua_Number>(GetTickCount64()));
+    return 1;
+}
+
+int LuaBinder::DoesFileExist(lua_State* state)
+{
+    const char* path = luaL_checkstring(state, 1);
+    lua_pushboolean(state, fs::Exists(path) && !fs::IsDirectory(path) ? 1 : 0);
+    return 1;
+}
+
+int LuaBinder::DoesDirectoryExist(lua_State* state)
+{
+    const char* path = luaL_checkstring(state, 1);
+    lua_pushboolean(state, fs::IsDirectory(path) ? 1 : 0);
+    return 1;
+}
+
+int LuaBinder::GetWorkingDirectory(lua_State* state)
+{
+    LuaScript* script = UpvalueScript(state);
+    if (!script) { lua_pushnil(state); return 1; }
+    std::string dir = script->Engine().Paths().GameDir();
+    if (!dir.empty() && dir.back() != '\\' && dir.back() != '/') dir += '\\';
+    if (lua_toboolean(state, 1)) {
+        while (dir.size() > 1 && (dir.back() == '\\' || dir.back() == '/')) dir.pop_back();
+        size_t slash = dir.find_last_of("\\/");
+        if (slash != std::string::npos) dir = dir.substr(slash + 1);
+        dir += '\\';
+    }
+    lua_pushlstring(state, dir.data(), dir.size());
+    return 1;
+}
+
+int LuaBinder::GetGameDirectory(lua_State* state)
+{
+    LuaScript* script = UpvalueScript(state);
+    if (!script) { lua_pushnil(state); return 1; }
+    const std::string& dir = script->Engine().Paths().GameDir();
+    lua_pushlstring(state, dir.data(), dir.size());
+    return 1;
+}
+
+int LuaBinder::GetScriptsDirectory(lua_State* state)
+{
+    LuaScript* script = UpvalueScript(state);
+    if (!script) { lua_pushnil(state); return 1; }
+    const std::string& dir = script->Engine().Paths().ScriptsDir();
+    lua_pushlstring(state, dir.data(), dir.size());
+    return 1;
+}
+
+int LuaBinder::GetConfigDirectory(lua_State* state)
+{
+    LuaScript* script = UpvalueScript(state);
+    if (!script) { lua_pushnil(state); return 1; }
+    const std::string& dir = script->Engine().Paths().ConfigDir();
+    lua_pushlstring(state, dir.data(), dir.size());
     return 1;
 }
 

@@ -333,6 +333,10 @@ print("lpeg:", lpeg.match(lpeg.P("48 8B") * lpeg.P(1)^0, "48 8B 05"))
 | `isKeyPressed(vk)` / `isKeyReleased(vk)` | Press / release edge; the snapshot is updated once per Lua tick and shared by all scripts (reset when the game window loses focus) |
 | `isMouseButtonDown(btn)` / `isMouseButtonPressed(btn)` / `isMouseButtonReleased(btn)` | Mouse buttons: `0`/`"left"`, `1`/`"right"`, `2`/`"middle"` (also `"1"`, `"2"`, `"3"`) |
 | `getScreenResolution()` → `w, h` | Game window client size (also `input.getScreenResolution`) |
+| `doesFileExist(path)` → `bool` | Check whether a file exists (directories return `false`) |
+| `doesDirectoryExist(path)` → `bool` | Check whether a directory exists |
+| `getWorkingDirectory([simple])` → `string` | Game directory with a trailing `\`; with `simple = true`, only the game folder name |
+| `getGameDirectory()` / `getScriptsDirectory()` / `getConfigDirectory()` → `string` | Absolute paths of the game, scripts and config directories |
 | `getMousePos()` / `getCursorPos()` → `x, y` | Cursor position in game window client coordinates (`nil` if unavailable) |
 | `setMousePos(x, y)` / `setCursorPos(x, y)` → `bool` | Move cursor to client coordinates |
 | `setCursorVisible(visible)`, `isCursorVisible()` | Show/hide system cursor and query visibility |

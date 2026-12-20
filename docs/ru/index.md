@@ -360,6 +360,10 @@ print("lpeg:", lpeg.match(lpeg.P("48 8B") * lpeg.P(1)^0, "48 8B 05"))
 | `isKeyPressed(vk)` / `isKeyReleased(vk)` | Фронт нажатия / отпускания; снимок обновляется раз за тик Lua-движка и общий для всех скриптов (при потере фокуса окна сбрасывается) |
 | `isMouseButtonDown(btn)` / `isMouseButtonPressed(btn)` / `isMouseButtonReleased(btn)` | Кнопки мыши: `0`/`"left"`, `1`/`"right"`, `2`/`"middle"` (также `"1"`, `"2"`, `"3"`) |
 | `getScreenResolution()` → `w, h` | Размер клиентской области окна игры (также `input.getScreenResolution`) |
+| `doesFileExist(path)` → `bool` | Проверить существование файла (директории возвращают `false`) |
+| `doesDirectoryExist(path)` → `bool` | Проверить существование каталога |
+| `getWorkingDirectory([simple])` → `string` | Каталог игры с завершающим `\`; при `simple = true` — только имя папки игры |
+| `getGameDirectory()` / `getScriptsDirectory()` / `getConfigDirectory()` → `string` | Абсолютные пути каталогов игры, скриптов и конфигов |
 | `getMousePos()` / `getCursorPos()` → `x, y` | Позиция курсора в клиентских координатах окна игры (`nil`, если курсор недоступен) |
 | `setMousePos(x, y)` / `setCursorPos(x, y)` → `bool` | Переместить курсор в клиентские координаты окна |
 | `setCursorVisible(visible)`, `isCursorVisible()` | Показать/скрыть системный курсор и проверить видимость |

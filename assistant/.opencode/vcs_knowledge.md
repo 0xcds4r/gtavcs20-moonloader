@@ -212,3 +212,5 @@ end
 - `game.saveGame(slot)` added via GameActions (hooks FrontendIdle 0x69A7C0 and GameIdle 0x69ACF0); status idle/pending/saved/failed; GameEvents hooks SaveSlot 0x884520 + GenericSave 0x881B10 with thread_local slot to fire onSaveGame(slot). Verified in-game with slot 7: GTAVCSsf8.b created (201756 bytes), API_TEST_EVENT onSaveGame 7, PASS save status/event; test file moved to /tmp/opencode/GTAVCSsf8.test.bak and removed from user saves.
 
 - Compatibility aliases: getCursorPos/setCursorPos (+ input table); input.isAnyKeyDown/getDownKeys; memory.write/setint negative number conversion fixed via LuaWriteValue; ScmBridge orphan output buffers cleaned up when slots finish (no permanent leak on timeout).
+
+- Filesystem globals added: doesFileExist, doesDirectoryExist, getWorkingDirectory([simple]), getGameDirectory, getScriptsDirectory, getConfigDirectory (use GamePaths from ScriptEngine). Smoke test passes (71 checks, errors=0).
