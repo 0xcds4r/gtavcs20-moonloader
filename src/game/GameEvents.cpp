@@ -10,6 +10,7 @@
 #include "MinHook.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 
 namespace moonloader {
@@ -147,6 +148,11 @@ bool InvokeCondition(const char* command, const std::vector<ScmInput>& inputs, b
     std::vector<uint32_t> outputs;
     std::string error;
     return ScmBridge::Invoke(command, inputs, outputs, &error, 1000, &result);
+}
+
+bool PlausibleHealth(float health)
+{
+    return std::isfinite(health) && health >= -100.0f && health <= 10000.0f;
 }
 
 bool InvokeGetInt(const char* command, const std::vector<ScmInput>& inputs, int32_t& value)
@@ -291,9 +297,20 @@ void GameEvents::PollGameplay()
 
     uint32_t playerHandle = 0;
     if (game_.GetPlayerHandle(playerHandle)) {
+        bool healthKnown = false;
+        bool dead = false;
         float health = 0.0f;
-        if (game_.GetPedHealth(playerHandle, health)) {
-            bool dead = health <= 0.0f;
+        if (game_.GetPedHealth(playerHandle, health) && PlausibleHealth(health)) {
+            healthKnown = true;
+            dead = health <= 0.0f;
+        } else {
+            int32_t scmHealth = 0;
+            if (InvokeGetInt("get_char_health", { ScmInput::MakeInt(playerHandle) }, scmHealth)) {
+                healthKnown = true;
+                dead = scmHealth <= 0;
+            }
+        }
+        if (healthKnown) {
             if (dead && !playerWasDead_) pendingEvents_.push_back(Event{Type::PlayerWasted, -1, 0, 0});
             else if (!dead && playerWasDead_) pendingEvents_.push_back(Event{Type::PlayerRespawn, -1, 0, 0});
             playerWasDead_ = dead;
@@ -325,25 +342,55 @@ void GameEvents::PollGameplay()
         vehicles = trackedVehicles_;
     }
     for (uint32_t handle : peds) {
+        bool known = false;
+        bool dead = false;
         float health = 0.0f;
-        if (!game_.GetPedHealth(handle, health)) {
-            pendingEvents_.push_back(Event{Type::PedKilled, -1, handle, 0});
-            UntrackPed(handle);
-            continue;
+        if (game_.GetPedHealth(handle, health) && PlausibleHealth(health)) {
+            known = true;
+            dead = health <= 0.0f;
+        } else {
+            bool exists = false;
+            if (InvokeCondition("does_char_exist", { ScmInput::MakeInt(handle) }, exists)) {
+                if (!exists) {
+                    known = true;
+                    dead = true;
+                } else {
+                    int32_t scmHealth = 0;
+                    if (InvokeGetInt("get_char_health", { ScmInput::MakeInt(handle) }, scmHealth)) {
+                        known = true;
+                        dead = scmHealth <= 0;
+                    }
+                }
+            }
         }
-        if (health <= 0.0f) {
+        if (known && dead) {
             pendingEvents_.push_back(Event{Type::PedKilled, -1, handle, 0});
             UntrackPed(handle);
         }
     }
     for (uint32_t handle : vehicles) {
+        bool known = false;
+        bool dead = false;
         float health = 0.0f;
-        if (!game_.GetVehicleHealth(handle, health)) {
-            pendingEvents_.push_back(Event{Type::VehicleDestroyed, -1, handle, 0});
-            UntrackVehicle(handle);
-            continue;
+        if (game_.GetVehicleHealth(handle, health) && PlausibleHealth(health)) {
+            known = true;
+            dead = health <= 0.0f;
+        } else {
+            bool exists = false;
+            if (InvokeCondition("does_vehicle_exist", { ScmInput::MakeInt(handle) }, exists)) {
+                if (!exists) {
+                    known = true;
+                    dead = true;
+                } else {
+                    int32_t scmHealth = 0;
+                    if (InvokeGetInt("get_car_health", { ScmInput::MakeInt(handle) }, scmHealth)) {
+                        known = true;
+                        dead = scmHealth <= 0;
+                    }
+                }
+            }
         }
-        if (health <= 0.0f) {
+        if (known && dead) {
             pendingEvents_.push_back(Event{Type::VehicleDestroyed, -1, handle, 0});
             UntrackVehicle(handle);
         }

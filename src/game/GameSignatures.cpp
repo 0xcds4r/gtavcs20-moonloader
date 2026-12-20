@@ -56,9 +56,11 @@ bool GameAddresses::Resolve(uintptr_t base)
     using namespace common;
 
     auto rip = [&](const char* name, const char* pattern, uint8_t disp, uint8_t next,
+                   const char* altPattern, uint8_t altDisp, uint8_t altNext,
                    uintptr_t& field, uintptr_t fallbackRva) {
         ++total;
-        if (ResolveRipTarget(base, pattern, disp, next, field)) {
+        if (ResolveRipTarget(base, pattern, disp, next, field) ||
+            (altPattern && ResolveRipTarget(base, altPattern, altDisp, altNext, field))) {
             ++resolved;
             return;
         }
@@ -76,28 +78,45 @@ bool GameAddresses::Resolve(uintptr_t base)
     };
 
     rip("GameState", GameSignatures::GameState, GameSignatures::GameStateDisp,
+        GameSignatures::GameStateNext, GameSignatures::GameStateAlt, GameSignatures::GameStateDisp,
         GameSignatures::GameStateNext, gameState, GameOffsets::GameState);
     rip("FrontEndManager", GameSignatures::FrontEndManager, GameSignatures::FrontEndManagerDisp,
-        GameSignatures::FrontEndManagerNext, frontEndManager, GameOffsets::FrontEndManager);
+        GameSignatures::FrontEndManagerNext, GameSignatures::FrontEndManagerAlt,
+        GameSignatures::FrontEndManagerDisp, GameSignatures::FrontEndManagerNext,
+        frontEndManager, GameOffsets::FrontEndManager);
     rip("MenuActive", GameSignatures::MenuActive, GameSignatures::MenuActiveDisp,
+        GameSignatures::MenuActiveNext, GameSignatures::MenuActiveAlt, GameSignatures::MenuActiveDisp,
         GameSignatures::MenuActiveNext, menuActive, GameOffsets::MenuActive);
     rip("WantToRestart", GameSignatures::WantToRestart, GameSignatures::WantToRestartDisp,
-        GameSignatures::WantToRestartNext, wantToRestart, GameOffsets::WantToRestart);
+        GameSignatures::WantToRestartNext, GameSignatures::WantToRestartAlt,
+        GameSignatures::WantToRestartDisp, GameSignatures::WantToRestartNext,
+        wantToRestart, GameOffsets::WantToRestart);
     rip("WantToLoad", GameSignatures::WantToLoad, GameSignatures::WantToLoadDisp,
+        GameSignatures::WantToLoadNext, GameSignatures::WantToLoadAlt, GameSignatures::WantToLoadDisp,
         GameSignatures::WantToLoadNext, wantToLoad, GameOffsets::WantToLoad);
     rip("GameNotLoaded", GameSignatures::GameNotLoaded, GameSignatures::GameNotLoadedDisp,
-        GameSignatures::GameNotLoadedNext, gameNotLoaded, GameOffsets::GameNotLoaded);
+        GameSignatures::GameNotLoadedNext, GameSignatures::GameNotLoadedAlt,
+        GameSignatures::GameNotLoadedDisp, GameSignatures::GameNotLoadedNext,
+        gameNotLoaded, GameOffsets::GameNotLoaded);
     rip("NoMovies", GameSignatures::NoMovies, GameSignatures::NoMoviesDisp,
+        GameSignatures::NoMoviesNext, GameSignatures::NoMoviesAlt, GameSignatures::NoMoviesDisp,
         GameSignatures::NoMoviesNext, noMovies, GameOffsets::NoMovies);
     rip("MovieSkipFlag", GameSignatures::MovieSkipFlag, GameSignatures::MovieSkipFlagDisp,
-        GameSignatures::MovieSkipFlagNext, movieSkipFlag, GameOffsets::MovieSkipFlag);
+        GameSignatures::MovieSkipFlagNext, GameSignatures::MovieSkipFlagAlt,
+        GameSignatures::MovieSkipFlagDisp, GameSignatures::MovieSkipFlagNext,
+        movieSkipFlag, GameOffsets::MovieSkipFlag);
     rip("SaveResultFlag", GameSignatures::SaveResultFlag, GameSignatures::SaveResultFlagDisp,
-        GameSignatures::SaveResultFlagNext, saveResultFlag, GameOffsets::SaveResultFlag);
+        GameSignatures::SaveResultFlagNext, GameSignatures::SaveResultFlagAlt,
+        GameSignatures::SaveResultFlagAltDisp, GameSignatures::SaveResultFlagAltNext,
+        saveResultFlag, GameOffsets::SaveResultFlag);
     rip("PedPoolSlot", GameSignatures::PedPoolSlot, GameSignatures::PoolSlotDisp,
+        GameSignatures::PoolSlotNext, GameSignatures::PedPoolSlotAlt, GameSignatures::PoolSlotDisp,
         GameSignatures::PoolSlotNext, pedPoolSlot, PoolOffsets::PedManagerRva);
     rip("VehiclePoolSlot", GameSignatures::VehiclePoolSlot, GameSignatures::PoolSlotDisp,
+        GameSignatures::PoolSlotNext, GameSignatures::VehiclePoolSlotAlt, GameSignatures::PoolSlotDisp,
         GameSignatures::PoolSlotNext, vehiclePoolSlot, PoolOffsets::VehicleManagerRva);
     rip("ObjectPoolSlot", GameSignatures::ObjectPoolSlot, GameSignatures::PoolSlotDisp,
+        GameSignatures::PoolSlotNext, GameSignatures::ObjectPoolSlotAlt, GameSignatures::PoolSlotDisp,
         GameSignatures::PoolSlotNext, objectPoolSlot, PoolOffsets::ObjectManagerRva);
 
     func("CheckSlot", GameSignatures::CheckSlot, checkSlot, GameOffsets::CheckSlotRva);

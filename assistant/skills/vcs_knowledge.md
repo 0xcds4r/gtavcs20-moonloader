@@ -357,3 +357,5 @@ All files are available locally (you have read/shell):
 - game.skipIntro() sets only gbNoMovies (byte RVA 0x1B513D3); do NOT set MovieSkipFlag (0x2549FE0) — it advances movie states without stopping playback, causing the intro video to flicker over loading/gameplay.
 
 - D3D9 frame hook MUST be installed before heavy signature scans: game creates its device early, and a delayed Direct3DCreate9 IAT hook misses it (no EndScene/ImGui/window events). MoonLoaderPlugin installs D3D9FrameHook first with callbacks routed through atomic engineRaw_/aiRaw_ pointers; ScriptEngine::OnFrame is invoked by the hook.
+
+- Resilience to game updates: GameSignatures has alternative patterns for all global/flag/pool-slot RIP references; GameEvents health polling validates direct memory values and falls back to SCM get_char_health/get_car_health + does_*_exist if CPed/CVehicle offsets stop matching. Function prologue signatures and struct layout offsets still need updating if the executable changes significantly.
