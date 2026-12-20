@@ -28,7 +28,7 @@ kbd{margin-left:auto;padding:1px 6px;border:1px solid var(--ln);border-bottom-wi
 .anc{position:absolute;left:-1.2em;color:var(--mu);opacity:0;font-weight:400}#doc :is(h2,h3):hover .anc{opacity:1}
 #doc p,#doc li{color:#d5cde9}#doc li{margin:.25em 0}#doc strong{color:#fff}
 #doc code{padding:.12em .4em;border:1px solid var(--ln);border-radius:6px;background:var(--p2);color:#f2c6ff;font:.86em var(--mono)}
-#doc .highlighter-rouge{margin:1.2em 0;border:1px solid var(--ln);border-radius:12px;background:#0e0a18;overflow:hidden}
+#doc div.highlighter-rouge{margin:1.2em 0;border:1px solid var(--ln);border-radius:12px;background:#0e0a18;overflow:hidden}
 .ch{display:flex;justify-content:space-between;align-items:center;padding:6px 8px 6px 14px;background:var(--p);border-bottom:1px solid var(--ln);font:.72rem var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--mu)}
 .ch button{padding:3px 10px;border:1px solid var(--ln);border-radius:7px;background:var(--p2);color:var(--tx);font:inherit;text-transform:none;letter-spacing:0;cursor:pointer}.ch button:hover{border-color:var(--ac)}
 pre{margin:0;padding:14px 16px;overflow:auto;font:.86rem/1.6 var(--mono)}#doc pre code{padding:0;border:0;background:none;color:inherit;font:inherit}

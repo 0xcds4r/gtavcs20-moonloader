@@ -9,7 +9,7 @@ const lb=document.createElement('div');lb.className='ov lb';document.body.append
 document.addEventListener('click',e=>{const i=e.target.closest('#doc img,.shot img');if(i){lb.innerHTML='<img src="'+i.src+'" alt="">';lb.classList.add('show')}});
 const doc=$('#doc'),idx=[];
 if(doc){
-  $$('.highlighter-rouge',doc).forEach(b=>{const l=(b.className.match(/language-([\w-]+)/)||[])[1]||'text',h=document.createElement('div');h.className='ch';h.innerHTML='<span>'+l+'</span><button type="button">'+L.copy+'</button>';b.prepend(h);const btn=h.lastChild;btn.onclick=async()=>{await navigator.clipboard.writeText($('pre',b).innerText);btn.textContent=L.ok;setTimeout(()=>btn.textContent=L.copy,1400)}});
+  $$('div.highlighter-rouge',doc).forEach(b=>{const l=(b.className.match(/language-([\w-]+)/)||[])[1]||'text',h=document.createElement('div');h.className='ch';h.innerHTML='<span>'+l+'</span><button type="button">'+L.copy+'</button>';b.prepend(h);const btn=h.lastChild;btn.onclick=async()=>{await navigator.clipboard.writeText($('pre',b).innerText);btn.textContent=L.ok;setTimeout(()=>btn.textContent=L.copy,1400)}});
   $$('table',doc).forEach(t=>{const w=document.createElement('div');w.className='tw';t.replaceWith(w);w.append(t)});
   const hs=$$('h2,h3',doc),T=hs.map(h=>h.textContent.trim()),seen=new Set();
   hs.forEach(h=>{if(!h.id||/^section/.test(h.id)){const s=T[hs.indexOf(h)].toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-|-$/g,'')||'s';let n=s,k=1;while(seen.has(n)||document.getElementById(n))n=s+'-'+k++;h.id=n}seen.add(h.id);const a=document.createElement('a');a.className='anc';a.href='#'+h.id;a.textContent='#';h.prepend(a)});
