@@ -271,3 +271,5 @@ end
 - getTimeOfDay is now available both as global and on game table (previously only game.*, while setTimeOfDay was already global). Smoke test verifies both (100 checks, errors=0).
 
 - getZoneName exposed globally as well as game.getZoneName; smoke test confirms both match (100 checks, errors=0).
+
+- Added getPlayerZone() global / player.getPlayerZone / player.getZone: resolves player position via SCM or native fallback then get_name_of_zone; test matches game.getZoneName("HAITI") (100 checks, errors=0).

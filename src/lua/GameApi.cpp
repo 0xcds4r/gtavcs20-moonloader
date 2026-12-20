@@ -979,6 +979,26 @@ int LuaGameGetZoneName(lua_State* state)
     return 1;
 }
 
+int LuaGetPlayerZone(lua_State* state)
+{
+    ScriptEngine* engine = UpvalueEngine(state);
+    if (!engine) { lua_pushnil(state); return 1; }
+    float x = 0.0f, y = 0.0f, z = 0.0f;
+    uint32_t handle = 0;
+    bool got = GetPlayerHandle(engine, handle) && CallGetCoordinates("get_char_coordinates", handle, x, y, z);
+    if (!got) got = engine->Game().GetPlayerPosition(x, y, z);
+    if (!got) { lua_pushnil(state); return 1; }
+    std::vector<uint32_t> outputs;
+    if (!InvokeOutputs("get_name_of_zone", { ScmInput::MakeFloat(x), ScmInput::MakeFloat(y), ScmInput::MakeFloat(z) }, outputs) || outputs.empty()) {
+        lua_pushnil(state);
+        return 1;
+    }
+    std::string name;
+    if (!ScmBridge::ScriptString(outputs[0], name)) { lua_pushnil(state); return 1; }
+    lua_pushlstring(state, name.data(), name.size());
+    return 1;
+}
+
 int LuaLoadSave(lua_State* state)
 {
     ScriptEngine* engine = UpvalueEngine(state);
@@ -2209,6 +2229,8 @@ void GameApi::Bind(lua_State* state, LuaScript& script)
     RegisterField(state, gameTable, "playSoundAt", &LuaPlaySoundAt, engine);
     RegisterField(state, gameTable, "isPointOnScreen", &LuaIsPointOnScreen, engine);
     bind("getZoneName", &LuaGameGetZoneName, -1);
+    bind("getPlayerZone", &LuaGetPlayerZone, playerTable);
+    RegisterField(state, playerTable, "getZone", &LuaGetPlayerZone, engine);
 
     lua_newtable(state);
     int gameStateTable = lua_gettop(state);
