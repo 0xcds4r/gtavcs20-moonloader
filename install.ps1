@@ -54,14 +54,13 @@ foreach ($extra in @("libmpg123-0.dll", "libmpg123-0-orig.dll")) {
 }
 
 if (-not $NoExamples) {
-    foreach ($example in @("hello.lua", "imgui.lua")) {
-        $destination = Join-Path $ScriptsDir $example
-        if (Test-Path $destination) { continue }
-        foreach ($folder in @("examples", "scripts")) {
-            $source = Join-Path (Join-Path $Root $folder) $example
-            if (Test-Path $source) {
-                Copy-Item -Force $source $destination
-                break
+    foreach ($folder in @("examples", "scripts")) {
+        $sourceDir = Join-Path $Root $folder
+        if (-not (Test-Path $sourceDir)) { continue }
+        Get-ChildItem -Path $sourceDir -Filter "*.lua" -File | ForEach-Object {
+            $destination = Join-Path $ScriptsDir $_.Name
+            if (-not (Test-Path $destination)) {
+                Copy-Item -Force $_.FullName $destination
             }
         }
     }
