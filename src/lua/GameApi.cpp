@@ -1195,6 +1195,20 @@ int LuaSetPlayerWantedLevel(lua_State* state)
     return 1;
 }
 
+int LuaIsPlayerWantedLevelGreater(lua_State* state)
+{
+    ScriptEngine* engine = UpvalueEngine(state);
+    int32_t level = static_cast<int32_t>(luaL_checknumber(state, 1));
+    uint32_t handle = 0;
+    std::vector<uint32_t> outputs;
+    bool result = false;
+    bool ok = GetPlayerHandle(engine, handle) &&
+        InvokeOutputs("is_wanted_level_greater",
+                      { ScmInput::MakeInt(handle), ScmInput::MakeInt(level) }, outputs, &result);
+    lua_pushboolean(state, (ok && result) ? 1 : 0);
+    return 1;
+}
+
 int LuaClearPlayerWantedLevel(lua_State* state)
 {
     ScriptEngine* engine = UpvalueEngine(state);
@@ -1987,6 +2001,8 @@ void GameApi::Bind(lua_State* state, LuaScript& script)
     bind("getPlayerWantedLevel", &LuaGetPlayerWantedLevel, playerTable);
     bind("setPlayerWantedLevel", &LuaSetPlayerWantedLevel, playerTable);
     bind("clearPlayerWantedLevel", &LuaClearPlayerWantedLevel, playerTable);
+    bind("isPlayerWantedLevelGreater", &LuaIsPlayerWantedLevelGreater, playerTable);
+    RegisterField(state, playerTable, "isWantedLevelGreater", &LuaIsPlayerWantedLevelGreater, engine);
     bind("getPlayerCurrentWeapon", &LuaPlayerGetCurrentWeapon, playerTable);
     bind("getPlayerAmmoInWeapon", &LuaPlayerGetAmmoInWeapon, playerTable);
     bind("hasPlayerWeapon", &LuaPlayerHasWeapon, playerTable);

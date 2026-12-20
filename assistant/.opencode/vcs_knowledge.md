@@ -265,3 +265,5 @@ end
 - Smoke test now verifies onScriptLoad and onExitScript delivery via marker files written by a dynamically loaded victim script (97 checks, errors=0).
 
 - Added game.forceWeather(id) (SCM force_weather) and game.releaseWeather() (release_weather). Smoke test stores/forces/releases/restores weather via store_weather/restore_weather (98 checks, errors=0).
+
+- Added player.isWantedLevelGreater(n) and global isPlayerWantedLevelGreater(n) (SCM is_wanted_level_greater condition). Smoke test 99 checks, errors=0.

@@ -462,6 +462,10 @@ function main()
         hour >= 0 and hour <= 23 and minute >= 0 and minute <= 59, tostring(hour) .. ":" .. tostring(minute))
 
     local wanted = player.getWantedLevel()
+    local currentWanted = getPlayerWantedLevel()
+    check("player.isWantedLevelGreater", type(player.isWantedLevelGreater) == "function" and
+        isPlayerWantedLevelGreater(currentWanted + 1) == false and
+        player.isWantedLevelGreater(currentWanted + 1) == false)
     check("player global aliases", type(getPlayerWantedLevel) == "function" and
         type(setPlayerWantedLevel) == "function" and type(clearPlayerWantedLevel) == "function" and
         type(getPlayerCurrentWeapon) == "function" and type(getPlayerAmmoInWeapon) == "function" and
