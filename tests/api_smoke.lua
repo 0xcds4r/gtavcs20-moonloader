@@ -566,6 +566,8 @@ function main()
     check("player.isWantedLevelGreater", type(player.isWantedLevelGreater) == "function" and
         isPlayerWantedLevelGreater(currentWanted + 1) == false and
         player.isWantedLevelGreater(currentWanted + 1) == false)
+    local playerCar = getPlayerCar()
+    check("getPlayerCar type", playerCar == nil or type(playerCar) == "number")
     check("char conditions", type(char.isOnScreen(getPlayerChar())) == "boolean" and
         type(char.isShooting(getPlayerChar())) == "boolean" and
         type(char.isStopped(getPlayerChar())) == "boolean" and

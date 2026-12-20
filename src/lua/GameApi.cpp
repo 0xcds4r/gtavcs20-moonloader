@@ -140,7 +140,7 @@ bool GetVehicleOfChar(uint32_t handle, uint32_t& vehicle)
     if (!ScmBridge::Invoke("store_car_char_is_in", inputs, outputs, &error, 5000) || outputs.empty())
         return false;
     vehicle = outputs[0];
-    return true;
+    return vehicle != 0 && vehicle != 0xFFFFFFFFu;
 }
 
 bool InvokeCommand(const char* command, const std::vector<ScmInput>& inputs)

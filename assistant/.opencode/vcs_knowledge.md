@@ -315,3 +315,5 @@ end
 - Added car.getDriver/getPassenger/getPassengerCount/getMaxPassengerCount (SCM get_driver_of_car/get_char_in_car_passenger_seat/get_number_of_passengers/get_maximum_number_of_passengers). Empty seats return 0xFFFFFFFF from SCM, normalized to nil. Smoke test verifies empty spawned car: nil/nil/0/1 (113 checks, errors=0).
 
 - Added char.isInCar(handle, carHandle), char.isInModel(handle, model), char.isModel(handle, model) (is_char_in_car/is_char_in_model/is_char_model). Smoke test checks types (113 checks, errors=0).
+
+- GetVehicleOfChar (getPlayerCar/getCharCar) now rejects 0 and 0xFFFFFFFF invalid car handles from store_car_char_is_in. Smoke test checks getPlayerCar nil/number (114 checks, errors=0).
