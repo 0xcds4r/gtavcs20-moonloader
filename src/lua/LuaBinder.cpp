@@ -312,6 +312,7 @@ void LuaBinder::Bind(ScriptEngine& engine, LuaScript& script)
     RegisterGlobal(state, "setCursorVisible", &LuaBinder::SetCursorVisible, script);
     RegisterGlobal(state, "isCursorVisible", &LuaBinder::IsCursorVisible, script);
     RegisterGlobal(state, "getTickCount", &LuaBinder::GetTickCount, script);
+    RegisterGlobal(state, "getScreenResolution", &LuaBinder::GetScreenResolution, script);
     RegisterGlobal(state, "isPlayerPlaying", &LuaBinder::IsPlayerPlaying, script);
     RegisterGlobal(state, "getPlayerPos", &LuaBinder::GetPlayerPosition, script);
     RegisterGlobal(state, "getPlayerPed", &LuaBinder::GetPlayerPed, script);
@@ -514,6 +515,7 @@ void LuaBinder::RegisterInputLibrary(lua_State* state, LuaScript& script)
     RegisterTableFunction(state, table, "setCursorVisible", &LuaBinder::SetCursorVisible, script);
     RegisterTableFunction(state, table, "isCursorVisible", &LuaBinder::IsCursorVisible, script);
     RegisterTableFunction(state, table, "isWindowFocused", &LuaBinder::IsWindowFocused, script);
+    RegisterTableFunction(state, table, "getScreenResolution", &LuaBinder::GetScreenResolution, script);
     lua_setglobal(state, "input");
 }
 
@@ -839,6 +841,19 @@ int LuaBinder::GetTickCount(lua_State* state)
 {
     lua_pushnumber(state, static_cast<lua_Number>(GetTickCount64()));
     return 1;
+}
+
+int LuaBinder::GetScreenResolution(lua_State* state)
+{
+    HWND hwnd = ImGuiLayer::WindowHandle();
+    RECT rect{};
+    if (!hwnd || !GetClientRect(hwnd, &rect)) {
+        lua_pushnil(state);
+        return 1;
+    }
+    lua_pushinteger(state, rect.right - rect.left);
+    lua_pushinteger(state, rect.bottom - rect.top);
+    return 2;
 }
 
 int LuaBinder::IsPlayerPlaying(lua_State* state)

@@ -451,6 +451,137 @@ bool InvokeConditionInt(const char* command, int value, bool& result)
     return ScmBridge::Invoke(command, { ScmInput::MakeInt(value) }, outputs, &error, 5000, &result);
 }
 
+bool InvokeCondition2Ints(const char* command, int a, int b, bool& result)
+{
+    result = false;
+    if (!ScmBridge::IsAvailable()) return false;
+    std::vector<uint32_t> outputs;
+    std::string error;
+    return ScmBridge::Invoke(command, { ScmInput::MakeInt(a), ScmInput::MakeInt(b) }, outputs, &error, 5000, &result);
+}
+
+int LuaCharGetCurrentWeapon(lua_State* state)
+{
+    uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    int32_t value = 0;
+    if (!CallGetInt("get_current_char_weapon", handle, value)) { lua_pushnil(state); return 1; }
+    lua_pushinteger(state, value);
+    return 1;
+}
+
+int LuaCharGetAmmoInWeapon(lua_State* state)
+{
+    uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    int weapon = static_cast<int>(luaL_checkinteger(state, 2));
+    std::vector<uint32_t> outputs;
+    if (!InvokeOutputs("get_ammo_in_char_weapon", { ScmInput::MakeInt(handle), ScmInput::MakeInt(weapon) }, outputs) || outputs.empty()) {
+        lua_pushnil(state);
+        return 1;
+    }
+    lua_pushinteger(state, BitsToInt(outputs[0]));
+    return 1;
+}
+
+int LuaCharHasWeapon(lua_State* state)
+{
+    uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    int weapon = static_cast<int>(luaL_checkinteger(state, 2));
+    bool result = false;
+    bool ok = InvokeCondition2Ints("has_char_got_weapon", handle, weapon, result);
+    lua_pushboolean(state, (ok && result) ? 1 : 0);
+    return 1;
+}
+
+int LuaPlayerGetCurrentWeapon(lua_State* state)
+{
+    ScriptEngine* engine = UpvalueEngine(state);
+    uint32_t handle = 0;
+    int32_t value = 0;
+    if (!GetPlayerHandle(engine, handle) || !CallGetInt("get_current_char_weapon", handle, value)) {
+        lua_pushnil(state);
+        return 1;
+    }
+    lua_pushinteger(state, value);
+    return 1;
+}
+
+int LuaPlayerGetAmmoInWeapon(lua_State* state)
+{
+    ScriptEngine* engine = UpvalueEngine(state);
+    int weapon = static_cast<int>(luaL_checkinteger(state, 1));
+    uint32_t handle = 0;
+    if (!GetPlayerHandle(engine, handle)) { lua_pushnil(state); return 1; }
+    std::vector<uint32_t> outputs;
+    if (!InvokeOutputs("get_ammo_in_char_weapon", { ScmInput::MakeInt(handle), ScmInput::MakeInt(weapon) }, outputs) || outputs.empty()) {
+        lua_pushnil(state);
+        return 1;
+    }
+    lua_pushinteger(state, BitsToInt(outputs[0]));
+    return 1;
+}
+
+int LuaPlayerHasWeapon(lua_State* state)
+{
+    ScriptEngine* engine = UpvalueEngine(state);
+    int weapon = static_cast<int>(luaL_checkinteger(state, 1));
+    uint32_t handle = 0;
+    bool result = false;
+    bool ok = GetPlayerHandle(engine, handle) &&
+        InvokeCondition2Ints("has_char_got_weapon", handle, weapon, result);
+    lua_pushboolean(state, (ok && result) ? 1 : 0);
+    return 1;
+}
+
+int LuaCarGetColours(lua_State* state)
+{
+    uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    std::vector<uint32_t> outputs;
+    if (!InvokeOutputs("get_car_colours", { ScmInput::MakeInt(handle) }, outputs) || outputs.size() < 2) {
+        lua_pushnil(state);
+        return 1;
+    }
+    lua_pushinteger(state, BitsToInt(outputs[0]));
+    lua_pushinteger(state, BitsToInt(outputs[1]));
+    return 2;
+}
+
+int LuaCarSetColours(lua_State* state)
+{
+    uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    int primary = static_cast<int>(luaL_checkinteger(state, 2));
+    int secondary = static_cast<int>(luaL_optinteger(state, 3, primary));
+    bool ok = InvokeBool("change_car_colour", { ScmInput::MakeInt(handle), ScmInput::MakeInt(primary), ScmInput::MakeInt(secondary) });
+    lua_pushboolean(state, ok ? 1 : 0);
+    return 1;
+}
+
+int LuaCarIsModel(lua_State* state)
+{
+    uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    int model = static_cast<int>(luaL_checkinteger(state, 2));
+    bool result = false;
+    bool ok = InvokeCondition2Ints("is_car_model", handle, model, result);
+    lua_pushboolean(state, (ok && result) ? 1 : 0);
+    return 1;
+}
+
+int LuaIsPointOnScreen(lua_State* state)
+{
+    float x = static_cast<float>(luaL_checknumber(state, 1));
+    float y = static_cast<float>(luaL_checknumber(state, 2));
+    float z = static_cast<float>(luaL_checknumber(state, 3));
+    float radius = static_cast<float>(luaL_optnumber(state, 4, 0.5));
+    bool result = false;
+    if (!ScmBridge::IsAvailable()) { lua_pushboolean(state, 0); return 1; }
+    std::vector<uint32_t> outputs;
+    std::string error;
+    bool ok = ScmBridge::Invoke("is_point_on_screen",
+        { ScmInput::MakeFloat(x), ScmInput::MakeFloat(y), ScmInput::MakeFloat(z), ScmInput::MakeFloat(radius) },
+        outputs, &error, 5000, &result);
+    lua_pushboolean(state, (ok && result) ? 1 : 0);
+    return 1;
+}
+
 int LuaGetPlayerWantedLevel(lua_State* state)
 {
     ScriptEngine* engine = UpvalueEngine(state);
@@ -1280,6 +1411,19 @@ void GameApi::Bind(lua_State* state, LuaScript& script)
     RegisterField(state, charTable, "giveWeapon", &LuaCharGiveWeapon, engine);
     RegisterField(state, charTable, "removeWeapons", &LuaCharRemoveWeapons, engine);
     RegisterField(state, charTable, "setFrozen", &LuaCharSetFrozen, engine);
+    RegisterField(state, charTable, "getCurrentWeapon", &LuaCharGetCurrentWeapon, engine);
+    RegisterField(state, charTable, "getAmmoInWeapon", &LuaCharGetAmmoInWeapon, engine);
+    RegisterField(state, charTable, "hasWeapon", &LuaCharHasWeapon, engine);
+    RegisterField(state, playerTable, "getCurrentWeapon", &LuaPlayerGetCurrentWeapon, engine);
+    RegisterField(state, playerTable, "getAmmoInWeapon", &LuaPlayerGetAmmoInWeapon, engine);
+    RegisterField(state, playerTable, "hasWeapon", &LuaPlayerHasWeapon, engine);
+    RegisterField(state, carTable, "getColours", &LuaCarGetColours, engine);
+    RegisterField(state, carTable, "getColors", &LuaCarGetColours, engine);
+    RegisterField(state, carTable, "setColours", &LuaCarSetColours, engine);
+    RegisterField(state, carTable, "setColors", &LuaCarSetColours, engine);
+    RegisterField(state, carTable, "setColour", &LuaCarSetColours, engine);
+    RegisterField(state, carTable, "setColor", &LuaCarSetColours, engine);
+    RegisterField(state, carTable, "isModel", &LuaCarIsModel, engine);
 
     RegisterField(state, carTable, "exists", &LuaCarExists, engine);
     RegisterField(state, carTable, "delete", &LuaCarDelete, engine);
@@ -1320,6 +1464,7 @@ void GameApi::Bind(lua_State* state, LuaScript& script)
     RegisterField(state, gameTable, "markModelAsNoLongerNeeded", &LuaMarkModelAsNoLongerNeeded, engine);
     RegisterField(state, gameTable, "releaseModel", &LuaMarkModelAsNoLongerNeeded, engine);
     RegisterField(state, gameTable, "playSoundAt", &LuaPlaySoundAt, engine);
+    RegisterField(state, gameTable, "isPointOnScreen", &LuaIsPointOnScreen, engine);
 
     lua_newtable(state);
     int gameStateTable = lua_gettop(state);

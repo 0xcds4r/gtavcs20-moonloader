@@ -70,6 +70,7 @@ private:
     static int SetCursorVisible(lua_State* state);
     static int IsCursorVisible(lua_State* state);
     static int GetTickCount(lua_State* state);
+    static int GetScreenResolution(lua_State* state);
     static int IsPlayerPlaying(lua_State* state);
     static int GetPlayerPosition(lua_State* state);
     static int GetPlayerPed(lua_State* state);

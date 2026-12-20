@@ -134,18 +134,19 @@ end, 1, 2)
 | `game.setMaxWantedLevel(n)` | Максимальный уровень розыска |
 | `player.giveWeapon(id, [ammo])`, `removeWeapons()`, `setCurrentWeapon(id)` | Оружие игрока |
 | `player.increaseMaxHealth(n)`, `increaseMaxArmour(n)` | Увеличить максимум здоровья/брони |
+| `player.getCurrentWeapon()`, `getAmmoInWeapon(id)`, `hasWeapon(id)` | Текущее оружие, патроны и наличие оружия |
 
 ### Персонажи (`char`)
 
-`getCharPos(h)` / `setCharPos(h, x, y, z)`, `getCharCoordinates` / `setCharCoordinates`, `getCharHealth(h)` / `setCharHealth(h, v)`, `getCharArmour(h)`, `getCharHeading(h)` / `setCharHeading(h, v)`, `getCharCar(h)`, `isCharOnFoot(h)`, `isCharInAnyCar(h)`, `isCharDead(h)`, `isCharStillAlive(h)`, `getCharPointer(h)` → нативный указатель на `CPed` (или `nil`, если хендл невалиден). Дополнительно: `char.exists(h)`, `char.delete(h)`, `char.setAccuracy(h, n)`, `char.killOnFoot(h, target)`, `char.setForcedThreat(h, target)`, `char.addArmour(h, n)`, `char.setMaxHealth(h, n)`, `char.giveWeapon(h, id, [ammo])`, `char.removeWeapons(h)`, `char.setFrozen(h, bool)`.
+`getCharPos(h)` / `setCharPos(h, x, y, z)`, `getCharCoordinates` / `setCharCoordinates`, `getCharHealth(h)` / `setCharHealth(h, v)`, `getCharArmour(h)`, `getCharHeading(h)` / `setCharHeading(h, v)`, `getCharCar(h)`, `isCharOnFoot(h)`, `isCharInAnyCar(h)`, `isCharDead(h)`, `isCharStillAlive(h)`, `getCharPointer(h)` → нативный указатель на `CPed` (или `nil`, если хендл невалиден). Дополнительно: `char.exists(h)`, `char.delete(h)`, `char.setAccuracy(h, n)`, `char.killOnFoot(h, target)`, `char.setForcedThreat(h, target)`, `char.addArmour(h, n)`, `char.setMaxHealth(h, n)`, `char.giveWeapon(h, id, [ammo])`, `char.removeWeapons(h)`, `char.setFrozen(h, bool)`, `char.getCurrentWeapon(h)`, `char.getAmmoInWeapon(h, id)`, `char.hasWeapon(h, id)`.
 
 ### Машины (`car`)
 
-`getCarPos(h)` / `setCarPos(h, x, y, z)`, `getCarCoordinates` / `setCarCoordinates`, `getCarHealth(h)` / `setCarHealth(h, v)`, `getCarHeading(h)` / `setCarHeading(h, v)`, `getCarModel(h)`, `getCarSpeed(h)`, `deleteCar(h)`, `markCarAsNoLongerNeeded(h)`. Дополнительно: `car.exists(h)`, `car.delete(h)`.
+`getCarPos(h)` / `setCarPos(h, x, y, z)`, `getCarCoordinates` / `setCarCoordinates`, `getCarHealth(h)` / `setCarHealth(h, v)`, `getCarHeading(h)` / `setCarHeading(h, v)`, `getCarModel(h)`, `getCarSpeed(h)`, `deleteCar(h)`, `markCarAsNoLongerNeeded(h)`. Дополнительно: `car.exists(h)`, `car.delete(h)`, `car.getColours(h)` → `primary, secondary`, `car.setColours(h, primary, [secondary])` / `setColor`, `car.isModel(h, model)`.
 
 ### Прочее
 
-`getGameTimer()`, `getGroundZ(x, y, z)`, `game.requestModel(id)`, `game.isModelLoaded(id)`, `game.markModelAsNoLongerNeeded(id)` / `releaseModel(id)`, `game.clearArea(x, y, z, radius, [flags])`, `game.setTimeOfDay(hour, minute)`, `game.getTimeOfDay()` → `hour, minute`, `game.forceWeatherNow(id)`, `game.addExplosion(x, y, z, type)`, `game.playSoundAt(x, y, z, id)`, `game.getState()`, `game.isGameLoaded()` / `game.isLoaded()`, `game.isMenuActive()`, `game.skipIntro()`.
+`getGameTimer()`, `getGroundZ(x, y, z)`, `game.requestModel(id)`, `game.isModelLoaded(id)`, `game.markModelAsNoLongerNeeded(id)` / `releaseModel(id)`, `game.clearArea(x, y, z, radius, [flags])`, `game.setTimeOfDay(hour, minute)`, `game.getTimeOfDay()` → `hour, minute`, `game.forceWeatherNow(id)`, `game.addExplosion(x, y, z, type)`, `game.playSoundAt(x, y, z, id)`, `game.isPointOnScreen(x, y, z, [radius])`, `game.getState()`, `game.isGameLoaded()` / `game.isLoaded()`, `game.isMenuActive()`, `game.skipIntro()`.
 
 `game.state`: `STARTUP=0`, `INIT_LOGO_MPEG=1`, `LOGO_MPEG=2`, `INIT_INTRO_MPEG=3`, `INTRO_MPEG=4`, `INIT_ONCE=5`, `INIT_FRONTEND=6`, `FRONTEND=7`, `INIT_PLAYING_GAME=8`, `PLAYING_GAME=9`. `game.isGameLoaded()` — состояние `PLAYING_GAME`, `m_bGameNotLoaded == false` и игрок доступен. `game.skipIntro()` выставляет `gbNoMovies` и флаг пропуска ожидания видео (вызывать как можно раньше, например из `main()` при загрузке скрипта).
 
@@ -333,6 +334,7 @@ print("lpeg:", lpeg.match(lpeg.P("48 8B") * lpeg.P(1)^0, "48 8B 05"))
 | `isKeyDown(vk)` / `isKeyUp(vk)` | Клавиша зажата / отпущена (`GetAsyncKeyState`, VK-код, например `0x45` для E) |
 | `isKeyPressed(vk)` / `isKeyReleased(vk)` | Фронт нажатия / отпускания; снимок обновляется раз за тик Lua-движка и общий для всех скриптов (при потере фокуса окна сбрасывается) |
 | `isMouseButtonDown(btn)` / `isMouseButtonPressed(btn)` / `isMouseButtonReleased(btn)` | Кнопки мыши: `0`/`"left"`, `1`/`"right"`, `2`/`"middle"` (также `"1"`, `"2"`, `"3"`) |
+| `getScreenResolution()` → `w, h` | Размер клиентской области окна игры (также `input.getScreenResolution`) |
 | `getMousePos()` → `x, y` | Позиция курсора в клиентских координатах окна игры (`nil`, если курсор недоступен) |
 | `setMousePos(x, y)` → `bool` | Переместить курсор в клиентские координаты окна |
 | `setCursorVisible(visible)`, `isCursorVisible()` | Показать/скрыть системный курсор и проверить видимость |

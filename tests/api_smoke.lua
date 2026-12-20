@@ -71,6 +71,11 @@ function main()
     check("event handler add/remove", callsBefore >= 1 and removed2 == 1 and eventCalls == callsBefore,
         tostring(callsBefore) .. "/" .. tostring(removed2) .. "/" .. tostring(eventCalls))
 
+    local sw, sh = getScreenResolution()
+    local isw, ish = input.getScreenResolution()
+    check("getScreenResolution", type(sw) == "number" and type(sh) == "number" and
+        sw > 0 and sh > 0 and sw == isw and sh == ish, tostring(sw) .. "x" .. tostring(sh))
+
     local hour, minute = game.getTimeOfDay()
     check("game.getTimeOfDay", type(hour) == "number" and type(minute) == "number" and
         hour >= 0 and hour <= 23 and minute >= 0 and minute <= 59, tostring(hour) .. ":" .. tostring(minute))
@@ -81,6 +86,19 @@ function main()
         type(player.removeWeapons) == "function" and type(player.setCurrentWeapon) == "function" and
         type(player.setWantedLevel) == "function" and type(player.clearWantedLevel) == "function" and
         type(player.increaseMaxHealth) == "function" and type(player.increaseMaxArmour) == "function")
+    check("weapon/car API functions", type(player.getCurrentWeapon) == "function" and
+        type(player.getAmmoInWeapon) == "function" and type(player.hasWeapon) == "function" and
+        type(char.getCurrentWeapon) == "function" and type(char.getAmmoInWeapon) == "function" and
+        type(char.hasWeapon) == "function" and type(car.getColours) == "function" and
+        type(car.setColours) == "function" and type(car.isModel) == "function")
+    local curWeapon = player.getCurrentWeapon()
+    local hasZero = player.hasWeapon(0)
+    check("player weapon reads", type(curWeapon) == "number" and type(hasZero) == "boolean",
+        tostring(curWeapon) .. "/" .. tostring(hasZero))
+    local ppx, ppy, ppz = getPlayerPos()
+    local onScreen = ppx and game.isPointOnScreen(ppx, ppy, ppz, 1.0) or nil
+    check("game.isPointOnScreen", type(onScreen) == "boolean", tostring(onScreen))
+
     check("char API functions", type(char.setMaxHealth) == "function" and
         type(char.giveWeapon) == "function" and type(char.removeWeapons) == "function" and
         type(char.setFrozen) == "function")

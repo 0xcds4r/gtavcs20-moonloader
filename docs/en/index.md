@@ -133,18 +133,19 @@ Available globally and through the `game`, `player`, `char` and `car` tables.
 | `game.setMaxWantedLevel(n)` | Maximum wanted level |
 | `player.giveWeapon(id, [ammo])`, `removeWeapons()`, `setCurrentWeapon(id)` | Player weapons |
 | `player.increaseMaxHealth(n)`, `increaseMaxArmour(n)` | Increase max health/armour |
+| `player.getCurrentWeapon()`, `getAmmoInWeapon(id)`, `hasWeapon(id)` | Current weapon, ammo and weapon ownership |
 
 ### Characters (`char`)
 
-`getCharPos(h)` / `setCharPos(h, x, y, z)`, `getCharCoordinates` / `setCharCoordinates`, `getCharHealth(h)` / `setCharHealth(h, v)`, `getCharArmour(h)`, `getCharHeading(h)` / `setCharHeading(h, v)`, `getCharCar(h)`, `isCharOnFoot(h)`, `isCharInAnyCar(h)`, `isCharDead(h)`, `isCharStillAlive(h)`, `getCharPointer(h)` → native `CPed*` pointer (or `nil` if the handle is invalid). Also: `char.exists(h)`, `char.delete(h)`, `char.setAccuracy(h, n)`, `char.killOnFoot(h, target)`, `char.setForcedThreat(h, target)`, `char.addArmour(h, n)`, `char.setMaxHealth(h, n)`, `char.giveWeapon(h, id, [ammo])`, `char.removeWeapons(h)`, `char.setFrozen(h, bool)`.
+`getCharPos(h)` / `setCharPos(h, x, y, z)`, `getCharCoordinates` / `setCharCoordinates`, `getCharHealth(h)` / `setCharHealth(h, v)`, `getCharArmour(h)`, `getCharHeading(h)` / `setCharHeading(h, v)`, `getCharCar(h)`, `isCharOnFoot(h)`, `isCharInAnyCar(h)`, `isCharDead(h)`, `isCharStillAlive(h)`, `getCharPointer(h)` → native `CPed*` pointer (or `nil` if the handle is invalid). Also: `char.exists(h)`, `char.delete(h)`, `char.setAccuracy(h, n)`, `char.killOnFoot(h, target)`, `char.setForcedThreat(h, target)`, `char.addArmour(h, n)`, `char.setMaxHealth(h, n)`, `char.giveWeapon(h, id, [ammo])`, `char.removeWeapons(h)`, `char.setFrozen(h, bool)`, `char.getCurrentWeapon(h)`, `char.getAmmoInWeapon(h, id)`, `char.hasWeapon(h, id)`.
 
 ### Cars (`car`)
 
-`getCarPos(h)` / `setCarPos(h, x, y, z)`, `getCarCoordinates` / `setCarCoordinates`, `getCarHealth(h)` / `setCarHealth(h, v)`, `getCarHeading(h)` / `setCarHeading(h, v)`, `getCarModel(h)`, `getCarSpeed(h)`, `deleteCar(h)`, `markCarAsNoLongerNeeded(h)`. Also: `car.exists(h)`, `car.delete(h)`.
+`getCarPos(h)` / `setCarPos(h, x, y, z)`, `getCarCoordinates` / `setCarCoordinates`, `getCarHealth(h)` / `setCarHealth(h, v)`, `getCarHeading(h)` / `setCarHeading(h, v)`, `getCarModel(h)`, `getCarSpeed(h)`, `deleteCar(h)`, `markCarAsNoLongerNeeded(h)`. Also: `car.exists(h)`, `car.delete(h)`, `car.getColours(h)` → `primary, secondary`, `car.setColours(h, primary, [secondary])` / `setColor`, `car.isModel(h, model)`.
 
 ### Misc
 
-`getGameTimer()`, `getGroundZ(x, y, z)`, `game.requestModel(id)`, `game.isModelLoaded(id)`, `game.markModelAsNoLongerNeeded(id)` / `releaseModel(id)`, `game.clearArea(x, y, z, radius, [flags])`, `game.setTimeOfDay(hour, minute)`, `game.getTimeOfDay()` → `hour, minute`, `game.forceWeatherNow(id)`, `game.addExplosion(x, y, z, type)`, `game.playSoundAt(x, y, z, id)`, `game.getState()`, `game.isGameLoaded()` / `game.isLoaded()`, `game.isMenuActive()`, `game.skipIntro()`.
+`getGameTimer()`, `getGroundZ(x, y, z)`, `game.requestModel(id)`, `game.isModelLoaded(id)`, `game.markModelAsNoLongerNeeded(id)` / `releaseModel(id)`, `game.clearArea(x, y, z, radius, [flags])`, `game.setTimeOfDay(hour, minute)`, `game.getTimeOfDay()` → `hour, minute`, `game.forceWeatherNow(id)`, `game.addExplosion(x, y, z, type)`, `game.playSoundAt(x, y, z, id)`, `game.isPointOnScreen(x, y, z, [radius])`, `game.getState()`, `game.isGameLoaded()` / `game.isLoaded()`, `game.isMenuActive()`, `game.skipIntro()`.
 
 `game.state`: `STARTUP=0`, `INIT_LOGO_MPEG=1`, `LOGO_MPEG=2`, `INIT_INTRO_MPEG=3`, `INTRO_MPEG=4`, `INIT_ONCE=5`, `INIT_FRONTEND=6`, `FRONTEND=7`, `INIT_PLAYING_GAME=8`, `PLAYING_GAME=9`. `game.isGameLoaded()` means state `PLAYING_GAME`, `m_bGameNotLoaded == false` and the player is available. `game.skipIntro()` sets `gbNoMovies` and the movie-wait skip flag; call it as early as possible (e.g. from script `main()` during load).
 
@@ -306,6 +307,7 @@ print("lpeg:", lpeg.match(lpeg.P("48 8B") * lpeg.P(1)^0, "48 8B 05"))
 | `isKeyDown(vk)` / `isKeyUp(vk)` | Key held / released (`GetAsyncKeyState`, VK code, e.g. `0x45` for E) |
 | `isKeyPressed(vk)` / `isKeyReleased(vk)` | Press / release edge; the snapshot is updated once per Lua tick and shared by all scripts (reset when the game window loses focus) |
 | `isMouseButtonDown(btn)` / `isMouseButtonPressed(btn)` / `isMouseButtonReleased(btn)` | Mouse buttons: `0`/`"left"`, `1`/`"right"`, `2`/`"middle"` (also `"1"`, `"2"`, `"3"`) |
+| `getScreenResolution()` → `w, h` | Game window client size (also `input.getScreenResolution`) |
 | `getMousePos()` → `x, y` | Cursor position in game window client coordinates (`nil` if unavailable) |
 | `setMousePos(x, y)` → `bool` | Move cursor to client coordinates |
 | `setCursorVisible(visible)`, `isCursorVisible()` | Show/hide system cursor and query visibility |
