@@ -69,6 +69,8 @@ struct GameOffsets {
     static constexpr uint32_t CheckSlotRva = 0x880A40;     // CheckSlotDataValid(slot)
     static constexpr uint32_t DoSettingsRva = 0x6032A0;    // DoSettingsBeforeStartingAGame(this)
     static constexpr uint32_t FrontendIdleRva = 0x69A7C0;  // rsFRONTENDIDLE handler (game logic thread)
+    static constexpr uint32_t GenericLoadRva = 0x880D10;   // GenericLoad() save loader
+    static constexpr uint32_t SaveSlotRva = 0x883800;      // SaveSlot(result, slot) save writer
 };
 
 enum class GameState : int32_t {

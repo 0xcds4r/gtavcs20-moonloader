@@ -2,6 +2,24 @@ script_name("API Test")
 script_author("0xcds4r")
 script_version("1.0")
 
+local lifecycle = { load = 0, start = 0, save = 0, saveSlot = nil }
+
+function onLoadGame()
+    lifecycle.load = lifecycle.load + 1
+    print("API_TEST_EVENT onLoadGame")
+end
+
+function onStartNewGame()
+    lifecycle.start = lifecycle.start + 1
+    print("API_TEST_EVENT onStartNewGame")
+end
+
+function onSaveGame(slot)
+    lifecycle.save = lifecycle.save + 1
+    lifecycle.saveSlot = slot
+    print("API_TEST_EVENT onSaveGame " .. tostring(slot))
+end
+
 function main()
     local errors = 0
     local function check(name, cond, detail)
@@ -17,6 +35,9 @@ function main()
     end
     wait(300)
 
+    check("lifecycle load event", lifecycle.load >= 1 and lifecycle.start == 0,
+        tostring(lifecycle.load) .. "/" .. tostring(lifecycle.start))
+    check("lifecycle handlers", type(onSaveGame) == "function" and type(onStartNewGame) == "function")
     check("game state", game.getState() == game.state.PLAYING_GAME and game.isGameLoaded() and
         not game.isMenuActive(), tostring(game.getState()))
     check("game load status", type(game.getLoadStatus) == "function" and

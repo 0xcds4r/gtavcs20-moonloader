@@ -206,3 +206,5 @@ end
 - `GameActions` (`src/game/GameActions.*`): async `game.loadSave(slot)` queue processed on game logic thread through internal MinHook on rsFRONTENDIDLE RVA 0x69A7C0; calls CheckSlot RVA 0x880A40 + DoSettings RVA 0x6032A0 then writes wantToRestart/wantToLoad. Status via `game.getLoadStatus()`, cancel via `game.cancelLoadSave()`. Do NOT call DoSettingsBeforeStartingAGame from D3D9 EndScene/render hook (stack overflow) - must be game logic thread.
 - `examples/autoload.lua` v1.3 now just calls `game.skipIntro()` + `game.loadSave(0)` and waits for `game.isGameLoaded()`.
 - tests/api_smoke.lua updated with load status/validation checks; all pass in-game (09:57 test).
+
+- Lifecycle events implemented in `GameEvents` (`src/game/GameEvents.*`): MinHook on GenericLoad RVA 0x880D10 and SaveSlot RVA 0x883800 (SaveSlot(result*, slot) returns bool). ScriptEngine::Tick polls GameEvents and broadcasts `onLoadGame()`, `onStartNewGame()`, `onSaveGame(slot)`; previousLoaded initialized to current game loaded at ScriptEngine::Initialize. Tested `onLoadGame` in-game (API_TEST_EVENT onLoadGame; PASS lifecycle load event 1/0).

@@ -55,6 +55,8 @@ bool ScriptEngine::Initialize(uintptr_t gameBase)
     gameBase_ = gameBase;
     actions_ = std::make_unique<GameActions>(game_);
     actions_->Initialize(gameBase);
+    events_ = std::make_unique<GameEvents>(game_);
+    events_->Initialize(gameBase);
     logger_.Info(std::string("Lua runtime: ") + LUAJIT_VERSION + " (JIT + FFI enabled)");
     initialized_ = true;
     return true;
@@ -169,6 +171,7 @@ void ScriptEngine::Shutdown(bool quitGame)
     if (!started_) return;
     started_ = false;
     if (actions_) actions_->Shutdown();
+    if (events_) events_->Shutdown();
     stopWorker_.store(true);
     if (frameEvent_) SetEvent(frameEvent_);
     if (workerThread_) {
@@ -294,11 +297,27 @@ void ScriptEngine::ReloadAll()
     logger_.Info("Scripts reloaded: " + std::to_string(scripts_.size()));
 }
 
+void ScriptEngine::DispatchGameEvents()
+{
+    if (!events_) return;
+    GameEvents::Event event = events_->Poll();
+    if (event.type == GameEvents::Type::LoadGame) {
+        BroadcastEvent("onLoadGame", nullptr, 0);
+    } else if (event.type == GameEvents::Type::StartNewGame) {
+        BroadcastEvent("onStartNewGame", nullptr, 0);
+    } else if (event.type == GameEvents::Type::SaveGame) {
+        BroadcastEvent("onSaveGame", [event](lua_State* state) {
+            lua_pushinteger(state, static_cast<lua_Integer>(event.slot));
+        }, 1);
+    }
+}
+
 void ScriptEngine::Tick()
 {
     if (!started_ || ticking_.exchange(true)) return;
 
     InputState::Instance().Update();
+    DispatchGameEvents();
 
     if (reloadRequested_.exchange(false)) {
         ReloadAll();

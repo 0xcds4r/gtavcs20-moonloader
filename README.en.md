@@ -26,7 +26,7 @@ The [`assistant/`](assistant/README.md) directory contains a ready-to-deploy voi
 - Coroutine-based `main()` with `wait(ms)`, `wait(0)` for one frame, `wait(-1)` to park.
 - Additional script threads via `lua_thread.create(fn, ...)`; event callbacks also run as coroutines and may call `wait()`.
 - MoonLoader-style metadata directives (`script_name`, `script_author`, `script_authors`, `script_version`, `script_version_number`, `script_description`, `script_dependencies`, `script_moonloader`, `script_url`, `script_properties`).
-- Script events: `onScriptLoad`, `onScriptTerminate`, `onSystemInitialized`, `onScriptMessage`, `onSystemMessage`, `onExitScript`, `onQuitGame`, plus `addEventHandler(name, fn)` and `removeEventHandler(name, fn)` (returns the number of removed handlers). `require()` resolves modules from `<game>/scripts/`.
+- Script events: `onScriptLoad`, `onScriptTerminate`, `onSystemInitialized`, `onScriptMessage`, `onSystemMessage`, `onExitScript`, `onQuitGame`, lifecycle `onLoadGame()`, `onStartNewGame()`, `onSaveGame(slot)`, plus `addEventHandler(name, fn)` and `removeEventHandler(name, fn)` (returns the number of removed handlers). `require()` resolves modules from `<game>/scripts/`.
 - Script management library: `script.load`, `script.find`, `script.list`, `script.get`, `script.this`; script objects expose properties and `pause` / `resume` / `unload` / `reload` / `isValid` methods.
 - `inicfg.load` / `inicfg.save` INI configs stored in `<game>/scripts/config/`.
 - `memory.read` / `memory.write`, `getint8/16/32/64`, `setint8/16/32/64`, `getpointer/setpointer`, `getfloat/setfloat`, `getdouble/setdouble`, `readString/writeString`, `readBytes/writeBytes`, `valid`.

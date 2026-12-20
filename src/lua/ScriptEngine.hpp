@@ -5,6 +5,7 @@
 #include "core/Logger.hpp"
 #include "game/GameMemory.hpp"
 #include "game/GameActions.hpp"
+#include "game/GameEvents.hpp"
 #include "game/IFrameHook.hpp"
 
 #include <windows.h>
@@ -69,6 +70,7 @@ public:
     const GamePaths& Paths() const { return paths_; }
     GameMemory& Game() { return game_; }
     GameActions& Actions() { return *actions_; }
+    GameEvents& Events() { return *events_; }
     uint32_t NextScriptId() { return nextScriptId_++; }
 
     LuaScript* CurrentScript() const { return currentScript_; }
@@ -91,12 +93,14 @@ private:
     void WorkerLoop();
     void LoadScriptsFromDirectory();
     void RemoveFinishedScripts();
+    void DispatchGameEvents();
 
     Logger& logger_;
     GamePaths& paths_;
     GameMemory& game_;
     std::unique_ptr<IFrameHook> frameHook_;
     std::unique_ptr<GameActions> actions_;
+    std::unique_ptr<GameEvents> events_;
     ImGuiLayer* imgui_ = nullptr;
     Console* console_ = nullptr;
     mutable CRITICAL_SECTION luaLock_;

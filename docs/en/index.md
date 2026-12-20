@@ -80,7 +80,7 @@ More examples are in `examples/`: `hello.lua`, `game_api.lua`, `scm.lua`, `imgui
 
 ### Events
 
-`onScriptLoad`, `onScriptTerminate`, `onSystemInitialized`, `onScriptMessage`, `onSystemMessage`, `onExitScript`, `onQuitGame`. `addEventHandler(name, fn)` and `removeEventHandler(name, fn)` (returns the number of removed handlers) are also available; handlers may be registered from `main()`, event callbacks and `lua_thread`.
+`onScriptLoad`, `onScriptTerminate`, `onSystemInitialized`, `onScriptMessage`, `onSystemMessage`, `onExitScript`, `onQuitGame`, plus lifecycle events `onLoadGame()`, `onStartNewGame()` and `onSaveGame(slot)` (0-based slot). `addEventHandler(name, fn)` and `removeEventHandler(name, fn)` (returns the number of removed handlers) are also available; handlers may be registered from `main()`, event callbacks and `lua_thread`. Lifecycle events are delivered to the Lua worker thread when a save is loaded (`GenericLoad`), a new game starts, or a save completes (`SaveSlot`).
 
 ```lua
 function onScriptMessage(message, script)
