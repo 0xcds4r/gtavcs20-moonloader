@@ -413,6 +413,88 @@ int LuaObjectCreateCommon(lua_State* state, const char* command)
     return 1;
 }
 
+bool InvokeConditionInt(const char* command, int value, bool& result);
+
+bool EnsureModelLoaded(int model, uint32_t timeoutMs)
+{
+    if (model <= 0 || !ScmBridge::IsAvailable()) return false;
+    bool loaded = false;
+    if (InvokeConditionInt("has_model_loaded", model, loaded) && loaded) return true;
+    if (!InvokeBool("request_model", { ScmInput::MakeInt(model) })) return false;
+    const ULONGLONG start = GetTickCount64();
+    while (GetTickCount64() - start <= timeoutMs) {
+        if (InvokeConditionInt("has_model_loaded", model, loaded) && loaded) return true;
+        Sleep(10);
+    }
+    return false;
+}
+
+int LuaGameLoadModel(lua_State* state)
+{
+    int model = static_cast<int>(luaL_checkinteger(state, 1));
+    uint32_t timeout = static_cast<uint32_t>(luaL_optinteger(state, 2, 3000));
+    lua_pushboolean(state, EnsureModelLoaded(model, timeout) ? 1 : 0);
+    return 1;
+}
+
+int LuaCarCreate(lua_State* state)
+{
+    int model = static_cast<int>(luaL_checkinteger(state, 1));
+    float x = static_cast<float>(luaL_checknumber(state, 2));
+    float y = static_cast<float>(luaL_checknumber(state, 3));
+    float z = static_cast<float>(luaL_checknumber(state, 4));
+    float heading = static_cast<float>(luaL_optnumber(state, 5, 0.0));
+    uint32_t timeout = static_cast<uint32_t>(luaL_optinteger(state, 6, 3000));
+    if (!EnsureModelLoaded(model, timeout)) {
+        lua_pushnil(state);
+        lua_pushfstring(state, "model %d was not loaded", model);
+        return 2;
+    }
+    std::vector<uint32_t> outputs;
+    if (!InvokeOutputs("create_car", { ScmInput::MakeInt(model), ScmInput::MakeFloat(x),
+        ScmInput::MakeFloat(y), ScmInput::MakeFloat(z) }, outputs) || outputs.empty() || outputs[0] == 0) {
+        lua_pushnil(state);
+        lua_pushliteral(state, "create_car failed");
+        return 2;
+    }
+    uint32_t handle = outputs[0];
+    if (heading != 0.0f) {
+        InvokeBool("set_car_heading", { ScmInput::MakeInt(handle), ScmInput::MakeFloat(heading) });
+    }
+    lua_pushnumber(state, static_cast<lua_Number>(handle));
+    return 1;
+}
+
+int LuaCharCreate(lua_State* state)
+{
+    int model = static_cast<int>(luaL_checkinteger(state, 1));
+    float x = static_cast<float>(luaL_checknumber(state, 2));
+    float y = static_cast<float>(luaL_checknumber(state, 3));
+    float z = static_cast<float>(luaL_checknumber(state, 4));
+    int pedType = static_cast<int>(luaL_optinteger(state, 5, 4));
+    float heading = static_cast<float>(luaL_optnumber(state, 6, 0.0));
+    uint32_t timeout = static_cast<uint32_t>(luaL_optinteger(state, 7, 3000));
+    if (!EnsureModelLoaded(model, timeout)) {
+        lua_pushnil(state);
+        lua_pushfstring(state, "model %d was not loaded", model);
+        return 2;
+    }
+    std::vector<uint32_t> outputs;
+    if (!InvokeOutputs("create_char", { ScmInput::MakeInt(pedType), ScmInput::MakeInt(model),
+        ScmInput::MakeFloat(x), ScmInput::MakeFloat(y), ScmInput::MakeFloat(z) }, outputs) ||
+        outputs.empty() || outputs[0] == 0) {
+        lua_pushnil(state);
+        lua_pushliteral(state, "create_char failed");
+        return 2;
+    }
+    uint32_t handle = outputs[0];
+    if (heading != 0.0f) {
+        InvokeBool("set_char_heading", { ScmInput::MakeInt(handle), ScmInput::MakeFloat(heading) });
+    }
+    lua_pushnumber(state, static_cast<lua_Number>(handle));
+    return 1;
+}
+
 int LuaObjectCreate(lua_State* state) { return LuaObjectCreateCommon(state, "create_object"); }
 int LuaObjectCreateNoOffset(lua_State* state) { return LuaObjectCreateCommon(state, "create_object_no_offset"); }
 
@@ -1641,6 +1723,57 @@ void GameApi::Bind(lua_State* state, LuaScript& script)
     RegisterField(state, carTable, "setColour", &LuaCarSetColours, engine);
     RegisterField(state, carTable, "setColor", &LuaCarSetColours, engine);
     RegisterField(state, carTable, "isModel", &LuaCarIsModel, engine);
+    RegisterField(state, carTable, "getModel", &LuaGetCarModel, engine);
+    RegisterField(state, carTable, "getPos", &LuaGetCarPos, engine);
+    RegisterField(state, carTable, "getCoordinates", &LuaGetCarPos, engine);
+    RegisterField(state, carTable, "setPos", &LuaSetCarPos, engine);
+    RegisterField(state, carTable, "setCoordinates", &LuaSetCarPos, engine);
+    RegisterField(state, carTable, "getHealth", &LuaGetCarHealth, engine);
+    RegisterField(state, carTable, "setHealth", &LuaSetCarHealth, engine);
+    RegisterField(state, carTable, "getHeading", &LuaGetCarHeading, engine);
+    RegisterField(state, carTable, "setHeading", &LuaSetCarHeading, engine);
+    RegisterField(state, carTable, "getSpeed", &LuaGetCarSpeed, engine);
+    RegisterField(state, playerTable, "getPos", &LuaGetPlayerPos, engine);
+    RegisterField(state, playerTable, "getCoordinates", &LuaGetPlayerPos, engine);
+    RegisterField(state, playerTable, "setPos", &LuaSetPlayerPos, engine);
+    RegisterField(state, playerTable, "setCoordinates", &LuaSetPlayerPos, engine);
+    RegisterField(state, playerTable, "getPointer", &LuaGetPlayerPed, engine);
+    RegisterField(state, playerTable, "getChar", &LuaGetPlayerChar, engine);
+    RegisterField(state, playerTable, "getHealth", &LuaGetPlayerHealth, engine);
+    RegisterField(state, playerTable, "setHealth", &LuaSetPlayerHealth, engine);
+    RegisterField(state, playerTable, "getArmour", &LuaGetPlayerArmour, engine);
+    RegisterField(state, playerTable, "getArmor", &LuaGetPlayerArmour, engine);
+    RegisterField(state, playerTable, "getHeading", &LuaGetPlayerHeading, engine);
+    RegisterField(state, playerTable, "setHeading", &LuaSetPlayerHeading, engine);
+    RegisterField(state, playerTable, "getCar", &LuaGetPlayerCar, engine);
+    RegisterField(state, playerTable, "isPlaying", &LuaIsPlayerPlaying, engine);
+    RegisterField(state, playerTable, "getMoney", &LuaGetPlayerMoney, engine);
+    RegisterField(state, playerTable, "setMoney", &LuaSetPlayerMoney, engine);
+    RegisterField(state, playerTable, "addMoney", &LuaAddPlayerMoney, engine);
+    RegisterField(state, charTable, "getPos", &LuaGetCharPos, engine);
+    RegisterField(state, charTable, "getCoordinates", &LuaGetCharPos, engine);
+    RegisterField(state, charTable, "setPos", &LuaSetCharPos, engine);
+    RegisterField(state, charTable, "setCoordinates", &LuaSetCharPos, engine);
+    RegisterField(state, charTable, "getPointer", &LuaGetCharPointer, engine);
+    RegisterField(state, charTable, "getHealth", &LuaGetCharHealth, engine);
+    RegisterField(state, charTable, "setHealth", &LuaSetCharHealth, engine);
+    RegisterField(state, charTable, "getArmour", &LuaGetCharArmour, engine);
+    RegisterField(state, charTable, "getArmor", &LuaGetCharArmour, engine);
+    RegisterField(state, charTable, "getHeading", &LuaGetCharHeading, engine);
+    RegisterField(state, charTable, "setHeading", &LuaSetCharHeading, engine);
+    RegisterField(state, charTable, "getCar", &LuaGetCharCar, engine);
+    RegisterField(state, charTable, "isOnFoot", &LuaIsCharOnFoot, engine);
+    RegisterField(state, charTable, "isInAnyCar", &LuaIsCharInAnyCar, engine);
+    RegisterField(state, charTable, "isDead", &LuaIsCharDead, engine);
+    RegisterField(state, charTable, "isAlive", &LuaIsCharStillAlive, engine);
+    RegisterField(state, carTable, "create", &LuaCarCreate, engine);
+    RegisterField(state, carTable, "spawn", &LuaCarCreate, engine);
+    RegisterField(state, charTable, "create", &LuaCharCreate, engine);
+    RegisterField(state, charTable, "spawn", &LuaCharCreate, engine);
+    RegisterField(state, gameTable, "loadModel", &LuaGameLoadModel, engine);
+    RegisterField(state, gameTable, "requestModelAndWait", &LuaGameLoadModel, engine);
+    bind("spawnCar", &LuaCarCreate, -1);
+    bind("spawnChar", &LuaCharCreate, -1);
 
     RegisterField(state, carTable, "exists", &LuaCarExists, engine);
     RegisterField(state, carTable, "delete", &LuaCarDelete, engine);

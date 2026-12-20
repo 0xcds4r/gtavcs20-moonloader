@@ -144,6 +144,15 @@ end, 1, 2)
 
 `getCarPos(h)` / `setCarPos(h, x, y, z)`, `getCarCoordinates` / `setCarCoordinates`, `getCarHealth(h)` / `setCarHealth(h, v)`, `getCarHeading(h)` / `setCarHeading(h, v)`, `getCarModel(h)`, `getCarSpeed(h)`, `deleteCar(h)`, `markCarAsNoLongerNeeded(h)`. Дополнительно: `car.exists(h)`, `car.delete(h)`, `car.getColours(h)` → `primary, secondary`, `car.setColours(h, primary, [secondary])` / `setColor`, `car.isModel(h, model)`.
 
+### Спавн транспорта и персонажей
+
+- `game.loadModel(model, [timeoutMs=3000])` — запросить модель и дождаться `has_model_loaded` (до таймаута).
+- `car.create(model, x, y, z, [heading=0], [timeoutMs=3000])` / `car.spawn(...)` / `spawnCar(...)` → хендл или `nil, err`; загружает модель, вызывает `create_car`, при необходимости ставит `set_car_heading`.
+- `char.create(model, x, y, z, [pedType=4], [heading=0], [timeoutMs=3000])` / `char.spawn(...)` / `spawnChar(...)` → хендл или `nil, err`; загружает модель, вызывает `create_char` (аргументы `pedType, model, x, y, z`), ставит `set_char_heading`.
+- Пример: `local car = car.create(270, x, y, z, 90.0)` (270 — Infernus), `local ped = char.create(14, x, y, z, 4, 180.0)`.
+
+Таблицы `player`, `char`, `car` также поддерживают короткие алиасы методов: `getPos/setPos/getCoordinates/setCoordinates`, `getHealth/setHealth`, `getArmour`, `getHeading/setHeading`, `getCar`, `getPointer`; у `car` — `getModel`, `getSpeed`, `getHeading/setHeading`; у `player` — `isPlaying`, `getMoney/setMoney/addMoney`.
+
 ### Объекты (`object`)
 
 `object.create(model, x, y, z)` / `createObject(...)`, `object.createNoOffset(model, x, y, z)`, `createObjectNoOffset(...)` → хендл или `nil`; `object.exists(h)`, `object.delete(h)`, `object.getPos(h)` / `getCoordinates(h)`, `object.setPos(h, x, y, z)`, `object.getHeading(h)`, `object.setHeading(h, deg)`, `object.setVelocity(h, vx, vy, vz)`, `object.addVelocity(h, vx, vy, vz)`, `object.setCollision(h, bool)`, `object.setDynamic(h, bool)`, `object.setDrawLast(h, bool)`, `object.markAsNoLongerNeeded(h)`, `object.dontRemove(h)`, `object.isOnScreen(h)`. Глобальные алиасы: `createObject`, `createObjectNoOffset`, `deleteObject`, `doesObjectExist`, `getObjectPos`, `setObjectPos`, `getObjectHeading`, `setObjectHeading`.

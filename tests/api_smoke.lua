@@ -140,6 +140,31 @@ function main()
     check("pickup API", type(pickup) == "table" and type(pickup.create) == "function" and
         type(pickup.createWithAmmo) == "function" and type(pickup.addBlip) == "function")
 
+    check("spawn API functions", type(globals) == "nil" and type(car.create) == "function" and
+        type(car.spawn) == "function" and type(char.create) == "function" and
+        type(char.spawn) == "function" and type(game.loadModel) == "function" and
+        type(spawnCar) == "function" and type(spawnChar) == "function")
+    check("game.loadModel", game.loadModel(270, 3000) == true)
+    local badCar, badErr = car.create(0, 0, 0, 0)
+    check("car.create invalid model", badCar == nil and type(badErr) == "string", badErr)
+    local px4, py4, pz4 = getPlayerPos()
+    if px4 then
+        local carHandle, carErr = car.create(270, px4 + 4.0, py4 + 4.0, pz4, 90.0)
+        check("car.create", carHandle ~= nil, carErr)
+        if carHandle then
+            check("car.create exists/model", car.exists(carHandle) and car.getModel(carHandle) == 270)
+            local h = car.getHeading(carHandle)
+            check("car.create heading", type(h) == "number", h)
+            check("car.create cleanup", car.delete(carHandle))
+        end
+        local charHandle, charErr = char.create(14, px4 + 3.0, py4 + 3.0, pz4, 4, 180.0)
+        check("char.create", charHandle ~= nil, charErr)
+        if charHandle then
+            check("char.create exists", char.exists(charHandle))
+            check("char.create cleanup", char.delete(charHandle))
+        end
+    end
+
     local queued = game.loadSave(0)
     local pendingStatus = game.getLoadStatus()
     game.cancelLoadSave()

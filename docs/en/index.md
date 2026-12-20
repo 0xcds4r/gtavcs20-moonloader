@@ -143,6 +143,15 @@ Available globally and through the `game`, `player`, `char` and `car` tables.
 
 `getCarPos(h)` / `setCarPos(h, x, y, z)`, `getCarCoordinates` / `setCarCoordinates`, `getCarHealth(h)` / `setCarHealth(h, v)`, `getCarHeading(h)` / `setCarHeading(h, v)`, `getCarModel(h)`, `getCarSpeed(h)`, `deleteCar(h)`, `markCarAsNoLongerNeeded(h)`. Also: `car.exists(h)`, `car.delete(h)`, `car.getColours(h)` → `primary, secondary`, `car.setColours(h, primary, [secondary])` / `setColor`, `car.isModel(h, model)`.
 
+### Spawning vehicles and characters
+
+- `game.loadModel(model, [timeoutMs=3000])` — request a model and wait for `has_model_loaded` (up to the timeout).
+- `car.create(model, x, y, z, [heading=0], [timeoutMs=3000])` / `car.spawn(...)` / `spawnCar(...)` → handle or `nil, err`; loads the model, calls `create_car` and optionally `set_car_heading`.
+- `char.create(model, x, y, z, [pedType=4], [heading=0], [timeoutMs=3000])` / `char.spawn(...)` / `spawnChar(...)` → handle or `nil, err`; loads the model, calls `create_char` (`pedType, model, x, y, z`) and optionally `set_char_heading`.
+- Example: `local car = car.create(270, x, y, z, 90.0)` (270 is Infernus), `local ped = char.create(14, x, y, z, 4, 180.0)`.
+
+`player`, `char` and `car` tables also provide short method aliases: `getPos/setPos/getCoordinates/setCoordinates`, `getHealth/setHealth`, `getArmour`, `getHeading/setHeading`, `getCar`, `getPointer`; `car` additionally has `getModel`, `getSpeed`, `getHeading/setHeading`; `player` has `isPlaying`, `getMoney/setMoney/addMoney`.
+
 ### Objects (`object`)
 
 `object.create(model, x, y, z)` / `createObject(...)`, `object.createNoOffset(model, x, y, z)`, `createObjectNoOffset(...)` → handle or `nil`; `object.exists(h)`, `object.delete(h)`, `object.getPos(h)` / `getCoordinates(h)`, `object.setPos(h, x, y, z)`, `object.getHeading(h)`, `object.setHeading(h, deg)`, `object.setVelocity(h, vx, vy, vz)`, `object.addVelocity(h, vx, vy, vz)`, `object.setCollision(h, bool)`, `object.setDynamic(h, bool)`, `object.setDrawLast(h, bool)`, `object.markAsNoLongerNeeded(h)`, `object.dontRemove(h)`, `object.isOnScreen(h)`. Global aliases: `createObject`, `createObjectNoOffset`, `deleteObject`, `doesObjectExist`, `getObjectPos`, `setObjectPos`, `getObjectHeading`, `setObjectHeading`.
