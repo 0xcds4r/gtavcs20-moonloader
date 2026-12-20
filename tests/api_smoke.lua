@@ -35,6 +35,72 @@ function onSaveGame(slot)
     print("API_TEST_EVENT onSaveGame " .. tostring(slot))
 end
 
+local function testReloadAndDeps(scriptsPath, check)
+    local depFile = scriptsPath .. "zz_dep.lua"
+    local victim3File = scriptsPath .. "zz_victim3.lua"
+    local depLoadMarker = scriptsPath .. "zz_dep_load.tmp"
+    local victim3LoadMarker = scriptsPath .. "zz_victim3_load.tmp"
+    local victim3ReloadMarker = scriptsPath .. "zz_victim3_reload.tmp"
+    os.remove(depLoadMarker)
+    os.remove(victim3LoadMarker)
+    os.remove(victim3ReloadMarker)
+    local dfh = io.open(depFile, "wb")
+    if dfh then
+        dfh:write("local function mark(name)\n" ..
+            "  local f = io.open(getScriptsDirectory() .. \"\\\\\" .. name, \"wb\")\n" ..
+            "  if f then f:write(\"1\"); f:close() end\n" ..
+            "end\n" ..
+            "function onScriptLoad(s) mark(\"zz_dep_load.tmp\") end\n" ..
+            "function main()\n  while true do wait(1000) end\nend\n")
+        dfh:close()
+    end
+    local v3f = io.open(victim3File, "wb")
+    if v3f then
+        v3f:write("script_dependencies(\"zz_dep.lua\")\n" ..
+            "local function mark(name)\n" ..
+            "  local f = io.open(getScriptsDirectory() .. \"\\\\\" .. name, \"wb\")\n" ..
+            "  if f then f:write(\"1\"); f:close() end\n" ..
+            "end\n" ..
+            "function onScriptLoad(s) mark(\"zz_victim3_load.tmp\") end\n" ..
+            "function onScriptReload(s) mark(\"zz_victim3_reload.tmp\") end\n" ..
+            "function main()\n  while true do wait(100) end\nend\n")
+        v3f:close()
+    end
+    local parentId = thisScript().id
+    local victim3 = script.load("zz_victim3.lua")
+    local duplicate = victim3 and script.load("zz_victim3.lua") or nil
+    if victim3 then wait(150) end
+    local depLoaded = script.find("zz_dep") ~= nil
+    local victim3Loaded = doesFileExist(victim3LoadMarker)
+    local duplicateOk = duplicate ~= nil and victim3 ~= nil and duplicate.id == victim3.id
+    os.remove(victim3ReloadMarker)
+    local reloadReturned = false
+    if victim3 then
+        victim3:reload()
+        reloadReturned = true
+        wait(400)
+    end
+    local reloaded = script.find("zz_victim3")
+    local singleReloadOk = reloadReturned and reloaded ~= nil and victim3 ~= nil and
+        reloaded.id ~= victim3.id and victim3:isValid() == false and
+        thisScript().id == parentId and doesFileExist(victim3ReloadMarker)
+    check("script dependencies", depLoaded and depLoadMarker ~= nil and doesFileExist(depLoadMarker),
+        tostring(depLoaded))
+    check("script.load dedupe", duplicateOk, tostring(victim3 and victim3.id) .. "/" .. tostring(duplicate and duplicate.id))
+    check("script single reload + onScriptReload", singleReloadOk,
+        tostring(reloaded and reloaded.id) .. "/" .. tostring(victim3 and victim3.id) .. "/" .. tostring(thisScript().id))
+    if reloaded then reloaded:unload() end
+    local depScript = script.find("zz_dep")
+    if depScript then depScript:unload() end
+    wait(250)
+    os.remove(depFile)
+    os.remove(victim3File)
+    os.remove(depLoadMarker)
+    os.remove(victim3LoadMarker)
+    os.remove(victim3ReloadMarker)
+
+end
+
 function main()
     local errors = 0
     local function check(name, cond, detail)
@@ -514,6 +580,8 @@ function main()
         tostring(unloadOut):find("Unloaded script", 1, true) ~= nil and victim2:isValid() == false,
         tostring(unloadOk) .. "/" .. tostring(victim2 and victim2:isValid()))
     os.remove(victim2File)
+
+    testReloadAndDeps(scriptsPath, check)
 
     local th, tm = getTimeOfDay()
     local gth, gtm = game.getTimeOfDay()

@@ -143,7 +143,7 @@ bool LuaScript::HasEventBinding() const
     static const char* kEvents[] = {
         "onExitScript", "onQuitGame", "onScriptLoad", "onScriptTerminate",
         "onSystemInitialized", "onScriptMessage", "onSystemMessage",
-        "onWindowMessage", "onStartNewGame", "onLoadGame", "onSaveGame"
+        "onWindowMessage", "onStartNewGame", "onLoadGame", "onSaveGame", "onScriptReload"
     };
     for (const char* event : kEvents) {
         if (HasGlobalFunction(event)) return true;
@@ -294,7 +294,7 @@ void LuaScript::Update(uint64_t now)
 
     if (reloadRequested_) {
         reloadRequested_ = false;
-        engine_.RequestReload();
+        engine_.RequestScriptReload(path_);
         return;
     }
     if (unloadRequested_) {

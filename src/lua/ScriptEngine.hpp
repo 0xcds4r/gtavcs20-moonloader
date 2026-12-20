@@ -45,6 +45,7 @@ public:
     void RenderImGui();
 
     void RequestReload();
+    void RequestScriptReload(const std::string& path);
     void ReloadAll();
     void LoadInitialScripts();
 
@@ -95,6 +96,7 @@ private:
     static DWORD WINAPI WorkerProc(LPVOID param);
     void WorkerLoop();
     void LoadScriptsFromDirectory();
+    LuaScript* FindScriptByPath(const std::string& path) const;
     void RemoveFinishedScripts();
     void DispatchGameEvents();
     void DispatchWindowMessages();
@@ -109,6 +111,9 @@ private:
     Console* console_ = nullptr;
     mutable CRITICAL_SECTION luaLock_;
     std::vector<std::unique_ptr<LuaScript>> scripts_;
+    std::vector<std::string> loadingScripts_;
+    std::mutex pendingReloadMutex_;
+    std::string pendingReloadPath_;
     uintptr_t gameBase_ = 0;
     uint32_t nextScriptId_ = 1;
     bool initialized_ = false;

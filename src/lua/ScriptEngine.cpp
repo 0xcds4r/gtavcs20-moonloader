@@ -5,6 +5,7 @@
 #include "LuaScript.hpp"
 #include "console/Console.hpp"
 #include "ui/ImGuiLayer.hpp"
+#include "core/FileSystem.hpp"
 #include "core/SafePatch.hpp"
 
 extern "C" {
@@ -204,6 +205,12 @@ void ScriptEngine::RequestReload()
     reloadRequested_.store(true);
 }
 
+void ScriptEngine::RequestScriptReload(const std::string& path)
+{
+    std::lock_guard<std::mutex> lock(pendingReloadMutex_);
+    pendingReloadPath_ = path;
+}
+
 void ScriptEngine::LoadInitialScripts()
 {
     LoadScriptsFromDirectory();
@@ -252,8 +259,71 @@ void ScriptEngine::LoadScriptsFromDirectory()
     }
 }
 
+namespace {
+
+std::vector<std::string> ReadScriptDependencies(const std::string& path)
+{
+    std::vector<std::string> dependencies;
+    std::string content;
+    std::string error;
+    if (!fs::ReadTextFile(path, content, error)) return dependencies;
+    size_t pos = 0;
+    while ((pos = content.find("script_dependencies", pos)) != std::string::npos) {
+        // Ignore commented-out directives on the same line.
+        size_t lineStart = content.rfind('\n', pos);
+        lineStart = (lineStart == std::string::npos) ? 0 : lineStart + 1;
+        size_t comment = content.find("--", lineStart);
+        if (comment != std::string::npos && comment < pos) { pos = comment + 2; continue; }
+        size_t open = content.find('(', pos + 19);
+        if (open == std::string::npos) break;
+        size_t close = content.find(')', open + 1);
+        if (close == std::string::npos) break;
+        size_t i = open + 1;
+        while (i < close) {
+            char quote = content[i];
+            if (quote != '"' && quote != '\'') { ++i; continue; }
+            ++i;
+            std::string value;
+            while (i < close && content[i] != quote) {
+                if (content[i] == '\\' && i + 1 < close) ++i;
+                value.push_back(content[i++]);
+            }
+            if (i < close) ++i;
+            if (!value.empty()) dependencies.push_back(value);
+        }
+        pos = close + 1;
+    }
+    return dependencies;
+}
+
+}
+
+LuaScript* ScriptEngine::FindScriptByPath(const std::string& path) const
+{
+    for (const auto& script : scripts_) {
+        if (script && !script->IsFinished() && fs::EqualsIgnoreCase(script->Path(), path))
+            return script.get();
+    }
+    return nullptr;
+}
+
 LuaScript* ScriptEngine::LoadScript(const std::string& path)
 {
+    if (LuaScript* existing = FindScriptByPath(path)) return existing;
+    for (const auto& loading : loadingScripts_) {
+        if (fs::EqualsIgnoreCase(loading, path)) return nullptr;
+    }
+    loadingScripts_.push_back(path);
+    for (const auto& dependency : ReadScriptDependencies(path)) {
+        std::string resolved = paths_.ResolveUnderScripts(dependency);
+        if (fs::Exists(resolved) && !FindScriptByPath(resolved)) {
+            logger_.Info("Loading dependency: " + dependency + " for " + fs::BaseName(path));
+            LoadScript(resolved);
+        }
+    }
+    loadingScripts_.erase(std::remove_if(loadingScripts_.begin(), loadingScripts_.end(),
+        [&path](const std::string& value) { return fs::EqualsIgnoreCase(value, path); }), loadingScripts_.end());
+
     auto script = std::make_unique<LuaScript>(*this, NextScriptId(), path);
     LuaScript* raw = script.get();
     scripts_.push_back(std::move(script));
@@ -359,6 +429,15 @@ void ScriptEngine::Tick()
     DispatchGameEvents();
     DispatchWindowMessages();
 
+    std::string singleReload;
+    {
+        std::lock_guard<std::mutex> lock(pendingReloadMutex_);
+        if (!pendingReloadPath_.empty()) singleReload.swap(pendingReloadPath_);
+    }
+    if (!singleReload.empty()) {
+        std::string error;
+        ReloadScript(singleReload, error);
+    }
     if (reloadRequested_.exchange(false)) {
         ReloadAll();
     }
@@ -446,6 +525,11 @@ LuaScript* ScriptEngine::ReloadScript(const std::string& query, std::string& err
     LuaScript* loaded = LoadScript(path);
     if (!loaded) error = "failed to load: " + path;
     LeaveCriticalSection(&luaLock_);
+    if (loaded) {
+        BroadcastEvent("onScriptReload", [this, loaded](lua_State* state) {
+            LuaBinder::PushScriptReference(state, *this, loaded);
+        }, 1);
+    }
     return loaded;
 }
 
