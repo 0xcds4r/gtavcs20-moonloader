@@ -130,7 +130,7 @@ Available globally and through the `game`, `player`, `char` and `car` tables.
 | `player.setInfiniteSprint(bool)` / `setPlayerNeverTired(bool)` | Infinite sprint stamina |
 | `player.setControlEnabled(bool)` | Enable/disable player control |
 | `player.addArmour(n)` / `addArmor(n)` | Add armour |
-| `player.getWantedLevel()`, `setWantedLevel(n)`, `clearWantedLevel()` | Wanted level (`store_wanted_level` / `alter_wanted_level` / `clear_wanted_level`); global aliases `getPlayerWantedLevel/setPlayerWantedLevel/clearPlayerWantedLevel` also exist; `player.isWantedLevelGreater(n)` / `isPlayerWantedLevelGreater(n)` wraps `is_wanted_level_greater` |
+| `player.getWantedLevel()`, `setWantedLevel(n)`, `clearWantedLevel()`, `setMaxWantedLevel(n)` | Wanted level (`store_wanted_level` / `alter_wanted_level` / `clear_wanted_level`); global aliases `getPlayerWantedLevel/setPlayerWantedLevel/clearPlayerWantedLevel` also exist; `player.isWantedLevelGreater(n)` / `isPlayerWantedLevelGreater(n)` wraps `is_wanted_level_greater` |
 | `game.setMaxWantedLevel(n)` | Maximum wanted level |
 | `player.giveWeapon(id, [ammo])`, `removeWeapons()`, `setCurrentWeapon(id)` | Player weapons |
 | `player.increaseMaxHealth(n)`, `increaseMaxArmour(n)` | Increase max health/armour |

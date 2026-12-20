@@ -2248,7 +2248,7 @@ void GameApi::Bind(lua_State* state, LuaScript& script)
     RegisterField(state, playerTable, "increaseMaxHealth", &LuaIncreasePlayerMaxHealth, engine);
     RegisterField(state, playerTable, "increaseMaxArmour", &LuaIncreasePlayerMaxArmour, engine);
     RegisterField(state, playerTable, "increaseMaxArmor", &LuaIncreasePlayerMaxArmour, engine);
-    RegisterField(state, gameTable, "setMaxWantedLevel", &LuaSetMaxWantedLevel, engine);
+    bind("setMaxWantedLevel", &LuaSetMaxWantedLevel, playerTable);
 
     bind("requestModel", &LuaRequestModel, -1);
     bind("clearArea", &LuaClearArea, -1);

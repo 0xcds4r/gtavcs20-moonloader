@@ -131,7 +131,7 @@ end, 1, 2)
 | `player.setInfiniteSprint(bool)` / `setPlayerNeverTired(bool)` | Бесконечная выносливость |
 | `player.setControlEnabled(bool)` | Включить/выключить управление игроком |
 | `player.addArmour(n)` / `addArmor(n)` | Добавить броню |
-| `player.getWantedLevel()`, `setWantedLevel(n)`, `clearWantedLevel()` | Уровень розыска (`store_wanted_level` / `alter_wanted_level` / `clear_wanted_level`); есть глобальные алиасы `getPlayerWantedLevel/setPlayerWantedLevel/clearPlayerWantedLevel`; `player.isWantedLevelGreater(n)` / `isPlayerWantedLevelGreater(n)` — условие `is_wanted_level_greater` |
+| `player.getWantedLevel()`, `setWantedLevel(n)`, `clearWantedLevel()`, `setMaxWantedLevel(n)` | Уровень розыска (`store_wanted_level` / `alter_wanted_level` / `clear_wanted_level`); есть глобальные алиасы `getPlayerWantedLevel/setPlayerWantedLevel/clearPlayerWantedLevel`; `player.isWantedLevelGreater(n)` / `isPlayerWantedLevelGreater(n)` — условие `is_wanted_level_greater` |
 | `game.setMaxWantedLevel(n)` | Максимальный уровень розыска |
 | `player.giveWeapon(id, [ammo])`, `removeWeapons()`, `setCurrentWeapon(id)` | Оружие игрока |
 | `player.increaseMaxHealth(n)`, `increaseMaxArmour(n)` | Увеличить максимум здоровья/брони |

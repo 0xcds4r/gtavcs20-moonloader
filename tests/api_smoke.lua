@@ -576,6 +576,8 @@ function main()
 
     local wanted = player.getWantedLevel()
     local currentWanted = getPlayerWantedLevel()
+    check("setMaxWantedLevel aliases", type(setMaxWantedLevel) == "function" and
+        type(player.setMaxWantedLevel) == "function" and type(game.setMaxWantedLevel) == "function")
     check("player.isWantedLevelGreater", type(player.isWantedLevelGreater) == "function" and
         isPlayerWantedLevelGreater(currentWanted + 1) == false and
         player.isWantedLevelGreater(currentWanted + 1) == false)
