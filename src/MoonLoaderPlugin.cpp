@@ -59,6 +59,11 @@ int MoonLoaderPlugin::Initialize(const VCSPLUGIN_Context* context, const void* p
         };
         frameHook->Install(std::move(events));
     }
+    if (!InputHook::Install(context->base)) {
+        logger_.Warning("input hooks were not fully installed; console mouse capture may be limited");
+    } else {
+        logger_.Info("Console input hooks installed");
+    }
 
     GameAddresses::Instance().Resolve(context->base);
      {
@@ -81,17 +86,10 @@ int MoonLoaderPlugin::Initialize(const VCSPLUGIN_Context* context, const void* p
         logger_.Info(std::string("SCM SAFE_PATCH process hook: ") +
                      (ScmBridge::IsSafePatchActive() ? "active" : "not installed"));
     }
-    if (!InputHook::Install(context->base)) {
-        logger_.Warning("input hooks were not fully installed; console mouse capture may be limited");
-    } else {
-        logger_.Info("Console input hooks installed");
-    }
-
     engine_ = std::make_unique<ScriptEngine>(logger_, paths_, game_, std::move(frameHook), imgui_.get());
     if (!engine_->Initialize(context->base)) {
         logger_.Error("failed to initialize script engine");
         engine_.reset();
-        frameHook.reset();
         return 0;
     }
     engineRaw_.store(engine_.get(), std::memory_order_release);

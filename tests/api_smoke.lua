@@ -999,7 +999,7 @@ function main()
         (ix == nil or (type(ix) == "number" and type(iy) == "number" and type(iz) == "number")),
         tostring(ir) .. "/" .. tostring(ix))
 
-    game.resetPerformanceStats()
+    check("performance stats reset", game.resetPerformanceStats() == true)
     wait(350)
     local perf = game.getPerformanceStats()
     check("performance stats API", type(perf) == "table" and
@@ -1021,6 +1021,13 @@ function main()
     wait(300)
     check("onSaveGame event", lifecycle.save >= 1 and lifecycle.saveSlot == 7,
         tostring(lifecycle.save) .. "/" .. tostring(lifecycle.saveSlot))
+    check("game.getSaveDirectory", type(game.getSaveDirectory()) == "string" and #game.getSaveDirectory() > 0,
+        game.getSaveDirectory())
+    check("save slot edge cases", game.isSaveSlotValid(-1) == false and game.isSaveSlotValid(8) == false and
+        game.getSaveSlotInfo(99) == nil and game.deleteSaveSlot(99) == false)
+    check("game.cancelSaveGame", pcall(function() game.cancelSaveGame() end) and
+        type(game.getSaveStatus()) == "string", game.getSaveStatus())
+    check("game.skipIntro", game.skipIntro() == true)
     local savedInfo = game.getSaveSlotInfo(7)
     check("saved slot visible", game.isSaveSlotValid(7) == true and type(savedInfo) == "table" and
         savedInfo.exists == true and savedInfo.valid == true and savedInfo.size > 0 and
