@@ -15,4 +15,8 @@ Documentation languages:
 
 See [`examples/example.lua`](https://github.com/0xcds4r/gtavcs20-moonloader/blob/main/examples/example.lua) — empty handlers for every event and a LuaJIT FFI example in `main()`.
 
-Current version: `1.7.3`.
+Current version: `1.7.4`.
+
+## Security
+
+Script sandbox, RSA signatures, dangerous API warnings and AI Bridge token auth are configured in `scripts/moonloader_security.ini`. See the [Russian](https://github.com/0xcds4r/gtavcs20-moonloader/blob/main/docs/ru/index.md) or [English](https://github.com/0xcds4r/gtavcs20-moonloader/blob/main/docs/en/index.md) documentation.
