@@ -104,6 +104,27 @@ function main()
     check("event handler add/remove", callsBefore >= 1 and removed2 == 1 and eventCalls == callsBefore,
         tostring(callsBefore) .. "/" .. tostring(removed2) .. "/" .. tostring(eventCalls))
 
+    local mod = require("zz_test_module")
+    check("require user module", type(mod) == "table" and mod.value == 42, mod and mod.value)
+
+    local drawCalls = 0
+    imgui.on_draw(function() drawCalls = drawCalls + 1 end)
+    local threadRuns = 0
+    local th = lua_thread.create(function()
+        threadRuns = 1
+        wait(80)
+        threadRuns = 2
+    end)
+    wait(300)
+    check("imgui.on_draw from coroutine", drawCalls > 0, drawCalls)
+    check("lua_thread coroutine", threadRuns == 2, threadRuns)
+
+    local me = thisScript()
+    local scripts = script.list()
+    check("script library", type(scripts) == "table" and #scripts >= 1 and me ~= nil and
+        type(me.name) == "string" and script.find("API Test") ~= nil and script.get(me.id) ~= nil and
+        me:isValid() == true)
+
     local sw, sh = getScreenResolution()
     local isw, ish = input.getScreenResolution()
     check("getScreenResolution", type(sw) == "number" and type(sh) == "number" and
