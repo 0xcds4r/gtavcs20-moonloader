@@ -22,6 +22,7 @@ public:
     bool SetPlayerPosition(float x, float y, float z) const;
 
 private:
+    uint8_t* ResolvePositionObject() const;
     using GetPlayerPedFn = void* (__fastcall*)();
     GetPlayerPedFn getPlayerPed_ = nullptr;
     uintptr_t base_ = 0;

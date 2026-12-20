@@ -157,16 +157,31 @@ bool GameMemory::GetCharPointer(uint32_t handle, uintptr_t& out) const
     return true;
 }
 
-bool GameMemory::GetPlayerPosition(float& x, float& y, float& z) const
+uint8_t* GameMemory::ResolvePositionObject() const
 {
-    if (!getPlayerPed_) return false;
+    if (!getPlayerPed_) return nullptr;
     uint8_t* ped = static_cast<uint8_t*>(getPlayerPed_());
-    if (!ped) return false;
+    if (!ped) return nullptr;
+    const uintptr_t pedAddress = reinterpret_cast<uintptr_t>(ped);
+    if (!vcs_memory_readable(pedAddress + common::PlayerMemoryOffsets::PedInVehicleFlag, 1)) return nullptr;
     uint8_t* obj = ped;
     if (*reinterpret_cast<volatile uint8_t*>(ped + common::PlayerMemoryOffsets::PedInVehicleFlag) != 0) {
+        if (!vcs_memory_readable(pedAddress + common::PlayerMemoryOffsets::PedVehiclePointer, sizeof(uintptr_t)))
+            return nullptr;
         obj = *reinterpret_cast<uint8_t* volatile*>(ped + common::PlayerMemoryOffsets::PedVehiclePointer);
-        if (!obj) return false;
+        if (!obj) return nullptr;
     }
+    const uintptr_t positionAddress = reinterpret_cast<uintptr_t>(obj) + common::PlayerMemoryOffsets::PositionX;
+    const size_t positionSize = (common::PlayerMemoryOffsets::PositionZ -
+                                 common::PlayerMemoryOffsets::PositionX) + sizeof(float);
+    if (!vcs_memory_readable(positionAddress, positionSize)) return nullptr;
+    return obj;
+}
+
+bool GameMemory::GetPlayerPosition(float& x, float& y, float& z) const
+{
+    uint8_t* obj = ResolvePositionObject();
+    if (!obj) return false;
     x = *reinterpret_cast<volatile float*>(obj + common::PlayerMemoryOffsets::PositionX);
     y = *reinterpret_cast<volatile float*>(obj + common::PlayerMemoryOffsets::PositionY);
     z = *reinterpret_cast<volatile float*>(obj + common::PlayerMemoryOffsets::PositionZ);
@@ -175,14 +190,8 @@ bool GameMemory::GetPlayerPosition(float& x, float& y, float& z) const
 
 bool GameMemory::SetPlayerPosition(float x, float y, float z) const
 {
-    if (!getPlayerPed_) return false;
-    uint8_t* ped = static_cast<uint8_t*>(getPlayerPed_());
-    if (!ped) return false;
-    uint8_t* obj = ped;
-    if (*reinterpret_cast<volatile uint8_t*>(ped + common::PlayerMemoryOffsets::PedInVehicleFlag) != 0) {
-        obj = *reinterpret_cast<uint8_t* volatile*>(ped + common::PlayerMemoryOffsets::PedVehiclePointer);
-        if (!obj) return false;
-    }
+    uint8_t* obj = ResolvePositionObject();
+    if (!obj) return false;
     *reinterpret_cast<volatile float*>(obj + common::PlayerMemoryOffsets::PositionX) = x;
     *reinterpret_cast<volatile float*>(obj + common::PlayerMemoryOffsets::PositionY) = y;
     *reinterpret_cast<volatile float*>(obj + common::PlayerMemoryOffsets::PositionZ) = z;
