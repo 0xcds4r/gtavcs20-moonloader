@@ -329,3 +329,5 @@ end
 - Added isPlayerInCar(car) / player.isInCar(car) (is_char_in_car condition with player handle). Smoke test checks bool equality (117 checks, errors=0).
 
 - Smoke test verifies car.isModel(handle, 270)==true and car.isModel(handle, 271)==false on spawned car (118 checks, errors=0).
+
+- Smoke test verifies car.getColours/setColours on spawned car (3/74) (119 checks, errors=0).

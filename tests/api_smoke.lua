@@ -684,6 +684,10 @@ function main()
             check("car.create exists/model", car.exists(carHandle) and car.getModel(carHandle) == 270)
             check("car.isModel", car.isModel(carHandle, 270) == true and
                 car.isModel(carHandle, 271) == false)
+            local primary, secondary = car.getColours(carHandle)
+            check("car colours", type(primary) == "number" and type(secondary) == "number" and
+                car.setColours(carHandle, primary, secondary) == true,
+                tostring(primary) .. "/" .. tostring(secondary))
             local h = car.getHeading(carHandle)
             check("car.create heading", type(h) == "number", h)
             local maxHealth = car.getMaxHealth(carHandle)
