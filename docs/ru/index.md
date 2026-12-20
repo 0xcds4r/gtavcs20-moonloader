@@ -378,7 +378,7 @@ print("lpeg:", lpeg.match(lpeg.P("48 8B") * lpeg.P(1)^0, "48 8B 05"))
 | `doesDirectoryExist(path)` → `bool` | Проверить существование каталога |
 | `game.getZoneName(x, y, z)` / `getZoneName(x, y, z)` / `getPlayerZone()` / `player.getZone()` → `string` / `nil` | Название района по координатам или текущей позиции игрока (SCM `get_name_of_zone`) |
 | `getPluginDirectory()` → `string` | Каталог плагина (`plugins/`) |
-| `getMoonloaderVersion()` → `string` | Версия MoonLoader (например, `1.7.5`) |
+| `getMoonloaderVersion()` → `string` | Версия MoonLoader (например, `1.7.6`) |
 | `getWorkingDirectory([simple])` → `string` | Каталог игры с завершающим `\`; при `simple = true` — только имя папки игры |
 | `getGameDirectory()` / `getScriptsDirectory()` / `getConfigDirectory()` → `string` | Абсолютные пути каталогов игры, скриптов и конфигов |
 | `getMousePos()` / `getCursorPos()` → `x, y` | Позиция курсора в клиентских координатах окна игры (`nil`, если курсор недоступен) |
@@ -444,10 +444,12 @@ memory.unhook(id) -- или memory.unhookAll()
 
 ### Безопасность скриптов
 
+Сообщения `print()` скриптов и предупреждения/ошибки безопасности выводятся и в `moonloader.log`, и в F1-консоль.
+
 Настраивается файлом `<game>/scripts/moonloader_security.ini` (ключ=значение, `#` — комментарий):
 
 - `mode=standard|sandbox` — в `sandbox` неподписанные скрипты (кроме `trusted=...)` запускаются в песочнице: отключаются `ffi`, `os.execute`, `io.popen`, сетевые модули (`socket`, `ssl`, `mime`, `http`), `package.loadlib`; от `memory` остаётся только чтение (`base/module/valid/read/readBytes/readString/get*/scan/find`); `io.open/io.lines/io.input/io.output/dofile/loadfile/os.remove/os.rename` ограничены папкой `scripts/` и путями из `allow_paths=...`.
-- `warn_unsigned=1|0` — предупреждать в логе о неподписанных скриптах и скриптах, использующих опасные API (`ffi`, `memory.write/alloc/protect/call/hook`, `os.execute`, `io.popen`, сеть и т.п.).
+- `warn_unsigned=1|0` — предупреждать в логе и F1-консоли о неподписанных скриптах и скриптах, использующих опасные API (`ffi`, `memory.write/alloc/protect/call/hook`, `os.execute`, `io.popen`, сеть и т.п.).
 - Онлайн-инструмент подписи: [`/tools/sign.html`](/tools/sign.html). `rsa_modulus=<hex>`, `rsa_exponent=<hex>` — основной публичный RSA-ключ (PKCS#1 v1.5 + SHA-256). Подпись скрипта — base64 в файле `<script>.lua.sig` (или `.luac.sig`); подписанные скрипты считаются доверенными и не ограничиваются песочницей.
 - `trusted_keys=keys/alice.pub,keys/bob.pub` — дополнительные публичные ключи авторов (пути относительно `scripts/` или абсолютные). Каждый файл — `rsa_modulus=...`/`rsa_exponent=...` или PEM `-----BEGIN PUBLIC KEY-----`. Дополнительно автоматически подхватываются все `scripts/keys/*.pub`. Подпись скрипта проверяется по всем доверенным ключам: достаточно совпадения с любым из них.
 - `trusted=autoload.lua,foo.lua` — имена скриптов, которым разрешён полный доступ в sandbox-режиме.

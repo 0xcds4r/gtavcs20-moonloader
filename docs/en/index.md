@@ -351,7 +351,7 @@ print("lpeg:", lpeg.match(lpeg.P("48 8B") * lpeg.P(1)^0, "48 8B 05"))
 | `doesDirectoryExist(path)` → `bool` | Check whether a directory exists |
 | `game.getZoneName(x, y, z)` / `getZoneName(x, y, z)` / `getPlayerZone()` / `player.getZone()` → `string` / `nil` | Zone name for coordinates or the player's current position (SCM `get_name_of_zone`) |
 | `getPluginDirectory()` → `string` | Plugin directory (`plugins/`) |
-| `getMoonloaderVersion()` → `string` | MoonLoader version string (e.g. `1.7.5`) |
+| `getMoonloaderVersion()` → `string` | MoonLoader version string (e.g. `1.7.6`) |
 | `getWorkingDirectory([simple])` → `string` | Game directory with a trailing `\`; with `simple = true`, only the game folder name |
 | `getGameDirectory()` / `getScriptsDirectory()` / `getConfigDirectory()` → `string` | Absolute paths of the game, scripts and config directories |
 | `getMousePos()` / `getCursorPos()` → `x, y` | Cursor position in game window client coordinates (`nil` if unavailable) |
@@ -417,10 +417,12 @@ memory.unhook(id) -- or memory.unhookAll()
 
 ### Script security
 
+Script `print()` output and security warnings/errors are shown in both `moonloader.log` and the F1 console.
+
 Configured via `<game>/scripts/moonloader_security.ini` (`key=value`, `#` comments):
 
 - `mode=standard|sandbox` — in `sandbox`, unsigned scripts (except `trusted=...`) run sandboxed: `ffi`, `os.execute`, `io.popen`, network modules (`socket`, `ssl`, `mime`, `http`) and `package.loadlib` are disabled; `memory` becomes read-only (`base/module/valid/read/readBytes/readString/get*/scan/find`); `io.open/io.lines/io.input/io.output/dofile/loadfile/os.remove/os.rename` are limited to the `scripts/` folder and `allow_paths=...`.
-- `warn_unsigned=1|0` — log warnings for unsigned scripts and dangerous API usage (`ffi`, `memory.write/alloc/protect/call/hook`, `os.execute`, `io.popen`, network, etc.).
+- `warn_unsigned=1|0` — log/console warnings for unsigned scripts and dangerous API usage (`ffi`, `memory.write/alloc/protect/call/hook`, `os.execute`, `io.popen`, network, etc.).
 - Online signing tool: [`/tools/sign.html`](/tools/sign.html). `rsa_modulus=<hex>`, `rsa_exponent=<hex>` — primary RSA public key (PKCS#1 v1.5 + SHA-256). Script signature is base64 in `<script>.lua.sig` (or `.luac.sig`); signed scripts are trusted and bypass the sandbox.
 - `trusted_keys=keys/alice.pub,keys/bob.pub` — additional author public keys (paths relative to `scripts/` or absolute). Each file is `rsa_modulus=...`/`rsa_exponent=...` or PEM `-----BEGIN PUBLIC KEY-----`. All `scripts/keys/*.pub` are loaded automatically too. A signature is accepted if it matches any trusted key.
 - `trusted=autoload.lua,foo.lua` — filenames allowed full access in sandbox mode.

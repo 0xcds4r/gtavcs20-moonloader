@@ -16,7 +16,7 @@ Documentation languages:
 
 See [`examples/example.lua`](https://github.com/0xcds4r/gtavcs20-moonloader/blob/main/examples/example.lua) — empty handlers for every event and a LuaJIT FFI example in `main()`.
 
-Current version: `1.7.5`.
+Current version: `1.7.6`.
 
 ## Security
 
