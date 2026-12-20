@@ -101,7 +101,7 @@ local th = lua_thread.create(function(a, b)
 end, 1, 2)
 ```
 
-A thread object exposes `status()` (`"running"`, `"paused"`, `"dead"`) and `terminate()`; after the thread finishes or is removed the handle stays safe (`status()` returns `"dead"`).
+A thread object exposes `status()` (`"running"`, `"paused"`, `"dead"`), `terminate()` and `resume()` (unparks a thread waiting on `wait(-1)` on the next tick); after the thread finishes or is removed the handle stays safe (`status()` returns `"dead"`).
 
 ## Game API
 

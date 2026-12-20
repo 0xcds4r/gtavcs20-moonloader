@@ -1181,6 +1181,10 @@ int LuaBinder::ThreadObjectIndex(lua_State* state)
         lua_pushcfunction(state, &LuaBinder::ThreadMethodTerminate);
         return 1;
     }
+    if (std::strcmp(key, "resume") == 0) {
+        lua_pushcfunction(state, &LuaBinder::ThreadMethodResume);
+        return 1;
+    }
     if (std::strcmp(key, "status") == 0) {
         lua_pushcfunction(state, &LuaBinder::ThreadMethodStatus);
         return 1;
@@ -1199,6 +1203,13 @@ int LuaBinder::ThreadMethodTerminate(lua_State* state)
 {
     LuaThread* thread = ResolveThread(state);
     if (thread) thread->Terminate();
+    return 0;
+}
+
+int LuaBinder::ThreadMethodResume(lua_State* state)
+{
+    LuaThread* thread = ResolveThread(state);
+    if (thread) thread->Unpark();
     return 0;
 }
 

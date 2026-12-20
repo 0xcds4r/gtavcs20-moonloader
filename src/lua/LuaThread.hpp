@@ -27,6 +27,7 @@ public:
     const std::string& Name() const { return name_; }
 
     void RequestWait(int milliseconds);
+    void Unpark();
     void Resume();
     void Terminate();
 

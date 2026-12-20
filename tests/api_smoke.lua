@@ -195,6 +195,18 @@ function main()
     parkedThread:terminate()
     check("thread handle lifecycle", deadThreadOk and terminatedStatus == "dead",
         tostring(deadThreadOk) .. "/" .. tostring(terminatedStatus))
+    local parkStage = 0
+    local parked = lua_thread.create(function()
+        parkStage = 1
+        wait(-1)
+        parkStage = 2
+    end)
+    wait(60)
+    local parkedStatus = parked:status()
+    parked:resume()
+    wait(80)
+    check("thread wait(-1)/resume", parkStage == 2 and parkedStatus == "paused" and
+        parked:status() == "dead", tostring(parkStage) .. "/" .. tostring(parkedStatus) .. "/" .. tostring(parked:status()))
 
     local me = thisScript()
     local scripts = script.list()

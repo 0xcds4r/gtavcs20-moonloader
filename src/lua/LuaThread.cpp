@@ -48,6 +48,11 @@ void LuaThread::RequestWait(int milliseconds)
     }
 }
 
+void LuaThread::Unpark()
+{
+    if (!finished_ && IsParked()) wakeTick_ = 0;
+}
+
 void LuaThread::Resume()
 {
     if (finished_ || !state_) return;

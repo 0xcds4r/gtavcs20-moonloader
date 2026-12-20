@@ -97,6 +97,7 @@ private:
     static int LuaThreadCreate(lua_State* state);
     static int ThreadObjectIndex(lua_State* state);
     static int ThreadMethodTerminate(lua_State* state);
+    static int ThreadMethodResume(lua_State* state);
     static int ThreadMethodStatus(lua_State* state);
     static int ThreadObjectToString(lua_State* state);
     static int MemoryRead(lua_State* state);

@@ -231,3 +231,5 @@ end
 
 - Added key edge aliases isKeyJustPressed/wasKeyPressed/isKeyJustReleased/wasKeyReleased (globals + input table).
 - Observed onStartNewGame firing as a false positive during game.loadSave: game briefly reports loaded before GenericLoad. GameEvents::NotifyLoadQueued/NotifyLoadFailed called from GameActions; loadQueued_ suppresses the pre-load StartNewGame transition and GenericLoad clears it; onLoadGame still fires. Verified with 2 consecutive runs (1/0 lifecycle, 82 checks, errors=0).
+
+- Added lua_thread object resume() (Unpark sets wakeTick_=0 for parked wait(-1) threads); docs previously promised resume but no method existed. Test covers wait(-1) paused -> resume -> dead (83 checks, errors=0).
