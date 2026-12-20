@@ -360,11 +360,11 @@ print("lpeg:", lpeg.match(lpeg.P("48 8B") * lpeg.P(1)^0, "48 8B 05"))
 | `isKeyPressed(vk)` / `isKeyReleased(vk)` | Фронт нажатия / отпускания; снимок обновляется раз за тик Lua-движка и общий для всех скриптов (при потере фокуса окна сбрасывается) |
 | `isMouseButtonDown(btn)` / `isMouseButtonPressed(btn)` / `isMouseButtonReleased(btn)` | Кнопки мыши: `0`/`"left"`, `1`/`"right"`, `2`/`"middle"` (также `"1"`, `"2"`, `"3"`) |
 | `getScreenResolution()` → `w, h` | Размер клиентской области окна игры (также `input.getScreenResolution`) |
-| `getMousePos()` → `x, y` | Позиция курсора в клиентских координатах окна игры (`nil`, если курсор недоступен) |
-| `setMousePos(x, y)` → `bool` | Переместить курсор в клиентские координаты окна |
+| `getMousePos()` / `getCursorPos()` → `x, y` | Позиция курсора в клиентских координатах окна игры (`nil`, если курсор недоступен) |
+| `setMousePos(x, y)` / `setCursorPos(x, y)` → `bool` | Переместить курсор в клиентские координаты окна |
 | `setCursorVisible(visible)`, `isCursorVisible()` | Показать/скрыть системный курсор и проверить видимость |
 
-Таблица `input` дублирует эти функции (`input.isKeyDown`, `input.isKeyPressed`, `input.isKeyReleased`, `input.isKeyUp`, `input.keyState(vk) -> down, pressed, released`, `input.isMouseButton*`, `input.mouseButtonState(btn) -> down, pressed, released`, `input.getMousePos/setMousePos`, `input.setCursorVisible/isCursorVisible`, `input.isWindowFocused`).
+Таблица `input` дублирует эти функции (`input.isKeyDown`, `input.isKeyPressed`, `input.isKeyReleased`, `input.isKeyUp`, `input.keyState(vk) -> down, pressed, released`, `input.isAnyKeyDown()`, `input.getDownKeys()`, `input.isMouseButton*`, `input.mouseButtonState(btn) -> down, pressed, released`, `input.getMousePos/setMousePos` и алиасы `getCursorPos/setCursorPos`, `input.setCursorVisible/isCursorVisible`, `input.isWindowFocused`, `input.getScreenResolution`).
 
 Внутри `imgui.on_draw` также доступен `local io = imgui.get_io()`: `io.mouse_pos {x, y}`, `io.mouse_down {left, right, middle}`, `io.mouse_clicked`, `io.mouse_released`, `io.mouse_wheel`, `io.display_size {w, h}`, `io.delta_time`, `io.want_capture_mouse`, `io.want_capture_keyboard`.
 

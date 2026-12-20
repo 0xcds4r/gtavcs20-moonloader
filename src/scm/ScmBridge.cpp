@@ -19,6 +19,7 @@ extern "C" {
 #include <cstdio>
 #include <cstring>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -60,6 +61,35 @@ const std::unordered_map<std::string, const ScmCommandInfo*>& CommandIndex()
         return map;
     }();
     return index;
+}
+
+std::mutex g_orphanMutex;
+struct OrphanOutput {
+    VCSScriptCallSlot* slot = nullptr;
+    std::unique_ptr<uint32_t[]> values;
+};
+std::vector<OrphanOutput> g_orphanOutputs;
+
+void StoreOrphanOutput(VCSScriptCallSlot* slot, std::unique_ptr<uint32_t[]> values)
+{
+    if (!slot || !values) return;
+    std::lock_guard<std::mutex> lock(g_orphanMutex);
+    OrphanOutput orphan;
+    orphan.slot = slot;
+    orphan.values = std::move(values);
+    g_orphanOutputs.push_back(std::move(orphan));
+}
+
+void CleanupOrphanOutputs()
+{
+    std::lock_guard<std::mutex> lock(g_orphanMutex);
+    for (auto it = g_orphanOutputs.begin(); it != g_orphanOutputs.end();) {
+        if (it->slot && InterlockedCompareExchange(&it->slot->busy, 0, 0) == 0) {
+            it = g_orphanOutputs.erase(it);
+        } else {
+            ++it;
+        }
+    }
 }
 
 VCS_ProcessOneCommandFn g_originalProcessCmd = nullptr;
@@ -109,6 +139,7 @@ bool PutByte(uint8_t*& p, uint8_t* end, uint8_t v)
 
 int AcquireCallSlot(VCSScriptRuntime* rt)
 {
+    CleanupOrphanOutputs();
     static volatile LONG cursor = 0;
     int start = (InterlockedIncrement(&cursor) - 1) % VCS_SCRIPT_CALL_SLOTS;
     if (start < 0) start = 0;
@@ -954,8 +985,8 @@ int ScmBridge::LuaDispatch(lua_State* state)
     const ULONGLONG start = GetTickCount64();
     while (InterlockedCompareExchange(&slot->busy, 0, 0) != 0) {
         if (GetTickCount64() - start > 5000) {
-            // Keep the heap output buffer alive: the script may still complete later.
-            outputValues.release();
+            // Keep the output buffer alive until the game finishes the queued command.
+            StoreOrphanOutput(slot, std::move(outputValues));
             return luaL_error(state, "%s: SCM command timed out", info->name);
         }
         Sleep(1);
@@ -964,7 +995,7 @@ int ScmBridge::LuaDispatch(lua_State* state)
         DWORD code = static_cast<DWORD>(InterlockedCompareExchange(&g_slotFaultCode[slotId], 0, 0));
         char hex[32];
         std::snprintf(hex, sizeof(hex), "0x%08lX", static_cast<unsigned long>(code));
-        outputValues.release();
+        StoreOrphanOutput(slot, std::move(outputValues));
         return luaL_error(state, "%s: native exception %s caught by SAFE_PATCH", info->name, hex);
     }
 
@@ -1155,7 +1186,7 @@ bool ScmBridge::Invoke(const char* name, const std::vector<ScmInput>& inputs,
     const ULONGLONG start = GetTickCount64();
     while (InterlockedCompareExchange(&slot->busy, 0, 0) != 0) {
         if (GetTickCount64() - start > timeoutMs) {
-            outputValues.release();
+            StoreOrphanOutput(slot, std::move(outputValues));
             return fail(std::string(name) + ": SCM command timed out");
         }
         Sleep(1);

@@ -309,6 +309,8 @@ void LuaBinder::Bind(ScriptEngine& engine, LuaScript& script)
     RegisterGlobal(state, "isMouseButtonReleased", &LuaBinder::IsMouseButtonReleased, script);
     RegisterGlobal(state, "getMousePos", &LuaBinder::GetMousePos, script);
     RegisterGlobal(state, "setMousePos", &LuaBinder::SetMousePos, script);
+    RegisterGlobal(state, "getCursorPos", &LuaBinder::GetMousePos, script);
+    RegisterGlobal(state, "setCursorPos", &LuaBinder::SetMousePos, script);
     RegisterGlobal(state, "setCursorVisible", &LuaBinder::SetCursorVisible, script);
     RegisterGlobal(state, "isCursorVisible", &LuaBinder::IsCursorVisible, script);
     RegisterGlobal(state, "getTickCount", &LuaBinder::GetTickCount, script);
@@ -506,12 +508,16 @@ void LuaBinder::RegisterInputLibrary(lua_State* state, LuaScript& script)
     RegisterTableFunction(state, table, "isKeyReleased", &LuaBinder::IsKeyReleased, script);
     RegisterTableFunction(state, table, "isKeyUp", &LuaBinder::IsKeyUp, script);
     RegisterTableFunction(state, table, "keyState", &LuaBinder::KeyState, script);
+    RegisterTableFunction(state, table, "isAnyKeyDown", &LuaBinder::IsAnyKeyDown, script);
+    RegisterTableFunction(state, table, "getDownKeys", &LuaBinder::GetDownKeys, script);
     RegisterTableFunction(state, table, "isMouseButtonDown", &LuaBinder::IsMouseButtonDown, script);
     RegisterTableFunction(state, table, "isMouseButtonPressed", &LuaBinder::IsMouseButtonPressed, script);
     RegisterTableFunction(state, table, "isMouseButtonReleased", &LuaBinder::IsMouseButtonReleased, script);
     RegisterTableFunction(state, table, "mouseButtonState", &LuaBinder::MouseButtonState, script);
     RegisterTableFunction(state, table, "getMousePos", &LuaBinder::GetMousePos, script);
     RegisterTableFunction(state, table, "setMousePos", &LuaBinder::SetMousePos, script);
+    RegisterTableFunction(state, table, "getCursorPos", &LuaBinder::GetMousePos, script);
+    RegisterTableFunction(state, table, "setCursorPos", &LuaBinder::SetMousePos, script);
     RegisterTableFunction(state, table, "setCursorVisible", &LuaBinder::SetCursorVisible, script);
     RegisterTableFunction(state, table, "isCursorVisible", &LuaBinder::IsCursorVisible, script);
     RegisterTableFunction(state, table, "isWindowFocused", &LuaBinder::IsWindowFocused, script);
@@ -741,6 +747,23 @@ int LuaBinder::KeyState(lua_State* state)
     lua_pushboolean(state, input.IsKeyPressed(key) ? 1 : 0);
     lua_pushboolean(state, input.IsKeyReleased(key) ? 1 : 0);
     return 3;
+}
+
+int LuaBinder::IsAnyKeyDown(lua_State* state)
+{
+    lua_pushboolean(state, InputState::Instance().IsAnyKeyDown() ? 1 : 0);
+    return 1;
+}
+
+int LuaBinder::GetDownKeys(lua_State* state)
+{
+    std::vector<int> keys = InputState::Instance().GetDownKeys();
+    lua_newtable(state);
+    for (size_t i = 0; i < keys.size(); ++i) {
+        lua_pushinteger(state, keys[i]);
+        lua_rawseti(state, -2, static_cast<lua_Integer>(i + 1));
+    }
+    return 1;
 }
 
 namespace {
@@ -1161,10 +1184,24 @@ int LuaBinder::MemoryRead(lua_State* state)
     return 1;
 }
 
+namespace {
+uint64_t LuaWriteValue(lua_State* state, int index)
+{
+    double value = luaL_checknumber(state, index);
+    if (!std::isfinite(value)) return 0;
+    if (value < 0.0) {
+        if (value <= -9223372036854775808.0) return 0;
+        return static_cast<uint64_t>(static_cast<int64_t>(value));
+    }
+    if (value >= 18446744073709551616.0) return 0;
+    return static_cast<uint64_t>(value);
+}
+}
+
 int LuaBinder::MemoryWrite(lua_State* state)
 {
     uintptr_t address = static_cast<uintptr_t>(luaL_checknumber(state, 1));
-    uint64_t value = static_cast<uint64_t>(luaL_checknumber(state, 2));
+    uint64_t value = LuaWriteValue(state, 2);
     int size = static_cast<int>(luaL_optinteger(state, 3, 4));
     bool unprotect = lua_toboolean(state, 4) != 0;
     if (size <= 0 || size > 8) return luaL_error(state, "memory.write: size must be 1..8");
@@ -1187,7 +1224,7 @@ int LuaBinder::MemoryGetInt(lua_State* state, int size)
 int LuaBinder::MemorySetInt(lua_State* state, int size)
 {
     uintptr_t address = static_cast<uintptr_t>(luaL_checknumber(state, 1));
-    uint64_t value = static_cast<uint64_t>(luaL_checknumber(state, 2));
+    uint64_t value = LuaWriteValue(state, 2);
     bool unprotect = lua_toboolean(state, 3) != 0;
     lua_pushboolean(state, SafeWrite(address, &value, static_cast<size_t>(size), unprotect));
     return 1;

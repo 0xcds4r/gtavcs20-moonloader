@@ -47,6 +47,11 @@ function main()
     check("input table", type(input) == "table" and type(input.keyState) == "function" and
         type(input.mouseButtonState) == "function")
     check("isKeyReleased global", type(isKeyReleased) == "function" and type(isKeyUp) == "function")
+    check("cursor aliases", type(getCursorPos) == "function" and type(setCursorPos) == "function" and
+        type(input.getCursorPos) == "function" and type(input.setCursorPos) == "function")
+    check("input extended", type(input.isAnyKeyDown) == "function" and
+        type(input.getDownKeys) == "function" and type(input.isAnyKeyDown()) == "boolean" and
+        type(input.getDownKeys()) == "table")
     local down, pressed, released = input.keyState(0x41)
     check("keyState types", type(down) == "boolean" and type(pressed) == "boolean" and
         type(released) == "boolean")
@@ -75,6 +80,13 @@ function main()
     check("scm.invokeSafe unknown", ok2 == false and type(err2) == "string")
     local ok3, money = scm.safe.store_score(getPlayerChar())
     check("scm.safe.store_score", ok3 == true and type(money) == "number")
+
+    local memBuf = memory.alloc(16)
+    local memOk = memBuf ~= nil and memory.write(memBuf, -1, 4) == true and
+        memory.read(memBuf, 4) == 4294967295 and memory.setint32(memBuf, -2) == true and
+        memory.getint32(memBuf) == 4294967294
+    if memBuf then memory.free(memBuf) end
+    check("memory negative writes", memOk)
 
     local mx = input.getMousePos()
     check("input.getMousePos", mx == nil or type(mx) == "number")

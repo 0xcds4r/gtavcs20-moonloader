@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <vector>
 
 namespace moonloader {
 
@@ -21,6 +22,8 @@ public:
     bool IsMouseDown(int vk) const;
     bool IsMousePressed(int vk) const;
     bool IsMouseReleased(int vk) const;
+    bool IsAnyKeyDown() const;
+    std::vector<int> GetDownKeys() const;
 
 private:
     struct Button {

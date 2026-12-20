@@ -61,6 +61,8 @@ private:
     static int IsKeyReleased(lua_State* state);
     static int IsKeyUp(lua_State* state);
     static int KeyState(lua_State* state);
+    static int IsAnyKeyDown(lua_State* state);
+    static int GetDownKeys(lua_State* state);
     static int IsMouseButtonDown(lua_State* state);
     static int IsMouseButtonPressed(lua_State* state);
     static int IsMouseButtonReleased(lua_State* state);
