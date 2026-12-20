@@ -297,3 +297,5 @@ end
 - Added tests/reload_smoke.sh: writes temp script that calls reloadScripts() from onSystemInitialized using a marker file, confirms ReLOAD_SMOKE_RELOADED, "Reloading scripts" and "Scripts reloaded" logs, cleans up script/marker/game process. Passes (RELOAD_SMOKE_DONE).
 
 - Clean rebuild (make clean && make) passes with no warnings in src/; smoke test adds window/cursor/camera state checks (107 checks, errors=0); reload and AI bridge smokes pass.
+
+- Smoke test verifies getGameTimer (nonnegative) and getGroundZ at player position returns numeric ground Z (108 checks, errors=0).

@@ -551,6 +551,11 @@ function main()
         type(char.setFrozen) == "function")
     check("game API extra", type(game.isModelLoaded) == "function" and
         type(game.markModelAsNoLongerNeeded) == "function" and type(game.playSoundAt) == "function")
+    local gx, gy, gz = getPlayerPos()
+    local groundZ = gx and getGroundZ(gx, gy, gz) or nil
+    local gameTimer = getGameTimer()
+    check("game timer/groundZ", type(gameTimer) == "number" and gameTimer >= 0 and
+        type(groundZ) == "number", tostring(gameTimer) .. "/" .. tostring(groundZ))
     local modelLoaded = game.isModelLoaded(0)
     check("game.isModelLoaded", type(modelLoaded) == "boolean", modelLoaded)
 
