@@ -81,6 +81,9 @@ void ScriptEngine::Start()
 
     frameEvent_ = CreateEventA(nullptr, FALSE, FALSE, nullptr);
     stopWorker_.store(false);
+    // Run the first script tick synchronously so scripts can call early game
+    // APIs (game.skipIntro, game.loadSave) before the game main loop advances.
+    Tick();
     workerThread_ = CreateThread(nullptr, 0, &ScriptEngine::WorkerProc, this, 0, nullptr);
 }
 
