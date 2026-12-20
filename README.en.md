@@ -113,6 +113,8 @@ make -j8
 make install GAME_DIR=/path/to/GTAVCS20
 ```
 
+On Windows, build `moonloader.dll` (or unpack the release ZIP) and run `install.cmd` (or `powershell -ExecutionPolicy Bypass -File install.ps1`); it copies the DLL into `<GTAVCS20>\plugins\`, creates `scripts\`, installs the example scripts if missing, and copies the loader audio DLLs when present. `tests\windows_smoke.cmd` runs the in-game Lua smoke test on a native Windows installation.
+
 The Makefile builds a static LuaJIT library from `third_party/luajit` with `LUAJIT_ENABLE_FFI=1` and `LUAJIT_ENABLE_LUA52COMPAT`, compiles ImGui from `third_party/imgui`, and links everything into `moonloader.dll`. `make install` copies `moonloader.dll` to `<game>/plugins/` and creates `<game>/scripts/`.
 
 GitHub Actions workflows:
