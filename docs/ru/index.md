@@ -155,7 +155,7 @@ end, 1, 2)
 
 ### Объекты (`object`)
 
-`object.create(model, x, y, z)` / `createObject(...)`, `object.createNoOffset(model, x, y, z)`, `createObjectNoOffset(...)` → хендл или `nil`; `object.exists(h)`, `object.delete(h)`, `object.getPos(h)` / `getCoordinates(h)`, `object.setPos(h, x, y, z)`, `object.getHeading(h)`, `object.setHeading(h, deg)`, `object.setVelocity(h, vx, vy, vz)`, `object.addVelocity(h, vx, vy, vz)`, `object.setCollision(h, bool)`, `object.setDynamic(h, bool)`, `object.setDrawLast(h, bool)`, `object.markAsNoLongerNeeded(h)`, `object.dontRemove(h)`, `object.isOnScreen(h)`. Глобальные алиасы: `createObject`, `createObjectNoOffset`, `deleteObject`, `doesObjectExist`, `getObjectPos`, `setObjectPos`, `getObjectHeading`, `setObjectHeading`.
+`object.create(model, x, y, z)` / `createObject(...)`, `object.createNoOffset(model, x, y, z)`, `createObjectNoOffset(...)` → хендл или `nil`; `object.exists(h)`, `object.delete(h)`, `object.getPos(h)` / `getCoordinates(h)`, `object.setPos(h, x, y, z)`, `object.getHeading(h)`, `object.setHeading(h, deg)`, `object.setVelocity(h, vx, vy, vz)`, `object.addVelocity(h, vx, vy, vz)`, `object.setCollision(h, bool)`, `object.setDynamic(h, bool)`, `object.setDrawLast(h, bool)`, `object.markAsNoLongerNeeded(h)`, `object.dontRemove(h)`, `object.isOnScreen(h)`, `object.getHealth(h)` / `object.setHealth(h, v)`. Глобальные алиасы: `createObject`, `createObjectNoOffset`, `deleteObject`, `doesObjectExist`, `getObjectPos`, `setObjectPos`, `getObjectHeading`, `setObjectHeading`.
 
 ### Пикапы (`pickup`)
 

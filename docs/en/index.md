@@ -154,7 +154,7 @@ Available globally and through the `game`, `player`, `char` and `car` tables.
 
 ### Objects (`object`)
 
-`object.create(model, x, y, z)` / `createObject(...)`, `object.createNoOffset(model, x, y, z)`, `createObjectNoOffset(...)` → handle or `nil`; `object.exists(h)`, `object.delete(h)`, `object.getPos(h)` / `getCoordinates(h)`, `object.setPos(h, x, y, z)`, `object.getHeading(h)`, `object.setHeading(h, deg)`, `object.setVelocity(h, vx, vy, vz)`, `object.addVelocity(h, vx, vy, vz)`, `object.setCollision(h, bool)`, `object.setDynamic(h, bool)`, `object.setDrawLast(h, bool)`, `object.markAsNoLongerNeeded(h)`, `object.dontRemove(h)`, `object.isOnScreen(h)`. Global aliases: `createObject`, `createObjectNoOffset`, `deleteObject`, `doesObjectExist`, `getObjectPos`, `setObjectPos`, `getObjectHeading`, `setObjectHeading`.
+`object.create(model, x, y, z)` / `createObject(...)`, `object.createNoOffset(model, x, y, z)`, `createObjectNoOffset(...)` → handle or `nil`; `object.exists(h)`, `object.delete(h)`, `object.getPos(h)` / `getCoordinates(h)`, `object.setPos(h, x, y, z)`, `object.getHeading(h)`, `object.setHeading(h, deg)`, `object.setVelocity(h, vx, vy, vz)`, `object.addVelocity(h, vx, vy, vz)`, `object.setCollision(h, bool)`, `object.setDynamic(h, bool)`, `object.setDrawLast(h, bool)`, `object.markAsNoLongerNeeded(h)`, `object.dontRemove(h)`, `object.isOnScreen(h)`, `object.getHealth(h)` / `object.setHealth(h, v)`. Global aliases: `createObject`, `createObjectNoOffset`, `deleteObject`, `doesObjectExist`, `getObjectPos`, `setObjectPos`, `getObjectHeading`, `setObjectHeading`.
 
 ### Pickups (`pickup`)
 

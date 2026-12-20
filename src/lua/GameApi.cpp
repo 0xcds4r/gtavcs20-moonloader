@@ -857,6 +857,23 @@ int LuaObjectIsOnScreen(lua_State* state)
     return 1;
 }
 
+int LuaObjectGetHealth(lua_State* state)
+{
+    uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    int32_t value = 0;
+    if (!CallGetInt("get_object_health", handle, value)) { lua_pushnil(state); return 1; }
+    lua_pushinteger(state, value);
+    return 1;
+}
+
+int LuaObjectSetHealth(lua_State* state)
+{
+    uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    int32_t value = static_cast<int32_t>(luaL_checknumber(state, 2));
+    lua_pushboolean(state, CallSetInt("set_object_health_to", handle, value) ? 1 : 0);
+    return 1;
+}
+
 int LuaPickupCreate(lua_State* state)
 {
     int model = static_cast<int>(luaL_checkinteger(state, 1));
@@ -2220,6 +2237,8 @@ void GameApi::Bind(lua_State* state, LuaScript& script)
     RegisterField(state, objectTable, "markAsNoLongerNeeded", &LuaObjectMarkNoLongerNeeded, engine);
     RegisterField(state, objectTable, "dontRemove", &LuaObjectDontRemove, engine);
     RegisterField(state, objectTable, "isOnScreen", &LuaObjectIsOnScreen, engine);
+    RegisterField(state, objectTable, "getHealth", &LuaObjectGetHealth, engine);
+    RegisterField(state, objectTable, "setHealth", &LuaObjectSetHealth, engine);
     bind("deleteObject", &LuaObjectDelete, objectTable);
     bind("doesObjectExist", &LuaObjectExists, objectTable);
     bind("getObjectPos", &LuaObjectGetPos, objectTable);

@@ -542,6 +542,7 @@ function main()
     check("object API", type(object) == "table" and type(object.create) == "function" and
         type(object.delete) == "function" and type(object.getPos) == "function" and
         type(object.setPos) == "function" and type(object.setVelocity) == "function" and
+        type(object.getHealth) == "function" and type(object.setHealth) == "function" and
         object.exists(0xFFFF) == false)
 
     local ppx3, ppy3, ppz3 = getPlayerPos()
