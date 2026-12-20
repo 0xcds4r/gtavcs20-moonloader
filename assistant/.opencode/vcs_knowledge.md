@@ -267,3 +267,5 @@ end
 - Added game.forceWeather(id) (SCM force_weather) and game.releaseWeather() (release_weather). Smoke test stores/forces/releases/restores weather via store_weather/restore_weather (98 checks, errors=0).
 
 - Added player.isWantedLevelGreater(n) and global isPlayerWantedLevelGreater(n) (SCM is_wanted_level_greater condition). Smoke test 99 checks, errors=0.
+
+- getTimeOfDay is now available both as global and on game table (previously only game.*, while setTimeOfDay was already global). Smoke test verifies both (100 checks, errors=0).

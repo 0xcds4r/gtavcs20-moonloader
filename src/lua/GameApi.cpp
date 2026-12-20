@@ -2202,7 +2202,7 @@ void GameApi::Bind(lua_State* state, LuaScript& script)
     RegisterField(state, gameTable, "saveGame", &LuaSaveGame, engine);
     RegisterField(state, gameTable, "cancelSaveGame", &LuaCancelSaveGame, engine);
     RegisterField(state, gameTable, "getSaveStatus", &LuaGetSaveStatus, engine);
-    RegisterField(state, gameTable, "getTimeOfDay", &LuaGetTimeOfDay, engine);
+    bind("getTimeOfDay", &LuaGetTimeOfDay, -1);
     RegisterField(state, gameTable, "isModelLoaded", &LuaIsModelLoaded, engine);
     RegisterField(state, gameTable, "markModelAsNoLongerNeeded", &LuaMarkModelAsNoLongerNeeded, engine);
     RegisterField(state, gameTable, "releaseModel", &LuaMarkModelAsNoLongerNeeded, engine);

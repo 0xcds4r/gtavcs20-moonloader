@@ -420,6 +420,11 @@ function main()
         tostring(unloadOk) .. "/" .. tostring(victim2 and victim2:isValid()))
     os.remove(victim2File)
 
+    local th, tm = getTimeOfDay()
+    local gth, gtm = game.getTimeOfDay()
+    check("getTimeOfDay", type(th) == "number" and type(tm) == "number" and
+        th >= 0 and th <= 23 and tm >= 0 and tm <= 59 and th == gth and tm == gtm,
+        tostring(th) .. ":" .. tostring(tm))
     store_weather()
     local forceOk = game.forceWeather(5)
     local releaseOk = game.releaseWeather()
