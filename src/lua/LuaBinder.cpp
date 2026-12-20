@@ -1514,39 +1514,67 @@ std::vector<uintptr_t> ScanPattern(const std::vector<PatternByte>& pattern, uint
     std::vector<uintptr_t> results;
     if (pattern.empty() || end <= start || limit == 0) return results;
     const size_t plen = pattern.size();
-    uintptr_t cursor = start;
+    constexpr size_t kChunkSize = 4u * 1024u * 1024u;
     std::vector<uint8_t> buffer;
+    std::vector<uint8_t> tail;
+    uintptr_t tailEnd = 0;
+    uintptr_t cursor = start;
     while (cursor < end && results.size() < limit) {
         MEMORY_BASIC_INFORMATION mbi{};
         if (!VirtualQuery(reinterpret_cast<void*>(cursor), &mbi, sizeof(mbi))) break;
         uintptr_t regionBase = reinterpret_cast<uintptr_t>(mbi.BaseAddress);
         uintptr_t regionEnd = regionBase + mbi.RegionSize;
         if (regionEnd <= cursor) break;
-        if (mbi.State == MEM_COMMIT &&
+        const bool readableRegion =
+            mbi.State == MEM_COMMIT &&
             (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) == 0 &&
-            (mbi.Protect & 0xFF) != PAGE_NOACCESS) {
+            (mbi.Protect & 0xFF) != PAGE_NOACCESS;
+        if (readableRegion) {
             uintptr_t from = std::max(cursor, start);
             uintptr_t to = std::min(regionEnd, end);
-            if (to > from && to - from >= plen) {
-                size_t len = static_cast<size_t>(to - from);
-                buffer.resize(len);
-                SIZE_T read = 0;
-                bool readOk = false;
-                SafePatch::Run([&]() {
-                    readOk = ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(from),
-                                               buffer.data(), len, &read) && read == len;
-                });
-                if (readOk && read == len) {
-                    for (size_t i = 0; i + plen <= len && results.size() < limit; ++i) {
-                        bool match = true;
-                        for (size_t j = 0; j < plen; ++j) {
-                            const PatternByte& byte = pattern[j];
-                            if ((buffer[i + j] & byte.mask) != byte.value) { match = false; break; }
+            if (from < to) {
+                if (tailEnd != from) tail.clear();
+                for (uintptr_t pos = from; pos < to && results.size() < limit;) {
+                    size_t chunkSize = static_cast<size_t>(std::min<uintptr_t>(kChunkSize, to - pos));
+                    if (!tail.empty() && tailEnd != pos) tail.clear();
+                    const size_t carried = tail.size();
+                    buffer.resize(carried + chunkSize);
+                    if (carried) std::memcpy(buffer.data(), tail.data(), carried);
+                    SIZE_T read = 0;
+                    bool readOk = false;
+                    uint8_t* destination = buffer.data() + carried;
+                    SafePatch::Run([&]() {
+                        readOk = ReadProcessMemory(GetCurrentProcess(),
+                                                   reinterpret_cast<const void*>(pos),
+                                                   destination, chunkSize, &read) &&
+                                 read == chunkSize;
+                    });
+                    if (readOk && read == chunkSize) {
+                        const size_t total = buffer.size();
+                        const uintptr_t baseAddress = pos - static_cast<uintptr_t>(carried);
+                        if (total >= plen) {
+                            for (size_t i = 0; i + plen <= total && results.size() < limit; ++i) {
+                                bool match = true;
+                                for (size_t j = 0; j < plen; ++j) {
+                                    const PatternByte& byte = pattern[j];
+                                    if ((buffer[i + j] & byte.mask) != byte.value) { match = false; break; }
+                                }
+                                if (match) results.push_back(baseAddress + i);
+                            }
                         }
-                        if (match) results.push_back(from + i);
+                        const size_t keep = std::min(plen - 1, total);
+                        tail.assign(buffer.end() - static_cast<std::ptrdiff_t>(keep), buffer.end());
+                        tailEnd = pos + chunkSize;
+                    } else {
+                        tail.clear();
+                        tailEnd = 0;
                     }
+                    pos += chunkSize;
                 }
             }
+        } else {
+            tail.clear();
+            tailEnd = 0;
         }
         if (regionEnd <= cursor) break;
         cursor = regionEnd;

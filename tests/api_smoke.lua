@@ -118,6 +118,16 @@ function main()
     check("memory negative writes", memOk)
     check("memory FFI cdata addresses", ffiOk)
     check("memory pattern nibble wildcards", patternOk)
+    local bigBuf = memory.alloc(5 * 1024 * 1024)
+    local chunkOk = false
+    if bigBuf then
+        local boundary = 4 * 1024 * 1024
+        memory.writeBytes(bigBuf + boundary - 2, string.char(0xAA, 0xBB, 0xCC, 0xDD))
+        local found = memory.find("AA BB CC DD", bigBuf, bigBuf + 5 * 1024 * 1024)
+        chunkOk = found == bigBuf + boundary - 2
+        memory.free(bigBuf)
+    end
+    check("memory scan across chunk boundary", chunkOk)
 
     local mx = input.getMousePos()
     check("input.getMousePos", mx == nil or type(mx) == "number")

@@ -226,3 +226,5 @@ end
 - Fixed use-after-free in lua_thread handles: ThreadReference stored raw LuaThread* although finished threads are erased in LuaScript::Update. Now LuaThread has a stable id; ThreadReference stores id and resolves via LuaScript::FindThreadById (dead handle -> status "dead", terminate no-op). Smoke test covers dead/terminated thread handles (79 checks, errors=0).
 
 - inicfg writer hardened: shared WriteIniScalar handles bool/number/string, skips tables/functions/userdata instead of streaming NULL; quotes strings with leading/trailing spaces so they roundtrip. Smoke test covers roundtrip with fields and unsupported values (80 checks, errors=0).
+
+- memory.scan/find now read memory in 4 MB chunks with plen-1 overlap (and across contiguous readable regions) instead of allocating entire VirtualQuery regions; test scans a 5 MB buffer across the 4 MB boundary (81 checks, errors=0).
