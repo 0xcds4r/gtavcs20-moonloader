@@ -281,7 +281,7 @@ imgui.on_draw(function()
 end)
 ```
 
-Основные функции: `imgui.on_draw(fn)`, `imgui.clear_draw()`, `imgui.is_ready()`, окна/дочерние окна, текст, кнопки, чекбоксы, слайдеры, drag, input, combo, progress bar, деревья, вкладки, группы, позиционирование и размеры окон, `imgui.get_io()`. Константы — в `imgui.window_flags` и `imgui.cond`.
+Основные функции: `imgui.on_draw(fn)`, `imgui.clear_draw()`, `imgui.is_ready()`, окна/дочерние окна, текст, кнопки, чекбоксы, слайдеры, drag, input, combo, progress bar, деревья, вкладки, группы, позиционирование и размеры окон (`get_window_pos/size`, `get_content_region_avail`, `get_cursor_pos/set_cursor_pos`, `dummy`, `is_item_active`, `is_window_collapsed`; после `set_cursor_pos` добавьте элемент, например `imgui.dummy(1, 1)`), `imgui.get_io()`. Константы — в `imgui.window_flags` и `imgui.cond`.
 
 Функции ImGui (кроме `on_draw`, `clear_draw`, `is_ready`) можно вызывать только внутри `on_draw`. Колбэк выполняется на render-потоке; `wait()` внутри него использовать нельзя. Также не вызывайте в `on_draw` игровое API/SCM-функции (`getPlayerPos`, `getPlayerHealth`, SCM-команды): опрашивайте их в `main()`/`lua_thread` с `wait()` и рисуйте закешированные значения.
 

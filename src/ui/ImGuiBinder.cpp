@@ -91,6 +91,12 @@ void ImGuiBinder::Bind(lua_State* state, LuaScript& script)
     RegisterFunction(state, table, "set_next_window_collapsed", &ImGuiBinder::SetNextWindowCollapsed, script);
     RegisterFunction(state, table, "get_window_pos", &ImGuiBinder::GetWindowPos, script);
     RegisterFunction(state, table, "get_window_size", &ImGuiBinder::GetWindowSize, script);
+    RegisterFunction(state, table, "get_content_region_avail", &ImGuiBinder::GetContentRegionAvail, script);
+    RegisterFunction(state, table, "get_cursor_pos", &ImGuiBinder::GetCursorPos, script);
+    RegisterFunction(state, table, "set_cursor_pos", &ImGuiBinder::SetCursorPos, script);
+    RegisterFunction(state, table, "dummy", &ImGuiBinder::Dummy, script);
+    RegisterFunction(state, table, "is_item_active", &ImGuiBinder::IsItemActive, script);
+    RegisterFunction(state, table, "is_window_collapsed", &ImGuiBinder::IsWindowCollapsed, script);
     RegisterFunction(state, table, "calc_text_size", &ImGuiBinder::CalcTextSize, script);
     RegisterFunction(state, table, "is_item_hovered", &ImGuiBinder::IsItemHovered, script);
     RegisterFunction(state, table, "is_item_clicked", &ImGuiBinder::IsItemClicked, script);
@@ -543,6 +549,54 @@ int ImGuiBinder::GetWindowSize(lua_State* state)
     lua_pushnumber(state, size.x);
     lua_pushnumber(state, size.y);
     return 2;
+}
+
+int ImGuiBinder::GetContentRegionAvail(lua_State* state)
+{
+    RequireFrame(state);
+    ImVec2 avail = ImGui::GetContentRegionAvail();
+    lua_pushnumber(state, avail.x);
+    lua_pushnumber(state, avail.y);
+    return 2;
+}
+
+int ImGuiBinder::GetCursorPos(lua_State* state)
+{
+    RequireFrame(state);
+    ImVec2 pos = ImGui::GetCursorPos();
+    lua_pushnumber(state, pos.x);
+    lua_pushnumber(state, pos.y);
+    return 2;
+}
+
+int ImGuiBinder::SetCursorPos(lua_State* state)
+{
+    RequireFrame(state);
+    ImGui::SetCursorPos(ImVec2(static_cast<float>(luaL_checknumber(state, 1)),
+                               static_cast<float>(luaL_checknumber(state, 2))));
+    return 0;
+}
+
+int ImGuiBinder::Dummy(lua_State* state)
+{
+    RequireFrame(state);
+    ImGui::Dummy(ImVec2(static_cast<float>(luaL_checknumber(state, 1)),
+                        static_cast<float>(luaL_checknumber(state, 2))));
+    return 0;
+}
+
+int ImGuiBinder::IsItemActive(lua_State* state)
+{
+    RequireFrame(state);
+    lua_pushboolean(state, ImGui::IsItemActive() ? 1 : 0);
+    return 1;
+}
+
+int ImGuiBinder::IsWindowCollapsed(lua_State* state)
+{
+    RequireFrame(state);
+    lua_pushboolean(state, ImGui::IsWindowCollapsed() ? 1 : 0);
+    return 1;
 }
 
 int ImGuiBinder::CalcTextSize(lua_State* state)

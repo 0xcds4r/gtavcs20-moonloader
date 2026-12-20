@@ -243,3 +243,5 @@ end
 - Smoke test now exercises ImGui binding inside on_draw (window begin/end, text, sliders, buttons, IO, draw primitives) and verifies calls outside a frame are rejected; 90 checks, errors=0. Note: ImGui asserts if a Lua error occurs while a window is open; closing windows in Lua error paths matters.
 
 - Cleanup: Logger Write/Raw/ScriptPrint share AppendLocked; fixed CodeEditor unused charWidth warning and Console HintLine vector warning; incremental build now warning-free. Smoke test 90 checks, errors=0.
+
+- ImGui API additions: get_content_region_avail, get_cursor_pos, set_cursor_pos, dummy, is_item_active, is_window_collapsed. ImGui asserts if SetCursorPos is not followed by an item before End; dummy clears it. Smoke test covers new layout helpers (90 checks, errors=0).

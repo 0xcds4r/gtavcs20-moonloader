@@ -60,6 +60,12 @@ private:
     static int SetNextWindowCollapsed(lua_State* state);
     static int GetWindowPos(lua_State* state);
     static int GetWindowSize(lua_State* state);
+    static int GetContentRegionAvail(lua_State* state);
+    static int GetCursorPos(lua_State* state);
+    static int SetCursorPos(lua_State* state);
+    static int Dummy(lua_State* state);
+    static int IsItemActive(lua_State* state);
+    static int IsWindowCollapsed(lua_State* state);
     static int CalcTextSize(lua_State* state);
     static int IsItemHovered(lua_State* state);
     static int IsItemClicked(lua_State* state);

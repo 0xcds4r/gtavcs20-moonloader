@@ -254,7 +254,7 @@ imgui.on_draw(function()
 end)
 ```
 
-Main functions: `imgui.on_draw(fn)`, `imgui.clear_draw()`, `imgui.is_ready()`, windows/child windows, text, buttons, checkboxes, sliders, drags, inputs, combos, progress bars, trees, tabs, groups, window position/size helpers and `imgui.get_io()`. Constants live in `imgui.window_flags` and `imgui.cond`.
+Main functions: `imgui.on_draw(fn)`, `imgui.clear_draw()`, `imgui.is_ready()`, windows/child windows, text, buttons, checkboxes, sliders, drags, inputs, combos, progress bars, trees, tabs, groups, window layout helpers (`get_window_pos/size`, `get_content_region_avail`, `get_cursor_pos/set_cursor_pos`, `dummy`, `is_item_active`, `is_window_collapsed`; submit an item such as `imgui.dummy(1, 1)` after `set_cursor_pos`) and `imgui.get_io()`. Constants live in `imgui.window_flags` and `imgui.cond`.
 
 ImGui functions (except `on_draw`, `clear_draw`, `is_ready`) may only be called inside `on_draw`. The callback runs on the render thread; do not call `wait()` inside it. Do not call game API/SCM functions (`getPlayerPos`, `getPlayerHealth`, SCM commands) inside `on_draw` either: poll them in `main()`/`lua_thread` with `wait()` and draw cached values.
 
