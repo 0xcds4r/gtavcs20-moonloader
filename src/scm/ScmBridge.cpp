@@ -3,6 +3,7 @@
 #include "lua/LuaScript.hpp"
 #include "lua/LuaBinder.hpp"
 #include "core/SafePatch.hpp"
+#include "core/PerfStats.hpp"
 #include "common.h"
 #include "vcsplugin.h"
 
@@ -777,6 +778,7 @@ int ScmBridge::LuaInvokeCommand(lua_State* state)
 
 int ScmBridge::LuaDispatch(lua_State* state)
 {
+    ScopedPerfTimer perfTimer(PerfStats::Instance().scmInvoke);
     const auto* info = static_cast<const ScmCommandInfo*>(lua_touserdata(state, lua_upvalueindex(1)));
     if (!info) return luaL_error(state, "invalid SCM command descriptor");
 
@@ -1073,6 +1075,7 @@ bool ScmBridge::Invoke(const char* name, const std::vector<ScmInput>& inputs,
                        std::vector<uint32_t>& outputs, std::string* error,
                        uint32_t timeoutMs, bool* conditionResult)
 {
+    ScopedPerfTimer perfTimer(PerfStats::Instance().scmInvoke);
     outputs.clear();
     auto fail = [&](const std::string& message) {
         if (error) *error = message;

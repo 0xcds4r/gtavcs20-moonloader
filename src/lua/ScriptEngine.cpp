@@ -7,6 +7,7 @@
 #include "ui/ImGuiLayer.hpp"
 #include "core/FileSystem.hpp"
 #include "core/SafePatch.hpp"
+#include "core/PerfStats.hpp"
 #include "scm/ScmBridge.hpp"
 
 extern "C" {
@@ -470,6 +471,7 @@ void ScriptEngine::DispatchGameEvents()
 void ScriptEngine::Tick()
 {
     if (!started_ || ticking_.exchange(true)) return;
+    ScopedPerfTimer perfTimer(PerfStats::Instance().tick);
 
     InputState::Instance().Update();
     DispatchGameEvents();

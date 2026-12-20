@@ -2,6 +2,7 @@
 
 #include "GameMemory.hpp"
 #include "core/SafePatch.hpp"
+#include "core/PerfStats.hpp"
 #include "scm/ScmBridge.hpp"
 #include "common.h"
 
@@ -285,12 +286,13 @@ void GameEvents::PollGameplay()
     uint64_t now = GetTickCount64();
     if (lastGameplayPoll_ != 0 && now - lastGameplayPoll_ < 100) return;
     lastGameplayPoll_ = now;
+    ScopedPerfTimer perfTimer(PerfStats::Instance().gameplayPoll);
 
     uint32_t playerHandle = 0;
     if (game_.GetPlayerHandle(playerHandle)) {
-        int32_t health = 0;
-        if (InvokeGetInt("get_char_health", { ScmInput::MakeInt(playerHandle) }, health)) {
-            bool dead = health <= 0;
+        float health = 0.0f;
+        if (game_.GetPedHealth(playerHandle, health)) {
+            bool dead = health <= 0.0f;
             if (dead && !playerWasDead_) pendingEvents_.push_back(Event{Type::PlayerWasted, -1, 0, 0});
             else if (!dead && playerWasDead_) pendingEvents_.push_back(Event{Type::PlayerRespawn, -1, 0, 0});
             playerWasDead_ = dead;
@@ -322,29 +324,25 @@ void GameEvents::PollGameplay()
         vehicles = trackedVehicles_;
     }
     for (uint32_t handle : peds) {
-        bool exists = false;
-        bool known = InvokeCondition("does_char_exist", { ScmInput::MakeInt(handle) }, exists);
-        if (known && !exists) {
+        float health = 0.0f;
+        if (!game_.GetPedHealth(handle, health)) {
             pendingEvents_.push_back(Event{Type::PedKilled, -1, handle, 0});
             UntrackPed(handle);
             continue;
         }
-        int32_t health = 0;
-        if (known && InvokeGetInt("get_char_health", { ScmInput::MakeInt(handle) }, health) && health <= 0) {
+        if (health <= 0.0f) {
             pendingEvents_.push_back(Event{Type::PedKilled, -1, handle, 0});
             UntrackPed(handle);
         }
     }
     for (uint32_t handle : vehicles) {
-        bool exists = false;
-        bool known = InvokeCondition("does_vehicle_exist", { ScmInput::MakeInt(handle) }, exists);
-        if (known && !exists) {
+        float health = 0.0f;
+        if (!game_.GetVehicleHealth(handle, health)) {
             pendingEvents_.push_back(Event{Type::VehicleDestroyed, -1, handle, 0});
             UntrackVehicle(handle);
             continue;
         }
-        int32_t health = 0;
-        if (known && InvokeGetInt("get_car_health", { ScmInput::MakeInt(handle) }, health) && health <= 0) {
+        if (health <= 0.0f) {
             pendingEvents_.push_back(Event{Type::VehicleDestroyed, -1, handle, 0});
             UntrackVehicle(handle);
         }

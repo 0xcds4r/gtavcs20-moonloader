@@ -347,3 +347,5 @@ All files are available locally (you have read/shell):
 - Native pools now include vehicles (manager RVA 0x19B9360, stride 0x768, size 110) and objects (manager RVA 0x19B9378, stride 0x238, size 1280), alongside peds (0x19B9358, 0x970, 140); active flag = bit0, type = flag & 0x7F. game.getPeds/getVehicles/getObjects and getNearby* use real pools; smoke test 143 checks, errors=0.
 
 - onQuitGame now hooks game IAT ExitProcess/TerminateProcess/PostQuitMessage plus WndProc; abort pending SCM waits so Lua lock releases during shutdown; verified menu quit logs MANUAL_EVENT onQuitGame and stops worker after event.
+
+- Entity health offsets (float): CPed +0x46C, CVehicle +0x2B8. Gameplay polling uses direct memory reads for player/ped/vehicle health and pool flags for existence; only is_char_shooting stays SCM (1 call / 100 ms). Perf stats exposed via game.getPerformanceStats()/resetPerformanceStats(); tests/perf_bench.lua measures before/after.

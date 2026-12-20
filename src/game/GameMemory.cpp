@@ -162,6 +162,50 @@ bool GameMemory::GetCharPointer(uint32_t handle, uintptr_t& out) const
     return true;
 }
 
+bool GameMemory::GetVehiclePointer(uint32_t handle, uintptr_t& out) const
+{
+    out = 0;
+    if (!handle || !base_ || !vcs_memory_readable(base_ + common::PoolOffsets::VehicleManagerRva, 8)) return false;
+    uintptr_t manager = vcs_read_u64(base_ + common::PoolOffsets::VehicleManagerRva);
+    if (!manager || !vcs_memory_readable(manager, 0x18)) return false;
+    uintptr_t poolBase = vcs_read_u64(manager + common::PlayerMemoryOffsets::PoolBaseOffset);
+    uintptr_t flags = vcs_read_u64(manager + common::PlayerMemoryOffsets::PoolFlagsOffset);
+    if (!poolBase || !flags) return false;
+    uint32_t index = handle >> 8;
+    uint32_t type = handle & 0xFF;
+    uint32_t size = *reinterpret_cast<volatile uint32_t*>(manager + common::PoolOffsets::ManagerSizeOffset);
+    if (!size || size > common::PoolOffsets::MaxPoolSize || index >= size) return false;
+    if (!vcs_memory_readable(flags + index, 1)) return false;
+    uint8_t flag = *reinterpret_cast<volatile uint8_t*>(flags + index);
+    if ((flag & 1) == 0) return false;
+    uint32_t actual = flag & 0x7F;
+    if (!actual || actual != type) return false;
+    uintptr_t ptr = poolBase + static_cast<uintptr_t>(index) * common::PoolOffsets::VehicleStride;
+    if (!vcs_memory_readable(ptr, 0x40)) return false;
+    out = ptr;
+    return true;
+}
+
+bool GameMemory::GetPedHealth(uint32_t handle, float& health) const
+{
+    uintptr_t ped = 0;
+    if (!GetCharPointer(handle, ped)) return false;
+    uintptr_t address = ped + common::PlayerMemoryOffsets::PedHealth;
+    if (!vcs_memory_readable(address, sizeof(float))) return false;
+    health = *reinterpret_cast<volatile float*>(address);
+    return true;
+}
+
+bool GameMemory::GetVehicleHealth(uint32_t handle, float& health) const
+{
+    uintptr_t vehicle = 0;
+    if (!GetVehiclePointer(handle, vehicle)) return false;
+    uintptr_t address = vehicle + common::PlayerMemoryOffsets::VehicleHealth;
+    if (!vcs_memory_readable(address, sizeof(float))) return false;
+    health = *reinterpret_cast<volatile float*>(address);
+    return true;
+}
+
 uint8_t* GameMemory::ResolvePositionObject() const
 {
     if (!getPlayerPed_) return nullptr;

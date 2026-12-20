@@ -19,6 +19,9 @@ public:
     uintptr_t GetPlayerPed() const;
     bool GetPlayerHandle(uint32_t& handle) const;
     bool GetCharPointer(uint32_t handle, uintptr_t& out) const;
+    bool GetVehiclePointer(uint32_t handle, uintptr_t& out) const;
+    bool GetPedHealth(uint32_t handle, float& health) const;
+    bool GetVehicleHealth(uint32_t handle, float& health) const;
     bool GetPlayerPosition(float& x, float& y, float& z) const;
     bool SetPlayerPosition(float x, float y, float z) const;
     void GetPeds(std::vector<uint32_t>& out, size_t limit) const;

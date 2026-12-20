@@ -999,6 +999,17 @@ function main()
         (ix == nil or (type(ix) == "number" and type(iy) == "number" and type(iz) == "number")),
         tostring(ir) .. "/" .. tostring(ix))
 
+    game.resetPerformanceStats()
+    wait(350)
+    local perf = game.getPerformanceStats()
+    check("performance stats API", type(perf) == "table" and
+        type(perf.tickCount) == "number" and perf.tickCount > 0 and
+        type(perf.tickAvgMs) == "number" and type(perf.tickMaxMs) == "number" and
+        type(perf.gameplayPollCount) == "number" and perf.gameplayPollCount > 0 and
+        type(perf.gameplayPollAvgMs) == "number" and type(perf.scmInvokeCount) == "number" and
+        type(perf.trackedPeds) == "number" and type(perf.trackedVehicles) == "number",
+        tostring(perf.tickCount) .. "/" .. tostring(perf.gameplayPollCount) .. "/" .. tostring(perf.scmInvokeAvgMs))
+
     local saveAccepted = game.saveGame(7)
     check("game.saveGame accepted", saveAccepted == true and game.getSaveStatus() == "pending",
         tostring(saveAccepted) .. "/" .. tostring(game.getSaveStatus()))

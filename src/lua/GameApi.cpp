@@ -5,6 +5,7 @@
 #include "game/GameMemory.hpp"
 #include "core/FileSystem.hpp"
 #include "scm/ScmBridge.hpp"
+#include "core/PerfStats.hpp"
 #include "common.h"
 
 extern "C" {
@@ -2403,6 +2404,45 @@ int LuaGetGroundZ(lua_State* state)
     return 1;
 }
 
+void PushPerfCounter(lua_State* state, const char* name, const char* prefix, const PerfCounter& counter)
+{
+    lua_pushnumber(state, static_cast<lua_Number>(counter.count.load(std::memory_order_relaxed)));
+    lua_setfield(state, -2, (std::string(prefix) + "Count").c_str());
+    lua_pushnumber(state, counter.AverageMs());
+    lua_setfield(state, -2, (std::string(prefix) + "AvgMs").c_str());
+    lua_pushnumber(state, counter.MaxMs());
+    lua_setfield(state, -2, (std::string(prefix) + "MaxMs").c_str());
+    (void)name;
+}
+
+int LuaGameGetPerformanceStats(lua_State* state)
+{
+    ScriptEngine* engine = UpvalueEngine(state);
+    const PerfStats& stats = PerfStats::Instance();
+    lua_newtable(state);
+    PushPerfCounter(state, "tick", "tick", stats.tick);
+    PushPerfCounter(state, "gameplayPoll", "gameplayPoll", stats.gameplayPoll);
+    PushPerfCounter(state, "scmInvoke", "scmInvoke", stats.scmInvoke);
+    if (engine) {
+        lua_pushinteger(state, static_cast<lua_Integer>(engine->Events().TrackedPeds().size()));
+        lua_setfield(state, -2, "trackedPeds");
+        lua_pushinteger(state, static_cast<lua_Integer>(engine->Events().TrackedVehicles().size()));
+        lua_setfield(state, -2, "trackedVehicles");
+        lua_pushinteger(state, static_cast<lua_Integer>(engine->Events().TrackedObjects().size()));
+        lua_setfield(state, -2, "trackedObjects");
+        lua_pushinteger(state, static_cast<lua_Integer>(engine->GetScripts().size()));
+        lua_setfield(state, -2, "scriptCount");
+    }
+    return 1;
+}
+
+int LuaGameResetPerformanceStats(lua_State* state)
+{
+    PerfStats::Instance().Reset();
+    lua_pushboolean(state, 1);
+    return 1;
+}
+
 } // namespace
 
 void GameApi::Bind(lua_State* state, LuaScript& script)
@@ -2754,6 +2794,8 @@ void GameApi::Bind(lua_State* state, LuaScript& script)
     RegisterField(state, gameTable, "cancelSaveGame", &LuaCancelSaveGame, engine);
     RegisterField(state, gameTable, "getSaveStatus", &LuaGetSaveStatus, engine);
     bind("getTimeOfDay", &LuaGetTimeOfDay, -1);
+    bind("getPerformanceStats", &LuaGameGetPerformanceStats, -1);
+    bind("resetPerformanceStats", &LuaGameResetPerformanceStats, -1);
     RegisterField(state, gameTable, "isModelLoaded", &LuaIsModelLoaded, engine);
     RegisterField(state, gameTable, "markModelAsNoLongerNeeded", &LuaMarkModelAsNoLongerNeeded, engine);
     RegisterField(state, gameTable, "releaseModel", &LuaMarkModelAsNoLongerNeeded, engine);

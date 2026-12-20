@@ -56,6 +56,9 @@ struct PlayerMemoryOffsets {
     static constexpr uintptr_t PositionX = 0x38;
     static constexpr uintptr_t PositionY = 0x3C;
     static constexpr uintptr_t PositionZ = 0x40;
+    // Entity health stored as float in CPed / CVehicle.
+    static constexpr uintptr_t PedHealth = 0x46C;
+    static constexpr uintptr_t VehicleHealth = 0x2B8;
 };
 
 struct PoolOffsets {
