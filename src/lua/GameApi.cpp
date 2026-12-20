@@ -1820,6 +1820,10 @@ DEFINE_CHAR_CONDITION(LuaIsCharOnScreen, "is_char_on_screen")
 DEFINE_CHAR_CONDITION(LuaIsCharShooting, "is_char_shooting")
 DEFINE_CHAR_CONDITION(LuaIsCharStopped, "is_char_stopped")
 DEFINE_CHAR_CONDITION(LuaIsCharInControl, "is_char_in_control")
+DEFINE_CHAR_CONDITION(LuaIsCharInWater, "is_char_in_water")
+DEFINE_CHAR_CONDITION(LuaIsCharDrowning, "is_char_drowning_in_water")
+DEFINE_CHAR_CONDITION(LuaIsCharOnFire, "is_char_on_fire")
+DEFINE_CHAR_CONDITION(LuaIsCharDucking, "is_char_ducking")
 
 #undef DEFINE_CHAR_CONDITION
 
@@ -1841,6 +1845,7 @@ DEFINE_CAR_CONDITION(LuaIsCarStuck, "is_car_stuck")
 DEFINE_CAR_CONDITION(LuaIsCarVisiblyDamaged, "is_car_visibly_damaged")
 DEFINE_CAR_CONDITION(LuaIsCarInWater, "is_car_in_water")
 DEFINE_CAR_CONDITION(LuaIsCarStopped, "is_car_stopped")
+DEFINE_CAR_CONDITION(LuaIsCarInAir, "is_car_in_air_proper")
 
 #undef DEFINE_CAR_CONDITION
 
@@ -2196,6 +2201,10 @@ void GameApi::Bind(lua_State* state, LuaScript& script)
     RegisterField(state, charTable, "isShooting", &LuaIsCharShooting, engine);
     RegisterField(state, charTable, "isStopped", &LuaIsCharStopped, engine);
     RegisterField(state, charTable, "isInControl", &LuaIsCharInControl, engine);
+    RegisterField(state, charTable, "isInWater", &LuaIsCharInWater, engine);
+    RegisterField(state, charTable, "isDrowning", &LuaIsCharDrowning, engine);
+    RegisterField(state, charTable, "isOnFire", &LuaIsCharOnFire, engine);
+    RegisterField(state, charTable, "isDucking", &LuaIsCharDucking, engine);
     RegisterField(state, carTable, "isOnScreen", &LuaIsCarOnScreen, engine);
     RegisterField(state, carTable, "isDead", &LuaIsCarDead, engine);
     RegisterField(state, carTable, "isOnFire", &LuaIsCarOnFire, engine);
@@ -2204,6 +2213,7 @@ void GameApi::Bind(lua_State* state, LuaScript& script)
     RegisterField(state, carTable, "isVisiblyDamaged", &LuaIsCarVisiblyDamaged, engine);
     RegisterField(state, carTable, "isInWater", &LuaIsCarInWater, engine);
     RegisterField(state, carTable, "isStopped", &LuaIsCarStopped, engine);
+    RegisterField(state, carTable, "isInAir", &LuaIsCarInAir, engine);
     RegisterField(state, carTable, "create", &LuaCarCreate, engine);
     RegisterField(state, carTable, "spawn", &LuaCarCreate, engine);
     RegisterField(state, charTable, "create", &LuaCharCreate, engine);

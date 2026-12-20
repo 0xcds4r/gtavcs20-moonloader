@@ -283,3 +283,5 @@ end
 - Added object.getHealth/setHealth (SCM get_object_health/set_object_health_to). Object API smoke test checks bindings (104 checks, errors=0).
 
 - Added object.isInWater/isAlive (is_object_in_water/is_object_still_alive conditions). Object smoke test checks bindings (104 checks, errors=0).
+
+- Added more SCM conditions: char.isInWater, char.isDrowning, char.isOnFire, char.isDucking; car.isInAir. Smoke test checks boolean types (104 checks, errors=0).

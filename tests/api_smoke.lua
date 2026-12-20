@@ -489,7 +489,11 @@ function main()
     check("char conditions", type(char.isOnScreen(getPlayerChar())) == "boolean" and
         type(char.isShooting(getPlayerChar())) == "boolean" and
         type(char.isStopped(getPlayerChar())) == "boolean" and
-        type(char.isInControl(getPlayerChar())) == "boolean")
+        type(char.isInControl(getPlayerChar())) == "boolean" and
+        type(char.isInWater(getPlayerChar())) == "boolean" and
+        type(char.isDrowning(getPlayerChar())) == "boolean" and
+        type(char.isOnFire(getPlayerChar())) == "boolean" and
+        type(char.isDucking(getPlayerChar())) == "boolean")
     check("player global aliases", type(getPlayerWantedLevel) == "function" and
         type(setPlayerWantedLevel) == "function" and type(clearPlayerWantedLevel) == "function" and
         type(getPlayerCurrentWeapon) == "function" and type(getPlayerAmmoInWeapon) == "function" and
@@ -584,7 +588,8 @@ function main()
                 type(car.isStuck(carHandle)) == "boolean" and
                 type(car.isVisiblyDamaged(carHandle)) == "boolean" and
                 type(car.isInWater(carHandle)) == "boolean" and
-                type(car.isStopped(carHandle)) == "boolean")
+                type(car.isStopped(carHandle)) == "boolean" and
+                type(car.isInAir(carHandle)) == "boolean")
             check("car.create cleanup", car.delete(carHandle))
         end
         local charHandle, charErr = char.create(14, px4 + 3.0, py4 + 3.0, pz4, 4, 180.0)
