@@ -658,6 +658,11 @@ function main()
             check("pickup.remove", pickup.remove(pickupHandle) == true)
         end
     end
+    local badPickup, badPickupErr = pickup.create(0, 0, 0, 0, 0)
+    local badPickupAmmo, badPickupAmmoErr = pickup.createWithAmmo(0, 0, 0, 0, 0, 0)
+    check("pickup invalid model", badPickup == nil and type(badPickupErr) == "string" and
+        badPickupAmmo == nil and type(badPickupAmmoErr) == "string",
+        tostring(badPickupErr) .. "/" .. tostring(badPickupAmmoErr))
     check("pickup API", type(pickup) == "table" and type(pickup.create) == "function" and
         type(pickup.createWithAmmo) == "function" and type(pickup.addBlip) == "function")
 

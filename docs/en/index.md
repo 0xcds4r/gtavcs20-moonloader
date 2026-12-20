@@ -158,7 +158,7 @@ Available globally and through the `game`, `player`, `char` and `car` tables.
 
 ### Pickups (`pickup`)
 
-`pickup.create(model, pickupType, x, y, z)` → handle or `nil`; `pickup.createMoney(x, y, z, cash)`; `pickup.createWithAmmo(model, pickupType, ammo, x, y, z)`; `pickup.hasBeenCollected(h)`; `pickup.remove(h)`; `pickup.addBlip(h)` → blip handle or `nil`.
+`pickup.create(model, pickupType, x, y, z, [timeout])` → handle or `nil, err`; `pickup.createMoney(x, y, z, cash)`; `pickup.createWithAmmo(model, pickupType, ammo, x, y, z, [timeout])` → handle or `nil, err`; `pickup.hasBeenCollected(h)`; `pickup.remove(h)`; `pickup.addBlip(h)` → blip handle or `nil`.
 
 ### Missions, audio and interiors
 

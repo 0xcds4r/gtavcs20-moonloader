@@ -912,13 +912,23 @@ int LuaPickupCreate(lua_State* state)
     float x = static_cast<float>(luaL_checknumber(state, 3));
     float y = static_cast<float>(luaL_checknumber(state, 4));
     float z = static_cast<float>(luaL_checknumber(state, 5));
+    uint32_t timeout = static_cast<uint32_t>(luaL_optinteger(state, 6, 3000));
+    if (!EnsureModelLoaded(model, timeout)) {
+        lua_pushnil(state);
+        lua_pushfstring(state, "model %d was not loaded", model);
+        return 2;
+    }
     std::vector<uint32_t> outputs;
     if (!InvokeOutputs("create_pickup", { ScmInput::MakeInt(model), ScmInput::MakeInt(type),
         ScmInput::MakeFloat(x), ScmInput::MakeFloat(y), ScmInput::MakeFloat(z) }, outputs)) {
         lua_pushnil(state);
-        return 1;
+        lua_pushliteral(state, "create_pickup failed");
+        return 2;
     }
-    PushHandleOrNil(state, outputs);
+    if (!PushHandleOrNil(state, outputs)) {
+        lua_pushliteral(state, "create_pickup failed");
+        return 2;
+    }
     return 1;
 }
 
@@ -946,13 +956,23 @@ int LuaPickupCreateWithAmmo(lua_State* state)
     float x = static_cast<float>(luaL_checknumber(state, 4));
     float y = static_cast<float>(luaL_checknumber(state, 5));
     float z = static_cast<float>(luaL_checknumber(state, 6));
+    uint32_t timeout = static_cast<uint32_t>(luaL_optinteger(state, 7, 3000));
+    if (!EnsureModelLoaded(model, timeout)) {
+        lua_pushnil(state);
+        lua_pushfstring(state, "model %d was not loaded", model);
+        return 2;
+    }
     std::vector<uint32_t> outputs;
     if (!InvokeOutputs("create_pickup_with_ammo", { ScmInput::MakeInt(model), ScmInput::MakeInt(type),
         ScmInput::MakeInt(ammo), ScmInput::MakeFloat(x), ScmInput::MakeFloat(y), ScmInput::MakeFloat(z) }, outputs)) {
         lua_pushnil(state);
-        return 1;
+        lua_pushliteral(state, "create_pickup_with_ammo failed");
+        return 2;
     }
-    PushHandleOrNil(state, outputs);
+    if (!PushHandleOrNil(state, outputs)) {
+        lua_pushliteral(state, "create_pickup_with_ammo failed");
+        return 2;
+    }
     return 1;
 }
 

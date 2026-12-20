@@ -323,3 +323,5 @@ end
 - car.create and char.create also treat 0xFFFFFFFF handle as creation failure (in addition to 0). Smoke 115 checks, errors=0; reload and AI bridge smokes pass.
 
 - memory.hook smoke test now also checks memory.call with FFI pointer cdata and callback returning boolean false (overrides with 0, skips original); stats.calls==4 (115 checks, errors=0).
+
+- pickup.create and pickup.createWithAmmo now validate model via EnsureModelLoaded (optional timeout arg) and return nil+error on failure; smoke test fills model 0 (116 checks, errors=0).
