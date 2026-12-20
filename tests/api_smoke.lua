@@ -225,6 +225,14 @@ function main()
     os.remove(configFile)
     check("inicfg roundtrip", iniOk)
 
+    local consoleOk, consoleOut = console.exec("echo API_TEST_CONSOLE_PROBE")
+    local consoleVerOk, consoleVer = console.exec("version")
+    check("console library", type(console) == "table" and console.is_open() == false and
+        consoleOk == true and type(consoleOut) == "string" and
+        consoleOut:find("API_TEST_CONSOLE_PROBE", 1, true) ~= nil and
+        consoleVerOk == true and consoleVer:find("MoonLoader", 1, true) ~= nil,
+        tostring(consoleOk) .. ":" .. tostring(consoleOut))
+
     local removed = removeEventHandler("onScriptMessage", function() end)
     check("removeEventHandler missing", removed == 0, removed)
 

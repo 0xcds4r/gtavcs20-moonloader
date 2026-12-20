@@ -255,3 +255,5 @@ end
 - Fixed scm.describe(table/none) previously throwing luaL_optstring on non-string arg; now returns nil, "unknown SCM command: <name or ?>" safely and preserves table name in error. Smoke test 94 checks, errors=0.
 
 - GameActions load path: require both WantToRestart and WantToLoad writes; if either fails, loadStatus=Failed and GameEvents::NotifyLoadFailed clears loadQueued_ suppression (previously only WantToLoad was checked and NotifyLoadFailed was omitted on write failure). Smoke test 94 checks, errors=0.
+
+- Smoke test covers console library: console.exec("echo ...") and "version" return captured output, console.is_open() false (95 checks, errors=0).
