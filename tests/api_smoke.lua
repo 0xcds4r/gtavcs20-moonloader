@@ -486,6 +486,10 @@ function main()
     check("player.isWantedLevelGreater", type(player.isWantedLevelGreater) == "function" and
         isPlayerWantedLevelGreater(currentWanted + 1) == false and
         player.isWantedLevelGreater(currentWanted + 1) == false)
+    check("char conditions", type(char.isOnScreen(getPlayerChar())) == "boolean" and
+        type(char.isShooting(getPlayerChar())) == "boolean" and
+        type(char.isStopped(getPlayerChar())) == "boolean" and
+        type(char.isInControl(getPlayerChar())) == "boolean")
     check("player global aliases", type(getPlayerWantedLevel) == "function" and
         type(setPlayerWantedLevel) == "function" and type(clearPlayerWantedLevel) == "function" and
         type(getPlayerCurrentWeapon) == "function" and type(getPlayerAmmoInWeapon) == "function" and
@@ -571,6 +575,14 @@ function main()
             local setMaxOk = type(maxHealth) == "number" and maxHealth > 0 and
                 car.setMaxHealth(carHandle, maxHealth) == true
             check("car max health", setMaxOk, tostring(maxHealth))
+            check("car conditions", car.isDead(carHandle) == false and
+                type(car.isOnScreen(carHandle)) == "boolean" and
+                type(car.isOnFire(carHandle)) == "boolean" and
+                type(car.isUpsidedown(carHandle)) == "boolean" and
+                type(car.isStuck(carHandle)) == "boolean" and
+                type(car.isVisiblyDamaged(carHandle)) == "boolean" and
+                type(car.isInWater(carHandle)) == "boolean" and
+                type(car.isStopped(carHandle)) == "boolean")
             check("car.create cleanup", car.delete(carHandle))
         end
         local charHandle, charErr = char.create(14, px4 + 3.0, py4 + 3.0, pz4, 4, 180.0)

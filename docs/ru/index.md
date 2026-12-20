@@ -138,11 +138,11 @@ end, 1, 2)
 
 ### Персонажи (`char`)
 
-`getCharPos(h)` / `setCharPos(h, x, y, z)`, `getCharCoordinates` / `setCharCoordinates`, `getCharHealth(h)` / `setCharHealth(h, v)`, `getCharArmour(h)`, `getCharHeading(h)` / `setCharHeading(h, v)`, `getCharCar(h)`, `isCharOnFoot(h)`, `isCharInAnyCar(h)`, `isCharDead(h)`, `isCharStillAlive(h)`, `getCharPointer(h)` → нативный указатель на `CPed` (или `nil`, если хендл невалиден). Дополнительно: `char.exists(h)`, `char.delete(h)`, `char.setAccuracy(h, n)`, `char.killOnFoot(h, target)`, `char.setForcedThreat(h, target)`, `char.addArmour(h, n)`, `char.setMaxHealth(h, n)`, `char.giveWeapon(h, id, [ammo])`, `char.removeWeapons(h)`, `char.setFrozen(h, bool)`, `char.getCurrentWeapon(h)`, `char.getAmmoInWeapon(h, id)`, `char.hasWeapon(h, id)`.
+`getCharPos(h)` / `setCharPos(h, x, y, z)`, `getCharCoordinates` / `setCharCoordinates`, `getCharHealth(h)` / `setCharHealth(h, v)`, `getCharArmour(h)`, `getCharHeading(h)` / `setCharHeading(h, v)`, `getCharCar(h)`, `isCharOnFoot(h)`, `isCharInAnyCar(h)`, `isCharDead(h)`, `isCharStillAlive(h)`, `getCharPointer(h)` → нативный указатель на `CPed` (или `nil`, если хендл невалиден). Дополнительно: `char.exists(h)`, `char.delete(h)`, `char.setAccuracy(h, n)`, `char.killOnFoot(h, target)`, `char.setForcedThreat(h, target)`, `char.addArmour(h, n)`, `char.setMaxHealth(h, n)`, `char.giveWeapon(h, id, [ammo])`, `char.removeWeapons(h)`, `char.setFrozen(h, bool)`, `char.getCurrentWeapon(h)`, `char.getAmmoInWeapon(h, id)`, `char.hasWeapon(h, id)`, `char.isOnScreen(h)`, `char.isShooting(h)`, `char.isStopped(h)`, `char.isInControl(h)`.
 
 ### Машины (`car`)
 
-`getCarPos(h)` / `setCarPos(h, x, y, z)`, `getCarCoordinates` / `setCarCoordinates`, `getCarHealth(h)` / `setCarHealth(h, v)`, `getCarHeading(h)` / `setCarHeading(h, v)`, `getCarModel(h)`, `getCarSpeed(h)`, `deleteCar(h)`, `markCarAsNoLongerNeeded(h)`. Дополнительно: `car.exists(h)`, `car.delete(h)`, `car.getColours(h)` → `primary, secondary`, `car.setColours(h, primary, [secondary])` / `setColor`, `car.isModel(h, model)`, `car.getMaxHealth(h)` / `car.setMaxHealth(h, v)`.
+`getCarPos(h)` / `setCarPos(h, x, y, z)`, `getCarCoordinates` / `setCarCoordinates`, `getCarHealth(h)` / `setCarHealth(h, v)`, `getCarHeading(h)` / `setCarHeading(h, v)`, `getCarModel(h)`, `getCarSpeed(h)`, `deleteCar(h)`, `markCarAsNoLongerNeeded(h)`. Дополнительно: `car.exists(h)`, `car.delete(h)`, `car.getColours(h)` → `primary, secondary`, `car.setColours(h, primary, [secondary])` / `setColor`, `car.isModel(h, model)`, `car.getMaxHealth(h)` / `car.setMaxHealth(h, v)`, условия `car.isOnScreen/isDead/isOnFire/isUpsidedown/isStuck/isVisiblyDamaged/isInWater/isStopped(h)`.
 
 ### Спавн транспорта и персонажей
 

@@ -1781,8 +1781,33 @@ DEFINE_CHAR_CONDITION(LuaIsCharOnFoot, "is_char_on_foot")
 DEFINE_CHAR_CONDITION(LuaIsCharInAnyCar, "is_char_in_any_car")
 DEFINE_CHAR_CONDITION(LuaIsCharDead, "is_char_dead")
 DEFINE_CHAR_CONDITION(LuaIsCharStillAlive, "is_char_still_alive")
+DEFINE_CHAR_CONDITION(LuaIsCharOnScreen, "is_char_on_screen")
+DEFINE_CHAR_CONDITION(LuaIsCharShooting, "is_char_shooting")
+DEFINE_CHAR_CONDITION(LuaIsCharStopped, "is_char_stopped")
+DEFINE_CHAR_CONDITION(LuaIsCharInControl, "is_char_in_control")
 
 #undef DEFINE_CHAR_CONDITION
+
+#define DEFINE_CAR_CONDITION(fnName, command) \
+    int fnName(lua_State* state) \
+    { \
+        uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1)); \
+        bool result = false; \
+        if (!CallCondition(command, handle, result)) { lua_pushboolean(state, 0); return 1; } \
+        lua_pushboolean(state, result ? 1 : 0); \
+        return 1; \
+    }
+
+DEFINE_CAR_CONDITION(LuaIsCarOnScreen, "is_car_on_screen")
+DEFINE_CAR_CONDITION(LuaIsCarDead, "is_car_dead")
+DEFINE_CAR_CONDITION(LuaIsCarOnFire, "is_car_on_fire")
+DEFINE_CAR_CONDITION(LuaIsCarUpsidedown, "is_car_upsidedown")
+DEFINE_CAR_CONDITION(LuaIsCarStuck, "is_car_stuck")
+DEFINE_CAR_CONDITION(LuaIsCarVisiblyDamaged, "is_car_visibly_damaged")
+DEFINE_CAR_CONDITION(LuaIsCarInWater, "is_car_in_water")
+DEFINE_CAR_CONDITION(LuaIsCarStopped, "is_car_stopped")
+
+#undef DEFINE_CAR_CONDITION
 
 int LuaGetCarPos(lua_State* state)
 {
@@ -2132,6 +2157,18 @@ void GameApi::Bind(lua_State* state, LuaScript& script)
     RegisterField(state, charTable, "isInAnyCar", &LuaIsCharInAnyCar, engine);
     RegisterField(state, charTable, "isDead", &LuaIsCharDead, engine);
     RegisterField(state, charTable, "isAlive", &LuaIsCharStillAlive, engine);
+    RegisterField(state, charTable, "isOnScreen", &LuaIsCharOnScreen, engine);
+    RegisterField(state, charTable, "isShooting", &LuaIsCharShooting, engine);
+    RegisterField(state, charTable, "isStopped", &LuaIsCharStopped, engine);
+    RegisterField(state, charTable, "isInControl", &LuaIsCharInControl, engine);
+    RegisterField(state, carTable, "isOnScreen", &LuaIsCarOnScreen, engine);
+    RegisterField(state, carTable, "isDead", &LuaIsCarDead, engine);
+    RegisterField(state, carTable, "isOnFire", &LuaIsCarOnFire, engine);
+    RegisterField(state, carTable, "isUpsidedown", &LuaIsCarUpsidedown, engine);
+    RegisterField(state, carTable, "isStuck", &LuaIsCarStuck, engine);
+    RegisterField(state, carTable, "isVisiblyDamaged", &LuaIsCarVisiblyDamaged, engine);
+    RegisterField(state, carTable, "isInWater", &LuaIsCarInWater, engine);
+    RegisterField(state, carTable, "isStopped", &LuaIsCarStopped, engine);
     RegisterField(state, carTable, "create", &LuaCarCreate, engine);
     RegisterField(state, carTable, "spawn", &LuaCarCreate, engine);
     RegisterField(state, charTable, "create", &LuaCharCreate, engine);
