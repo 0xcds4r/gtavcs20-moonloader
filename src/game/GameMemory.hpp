@@ -41,7 +41,6 @@ private:
     bool ReadEntityPosition(uintptr_t entity, float& x, float& y, float& z) const;
     bool ReadDirectPosition(uintptr_t entity, float& x, float& y, float& z) const;
     const vcs::CPool* ReadPool(uintptr_t slotAddress) const;
-    const vcs::CPools* Pools() const;
     template <typename Callback>
     void ForEachPoolEntity(const vcs::CPool* pool, uint32_t stride, Callback&& callback) const;
     using GetPlayerPedFn = void* (__fastcall*)();

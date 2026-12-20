@@ -2,6 +2,7 @@
 
 #include "vcsplugin.h"
 #include "game/D3D9FrameHook.hpp"
+#include "game/GameSignatures.hpp"
 #include "input/InputHook.hpp"
 #include "core/SafePatch.hpp"
 #include "scm/ScmBridge.hpp"
@@ -34,6 +35,17 @@ int MoonLoaderPlugin::Initialize(const VCSPLUGIN_Context* context, const void* p
     if (SafePatch::Initialize()) logger_.Info("SAFE_PATCH crash guard enabled");
     else logger_.Warning("SAFE_PATCH crash guard could not be initialized");
 
+    GameAddresses::Instance().Resolve(context->base);
+     {
+        const GameAddresses& addresses = GameAddresses::Instance();
+        if (addresses.resolved == addresses.total) {
+            logger_.Info("Game signatures resolved: " + std::to_string(addresses.resolved) + "/" +
+                         std::to_string(addresses.total));
+        } else {
+            logger_.Warning("Game signatures resolved: " + std::to_string(addresses.resolved) + "/" +
+                            std::to_string(addresses.total) + " (the rest use fallback RVAs)");
+        }
+    }
     if (!game_.Resolve(context->base)) {
         logger_.Warning("player signature was not resolved; player helpers are unavailable");
     }

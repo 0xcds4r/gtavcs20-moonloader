@@ -1,6 +1,7 @@
 #include "GameMemory.hpp"
 
 #include "vcsmemory.h"
+#include "GameSignatures.hpp"
 #include "common.h"
 
 #include <algorithm>
@@ -86,15 +87,15 @@ bool WriteByte(uintptr_t address, uint8_t value)
 
 int32_t GameMemory::GameState() const
 {
-    const uintptr_t address = base_ + common::GameOffsets::GameState;
-    if (!base_ || !vcs_memory_readable(address, sizeof(int32_t))) return -1;
+    const uintptr_t address = GameAddresses::Instance().gameState;
+    if (!base_ || !address || !vcs_memory_readable(address, sizeof(int32_t))) return -1;
     return *reinterpret_cast<volatile int32_t*>(address);
 }
 
 bool GameMemory::IsMenuActive() const
 {
     uint8_t value = 0;
-    if (!base_ || !ReadByte(base_ + common::GameOffsets::MenuActive, value)) return false;
+    if (!base_ || !ReadByte(GameAddresses::Instance().menuActive, value)) return false;
     return value != 0;
 }
 
@@ -107,15 +108,15 @@ bool GameMemory::IsGameLoaded() const
 {
     if (GameState() != static_cast<int32_t>(common::GameState::PlayingGame)) return false;
     uint8_t notLoaded = 0;
-    if (base_ && ReadByte(base_ + common::GameOffsets::GameNotLoaded, notLoaded) && notLoaded) return false;
+    if (base_ && ReadByte(GameAddresses::Instance().gameNotLoaded, notLoaded) && notLoaded) return false;
     return IsPlayerAvailable();
 }
 
 bool GameMemory::SkipIntro() const
 {
     if (!base_) return false;
-    bool ok = WriteByte(base_ + common::GameOffsets::NoMovies, 1);
-    const uintptr_t skipAddress = base_ + common::GameOffsets::MovieSkipFlag;
+    bool ok = WriteByte(GameAddresses::Instance().noMovies, 1);
+    const uintptr_t skipAddress = GameAddresses::Instance().movieSkipFlag;
     if (vcs_memory_readable(skipAddress, sizeof(int32_t)) &&
         *reinterpret_cast<volatile int32_t*>(skipAddress) == 0) {
         *reinterpret_cast<volatile int32_t*>(skipAddress) = 1;
@@ -134,7 +135,7 @@ bool GameMemory::GetPlayerHandle(uint32_t& handle) const
     handle = 0;
     const uintptr_t ped = GetPlayerPed();
     if (!ped) return false;
-    const vcs::CPool* pool = Pools() ? ReadPool(reinterpret_cast<uintptr_t>(&Pools()->pedPool)) : nullptr;
+    const vcs::CPool* pool = ReadPool(GameAddresses::Instance().pedPoolSlot);
     if (!pool || !pool->data || !pool->flags) return false;
     const uintptr_t poolBase = reinterpret_cast<uintptr_t>(pool->data);
     if (ped < poolBase) return false;
@@ -151,14 +152,6 @@ bool GameMemory::GetPlayerHandle(uint32_t& handle) const
     return true;
 }
 
-const vcs::CPools* GameMemory::Pools() const
-{
-    if (!base_) return nullptr;
-    uintptr_t address = base_ + common::PoolOffsets::PoolsGlobalRva;
-    if (!vcs_memory_readable(address, sizeof(vcs::CPools))) return nullptr;
-    return reinterpret_cast<const vcs::CPools*>(address);
-}
-
 const vcs::CPool* GameMemory::ReadPool(uintptr_t slotAddress) const
 {
     if (!slotAddress || !vcs_memory_readable(slotAddress, sizeof(uintptr_t))) return nullptr;
@@ -171,12 +164,10 @@ bool GameMemory::GetCharPointer(uint32_t handle, uintptr_t& out) const
 {
     out = 0;
     if (!handle) return false;
-    const vcs::CPools* pools = Pools();
-    if (!pools) return false;
     uintptr_t slot = poolManagerAddr_;
-    if (!slot) slot = reinterpret_cast<uintptr_t>(&pools->pedPool);
+    if (!slot) slot = GameAddresses::Instance().pedPoolSlot;
     const vcs::CPool* pool = ReadPool(slot);
-    if (!pool) pool = ReadPool(reinterpret_cast<uintptr_t>(&pools->pedPool));
+    if (!pool) pool = ReadPool(GameAddresses::Instance().pedPoolSlot);
     if (!pool || !pool->data || !pool->flags) return false;
     uint32_t index = handle >> 8;
     uint32_t type = handle & 0xFF;
@@ -194,9 +185,7 @@ bool GameMemory::GetVehiclePointer(uint32_t handle, uintptr_t& out) const
 {
     out = 0;
     if (!handle) return false;
-    const vcs::CPools* pools = Pools();
-    if (!pools) return false;
-    const vcs::CPool* pool = ReadPool(reinterpret_cast<uintptr_t>(&pools->vehiclePool));
+    const vcs::CPool* pool = ReadPool(GameAddresses::Instance().vehiclePoolSlot);
     if (!pool || !pool->data || !pool->flags) return false;
     uint32_t index = handle >> 8;
     uint32_t type = handle & 0xFF;
@@ -296,8 +285,7 @@ void GameMemory::GetPeds(std::vector<uint32_t>& out, size_t limit) const
 {
     out.clear();
     if (!limit) limit = 256;
-    const vcs::CPools* pools = Pools();
-    const vcs::CPool* pool = pools ? ReadPool(reinterpret_cast<uintptr_t>(&pools->pedPool)) : nullptr;
+    const vcs::CPool* pool = ReadPool(GameAddresses::Instance().pedPoolSlot);
     ForEachPoolEntity(pool, sizeof(vcs::CPed),
                       [&](uint32_t handle, uintptr_t) {
         out.push_back(handle);
@@ -313,8 +301,7 @@ void GameMemory::GetNearbyPeds(float x, float y, float z, float radius,
     if (radius < 0.0f) radius = 0.0f;
     const float radiusSquared = radius * radius;
     std::vector<std::pair<float, uint32_t>> found;
-    const vcs::CPools* pools = Pools();
-    const vcs::CPool* pool = pools ? ReadPool(reinterpret_cast<uintptr_t>(&pools->pedPool)) : nullptr;
+    const vcs::CPool* pool = ReadPool(GameAddresses::Instance().pedPoolSlot);
     ForEachPoolEntity(pool, sizeof(vcs::CPed),
                       [&](uint32_t handle, uintptr_t ped) {
         float px = 0.0f, py = 0.0f, pz = 0.0f;
@@ -336,8 +323,7 @@ void GameMemory::GetVehicles(std::vector<uint32_t>& out, size_t limit) const
 {
     out.clear();
     if (!limit) limit = 256;
-    const vcs::CPools* pools = Pools();
-    const vcs::CPool* pool = pools ? ReadPool(reinterpret_cast<uintptr_t>(&pools->vehiclePool)) : nullptr;
+    const vcs::CPool* pool = ReadPool(GameAddresses::Instance().vehiclePoolSlot);
     ForEachPoolEntity(pool, sizeof(vcs::CVehicle),
                       [&](uint32_t handle, uintptr_t) {
         out.push_back(handle);
@@ -353,8 +339,7 @@ void GameMemory::GetNearbyVehicles(float x, float y, float z, float radius,
     if (radius < 0.0f) radius = 0.0f;
     const float radiusSquared = radius * radius;
     std::vector<std::pair<float, uint32_t>> found;
-    const vcs::CPools* pools = Pools();
-    const vcs::CPool* pool = pools ? ReadPool(reinterpret_cast<uintptr_t>(&pools->vehiclePool)) : nullptr;
+    const vcs::CPool* pool = ReadPool(GameAddresses::Instance().vehiclePoolSlot);
     ForEachPoolEntity(pool, sizeof(vcs::CVehicle),
                       [&](uint32_t handle, uintptr_t vehicle) {
         float px = 0.0f, py = 0.0f, pz = 0.0f;
@@ -376,8 +361,7 @@ void GameMemory::GetObjects(std::vector<uint32_t>& out, size_t limit) const
 {
     out.clear();
     if (!limit) limit = 256;
-    const vcs::CPools* pools = Pools();
-    const vcs::CPool* pool = pools ? ReadPool(reinterpret_cast<uintptr_t>(&pools->objectPool)) : nullptr;
+    const vcs::CPool* pool = ReadPool(GameAddresses::Instance().objectPoolSlot);
     ForEachPoolEntity(pool, sizeof(vcs::CObject),
                       [&](uint32_t handle, uintptr_t) {
         out.push_back(handle);
@@ -393,8 +377,7 @@ void GameMemory::GetNearbyObjects(float x, float y, float z, float radius,
     if (radius < 0.0f) radius = 0.0f;
     const float radiusSquared = radius * radius;
     std::vector<std::pair<float, uint32_t>> found;
-    const vcs::CPools* pools = Pools();
-    const vcs::CPool* pool = pools ? ReadPool(reinterpret_cast<uintptr_t>(&pools->objectPool)) : nullptr;
+    const vcs::CPool* pool = ReadPool(GameAddresses::Instance().objectPoolSlot);
     ForEachPoolEntity(pool, sizeof(vcs::CObject),
                       [&](uint32_t handle, uintptr_t object) {
         float px = 0.0f, py = 0.0f, pz = 0.0f;

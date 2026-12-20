@@ -4,6 +4,7 @@
 #include "GameEvents.hpp"
 #include "core/SafePatch.hpp"
 #include "common.h"
+#include "GameSignatures.hpp"
 
 #include "vcsmemory.h"
 #include "MinHook.h"
@@ -54,8 +55,8 @@ bool GameActions::Initialize(uintptr_t base)
     if (!hookInstalled_) {
         MH_STATUS status = MH_Initialize();
         if (status != MH_OK && status != MH_ERROR_ALREADY_INITIALIZED) return false;
-        void* frontend = reinterpret_cast<void*>(base_ + common::GameOffsets::FrontendIdleRva);
-        void* gameIdle = reinterpret_cast<void*>(base_ + common::GameOffsets::GameIdleRva);
+        void* frontend = reinterpret_cast<void*>(GameAddresses::Instance().frontendIdle);
+        void* gameIdle = reinterpret_cast<void*>(GameAddresses::Instance().gameIdle);
         MH_STATUS s1 = MH_CreateHook(frontend, reinterpret_cast<void*>(&GameActions::FrontendIdleDetour),
                                      &originalFrontendIdle_);
         MH_STATUS s2 = MH_CreateHook(gameIdle, reinterpret_cast<void*>(&GameActions::GameIdleDetour),
@@ -70,8 +71,8 @@ bool GameActions::Initialize(uintptr_t base)
 void GameActions::Shutdown()
 {
     if (hookInstalled_ && base_) {
-        void* frontend = reinterpret_cast<void*>(base_ + common::GameOffsets::FrontendIdleRva);
-        void* gameIdle = reinterpret_cast<void*>(base_ + common::GameOffsets::GameIdleRva);
+        void* frontend = reinterpret_cast<void*>(GameAddresses::Instance().frontendIdle);
+        void* gameIdle = reinterpret_cast<void*>(GameAddresses::Instance().gameIdle);
         MH_DisableHook(frontend);
         MH_RemoveHook(frontend);
         MH_DisableHook(gameIdle);
@@ -182,14 +183,14 @@ void GameActions::Tick()
     if (saveSlot >= 0 &&
         game_.GameState() == static_cast<int32_t>(common::GameState::PlayingGame) &&
         game_.IsGameLoaded()) {
-        SaveSlotFn saveSlotFn = reinterpret_cast<SaveSlotFn>(base_ + common::GameOffsets::SaveSlotRva);
+        SaveSlotFn saveSlotFn = reinterpret_cast<SaveSlotFn>(GameAddresses::Instance().saveSlot);
         int code = -1;
         bool safe = SafePatch::Run([&]() {
             code = static_cast<int>(saveSlotFn(
-                reinterpret_cast<void*>(base_ + common::GameOffsets::SaveResultFlag), saveSlot));
+                reinterpret_cast<void*>(GameAddresses::Instance().saveResultFlag), saveSlot));
         });
         int status = 0;
-        uintptr_t statusAddress = base_ + common::GameOffsets::SaveResultFlag;
+        uintptr_t statusAddress = GameAddresses::Instance().saveResultFlag;
         if (vcs_memory_readable(statusAddress, sizeof(int32_t)))
             status = *reinterpret_cast<volatile int32_t*>(statusAddress);
         pendingSaveSlot_.store(-1, std::memory_order_release);
@@ -205,9 +206,9 @@ void GameActions::Tick()
     // Execute only from the real frontend menu, never during startup/loading.
     if (game_.GameState() != static_cast<int32_t>(common::GameState::Frontend)) return;
     uint8_t menuActive = 0;
-    if (!ReadU8(base_ + common::GameOffsets::MenuActive, menuActive) || !menuActive) return;
+    if (!ReadU8(GameAddresses::Instance().menuActive, menuActive) || !menuActive) return;
 
-    CheckSlotFn checkSlot = reinterpret_cast<CheckSlotFn>(base_ + common::GameOffsets::CheckSlotRva);
+    CheckSlotFn checkSlot = reinterpret_cast<CheckSlotFn>(GameAddresses::Instance().checkSlot);
     bool valid = false;
     bool safe = SafePatch::Run([&]() { valid = checkSlot(slot); });
     if (!safe) {
@@ -224,8 +225,8 @@ void GameActions::Tick()
         return;
     }
 
-    DoSettingsFn doSettings = reinterpret_cast<DoSettingsFn>(base_ + common::GameOffsets::DoSettingsRva);
-    void* manager = reinterpret_cast<void*>(base_ + common::GameOffsets::FrontEndManager);
+    DoSettingsFn doSettings = reinterpret_cast<DoSettingsFn>(GameAddresses::Instance().doSettings);
+    void* manager = reinterpret_cast<void*>(GameAddresses::Instance().frontEndManager);
     bool settingsOk = SafePatch::Run([&]() { doSettings(manager); });
     if (!settingsOk) {
         pendingSlot_.store(-1, std::memory_order_release);
@@ -234,8 +235,8 @@ void GameActions::Tick()
         return;
     }
 
-    bool restarted = WriteU8(base_ + common::GameOffsets::WantToRestart, 1);
-    bool wrote = restarted && WriteU8(base_ + common::GameOffsets::WantToLoad, 1);
+    bool restarted = WriteU8(GameAddresses::Instance().wantToRestart, 1);
+    bool wrote = restarted && WriteU8(GameAddresses::Instance().wantToLoad, 1);
     pendingSlot_.store(-1, std::memory_order_release);
     loadStatus_.store(static_cast<int>(wrote ? LoadStatus::Scheduled : LoadStatus::Failed),
                       std::memory_order_release);

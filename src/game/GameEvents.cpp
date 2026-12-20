@@ -1,6 +1,7 @@
 #include "GameEvents.hpp"
 
 #include "GameMemory.hpp"
+#include "GameSignatures.hpp"
 #include "core/SafePatch.hpp"
 #include "core/PerfStats.hpp"
 #include "scm/ScmBridge.hpp"
@@ -177,9 +178,9 @@ bool GameEvents::Initialize(uintptr_t base)
     if (!hooksInstalled_) {
         MH_STATUS status = MH_Initialize();
         if (status != MH_OK && status != MH_ERROR_ALREADY_INITIALIZED) return false;
-        void* genericLoad = reinterpret_cast<void*>(base_ + common::GameOffsets::GenericLoadRva);
-        void* saveSlot = reinterpret_cast<void*>(base_ + common::GameOffsets::SaveSlotRva);
-        void* genericSave = reinterpret_cast<void*>(base_ + common::GameOffsets::GenericSaveRva);
+        void* genericLoad = reinterpret_cast<void*>(GameAddresses::Instance().genericLoad);
+        void* saveSlot = reinterpret_cast<void*>(GameAddresses::Instance().saveSlot);
+        void* genericSave = reinterpret_cast<void*>(GameAddresses::Instance().genericSave);
         MH_STATUS s1 = MH_CreateHook(genericLoad, reinterpret_cast<void*>(&GameEvents::GenericLoadDetour),
                                      &originalGenericLoad_);
         MH_STATUS s2 = MH_CreateHook(saveSlot, reinterpret_cast<void*>(&GameEvents::SaveSlotDetour),
@@ -207,9 +208,9 @@ bool GameEvents::Initialize(uintptr_t base)
 void GameEvents::Shutdown()
 {
     if (hooksInstalled_ && base_) {
-        void* genericLoad = reinterpret_cast<void*>(base_ + common::GameOffsets::GenericLoadRva);
-        void* saveSlot = reinterpret_cast<void*>(base_ + common::GameOffsets::SaveSlotRva);
-        void* genericSave = reinterpret_cast<void*>(base_ + common::GameOffsets::GenericSaveRva);
+        void* genericLoad = reinterpret_cast<void*>(GameAddresses::Instance().genericLoad);
+        void* saveSlot = reinterpret_cast<void*>(GameAddresses::Instance().saveSlot);
+        void* genericSave = reinterpret_cast<void*>(GameAddresses::Instance().genericSave);
         MH_DisableHook(genericLoad);
         MH_RemoveHook(genericLoad);
         MH_DisableHook(saveSlot);

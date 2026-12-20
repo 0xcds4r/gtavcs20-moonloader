@@ -29,6 +29,91 @@ struct EngineSignatures {
     static constexpr const char* MovRaxRipCheck = "\x48\x8B\x05";
 };
 
+// Signatures for game globals (via RIP-relative references) and functions.
+// Each RIP pattern starts at the referencing instruction; dispOffset is the
+// offset of its disp32 and nextOffset is the distance to the next instruction.
+struct GameSignatures {
+    static constexpr const char* GameState = "83 3D ?? ?? ?? ?? 09 75 0F BA 01 00 00 00";
+    static constexpr uint8_t GameStateDisp = 2;
+    static constexpr uint8_t GameStateNext = 7;
+
+    static constexpr const char* FrontEndManager =
+        "48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 83 3D ?? ?? ?? ?? 00 74 05";
+    static constexpr uint8_t FrontEndManagerDisp = 3;
+    static constexpr uint8_t FrontEndManagerNext = 7;
+
+    static constexpr const char* MenuActive =
+        "0F B6 05 ?? ?? ?? ?? 85 C0 75 14 0F B6 05 ?? ?? ?? ?? 85 C0 75 09 C6 85 74 17 00 00 01";
+    static constexpr uint8_t MenuActiveDisp = 3;
+    static constexpr uint8_t MenuActiveNext = 7;
+
+    static constexpr const char* WantToRestart =
+        "0F B6 05 ?? ?? ?? ?? 85 C0 0F 85 ?? ?? ?? ?? 48 8B 85 10 01 00 00 C6 80 FB 08 00 00 00";
+    static constexpr uint8_t WantToRestartDisp = 3;
+    static constexpr uint8_t WantToRestartNext = 7;
+
+    static constexpr const char* WantToLoad =
+        "0F B6 05 ?? ?? ?? ?? 85 C0 75 48 0F B6 05 ?? ?? ?? ?? 85 C0 75 3D 48 8D 0D";
+    static constexpr uint8_t WantToLoadDisp = 3;
+    static constexpr uint8_t WantToLoadNext = 7;
+
+    static constexpr const char* GameNotLoaded =
+        "0F B6 05 ?? ?? ?? ?? 85 C0 0F 85 ?? ?? ?? ?? 0F BE 85";
+    static constexpr uint8_t GameNotLoadedDisp = 3;
+    static constexpr uint8_t GameNotLoadedNext = 7;
+
+    static constexpr const char* NoMovies =
+        "0F B6 05 ?? ?? ?? ?? 85 C0 74 0C C7 85 74 04 00 00 05 00 00 00 EB 0A";
+    static constexpr uint8_t NoMoviesDisp = 3;
+    static constexpr uint8_t NoMoviesNext = 7;
+
+    static constexpr const char* MovieSkipFlag = "C7 05 ?? ?? ?? ?? 01 00 00 00 33 C9 E8";
+    static constexpr uint8_t MovieSkipFlagDisp = 2;
+    static constexpr uint8_t MovieSkipFlagNext = 10;
+
+    static constexpr const char* SaveResultFlag = "C7 05 ?? ?? ?? ?? 00 00 00 00 48 8D 15";
+    static constexpr uint8_t SaveResultFlagDisp = 2;
+    static constexpr uint8_t SaveResultFlagNext = 10;
+
+    static constexpr const char* PedPoolSlot =
+        "48 8B 05 ?? ?? ?? ?? 48 89 85 08 01 00 00 48 83 BD 08 01 00 00 00";
+    static constexpr uint8_t PoolSlotDisp = 3;
+    static constexpr uint8_t PoolSlotNext = 7;
+
+    static constexpr const char* VehiclePoolSlot =
+        "48 8B 05 ?? ?? ?? ?? 48 89 85 28 01 00 00 48 83 BD 28 01 00 00 00";
+
+    static constexpr const char* ObjectPoolSlot =
+        "48 8B 05 ?? ?? ?? ?? 48 89 85 88 01 00 00 48 83 BD 88 01 00 00 00";
+
+    static constexpr const char* CheckSlot =
+        "89 4C 24 08 55 57 48 81 EC E8 00 00 00 48 8D 6C 24 20 48 8D 0D ?? ?? ?? ?? "
+        "E8 ?? ?? ?? ?? C7 05 ?? ?? ?? ?? 00 00 00 00 48 8D 15 ?? ?? ?? ??";
+
+    static constexpr const char* DoSettings =
+        "48 89 4C 24 08 55 56 57 48 81 EC 50 01 00 00 48 8D 6C 24 20 48 8B 05 ?? ?? ?? ?? "
+        "48 33 C5 48 89 85 28 01 00 00 48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8B 85 50 01 00 00";
+
+    static constexpr const char* FrontendIdle =
+        "40 55 57 48 81 EC F8 00 00 00 48 8D 6C 24 20 48 8D 0D ?? ?? ?? ?? "
+        "E8 ?? ?? ?? ?? E8 ?? ?? ?? ?? E8 ?? ?? ?? ??";
+
+    static constexpr const char* GenericLoad =
+        "40 55 57 48 81 EC D8 01 00 00 48 8D 6C 24 20";
+
+    static constexpr const char* SaveSlot =
+        "89 54 24 10 48 89 4C 24 08 55 57 48 81 EC 08 01 00 00 48 8D 6C 24 20 "
+        "48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 8B 8D 08 01 00 00 E8 ?? ?? ?? ?? "
+        "C7 05 ?? ?? ?? ?? 00 00 00 00";
+
+    static constexpr const char* GenericSave =
+        "89 4C 24 08 55 57 48 81 EC F8 03 00 00 48 8D 6C 24 30 48 8D 7C 24 30 "
+        "B9 92 00 00 00 B8 CC CC CC CC F3 AB 8B 8C 24 18 04 00 00";
+
+    static constexpr const char* GameIdle =
+        "48 89 4C 24 08 55 57 48 81 EC 38 01 00 00 48 8D 6C 24 40";
+};
+
 struct PlayerMemoryOffsets {
     // Near function instruction layout (call findVehicle, then call getPed).
     static constexpr uintptr_t CallCheckOffset = 0x1B;
