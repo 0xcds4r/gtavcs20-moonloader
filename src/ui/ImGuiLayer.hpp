@@ -20,6 +20,8 @@ public:
     ImGuiLayer(const ImGuiLayer&) = delete;
     ImGuiLayer& operator=(const ImGuiLayer&) = delete;
 
+    using WindowMessageCallback = std::function<void(UINT, WPARAM, LPARAM)>;
+    void SetWindowMessageCallback(WindowMessageCallback callback);
     void OnDeviceCreated(void* device, void* hwnd);
     void OnDevicePreReset();
     void OnDevicePostReset();
@@ -44,6 +46,7 @@ private:
     void* device_ = nullptr;
     HWND hwnd_ = nullptr;
     WNDPROC originalWndProc_ = nullptr;
+    WindowMessageCallback windowMessageCallback_;
     bool ready_ = false;
     bool wantCaptureMouse_ = false;
     bool wantCaptureKeyboard_ = false;

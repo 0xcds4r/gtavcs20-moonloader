@@ -50,6 +50,11 @@ ImGuiLayer::~ImGuiLayer()
     if (active_ == this) active_ = nullptr;
 }
 
+void ImGuiLayer::SetWindowMessageCallback(WindowMessageCallback callback)
+{
+    windowMessageCallback_ = std::move(callback);
+}
+
 void ImGuiLayer::OnDeviceCreated(void* device, void* hwnd)
 {
     if (ready_) return;
@@ -342,6 +347,9 @@ void AddInputCharFromWin32(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam
 LRESULT CALLBACK ImGuiLayer::HookedWndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
 {
     ImGuiLayer* layer = active_;
+    if (layer && layer->windowMessageCallback_) {
+        layer->windowMessageCallback_(message, wParam, lParam);
+    }
     if (layer && layer->ready_) {
         bool isMouseMessage = false;
         switch (message) {

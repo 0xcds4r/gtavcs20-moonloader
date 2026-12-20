@@ -245,3 +245,5 @@ end
 - Cleanup: Logger Write/Raw/ScriptPrint share AppendLocked; fixed CodeEditor unused charWidth warning and Console HintLine vector warning; incremental build now warning-free. Smoke test 90 checks, errors=0.
 
 - ImGui API additions: get_content_region_avail, get_cursor_pos, set_cursor_pos, dummy, is_item_active, is_window_collapsed. ImGui asserts if SetCursorPos is not followed by an item before End; dummy clears it. Smoke test covers new layout helpers (90 checks, errors=0).
+
+- Implemented onWindowMessage(msg, wparam, lparam): ImGuiLayer WndProc callback -> ScriptEngine mutex-protected queue (cap 256) -> broadcast on worker tick. Verified in game with natural startup messages (30-32 events per run, 91 checks, errors=0).

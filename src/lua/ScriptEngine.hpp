@@ -12,8 +12,10 @@
 
 #include <atomic>
 #include <cstdint>
+#include <deque>
 #include <functional>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -61,6 +63,7 @@ public:
     bool TryLockLua() { return TryEnterCriticalSection(&luaLock_) != 0; }
 
     void OnLuaPrint(LuaScript& source, const std::string& message);
+    void OnWindowMessage(UINT message, WPARAM wParam, LPARAM lParam);
     void SystemMessage(const std::string& message, int type = 0);
     void BroadcastEvent(const std::string& eventName,
                         const std::function<void(lua_State*)>& pushArguments,
@@ -94,6 +97,7 @@ private:
     void LoadScriptsFromDirectory();
     void RemoveFinishedScripts();
     void DispatchGameEvents();
+    void DispatchWindowMessages();
 
     Logger& logger_;
     GamePaths& paths_;
@@ -119,6 +123,13 @@ private:
     bool lastFrameConsoleOpen_ = false;
     LuaScript* currentScript_ = nullptr;
     LuaThread* currentThread_ = nullptr;
+    struct WindowMessageEvent {
+        uint32_t message = 0;
+        uintptr_t wParam = 0;
+        uintptr_t lParam = 0;
+    };
+    std::mutex windowMessageMutex_;
+    std::deque<WindowMessageEvent> windowMessages_;
 };
 
 } // namespace moonloader

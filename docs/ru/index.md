@@ -81,7 +81,7 @@ end
 
 ### События
 
-`onScriptLoad`, `onScriptTerminate`, `onSystemInitialized`, `onScriptMessage`, `onSystemMessage`, `onExitScript`, `onQuitGame`, а также игровые события жизненного цикла `onLoadGame()`, `onStartNewGame()` и `onSaveGame(slot)` (слот 0-based). Также доступны `addEventHandler(name, fn)` и `removeEventHandler(name, fn)` (возвращает число удалённых обработчиков). Обработчики можно добавлять из `main()`, событий и `lua_thread`; жизненные события доставляются в worker-поток плагина при загрузке сейва (`GenericLoad`), старте новой игры и успешном сохранении (`SaveSlot`).
+`onScriptLoad`, `onScriptTerminate`, `onSystemInitialized`, `onScriptMessage`, `onSystemMessage`, `onExitScript`, `onQuitGame`, `onWindowMessage(msg, wparam, lparam)` (сообщения WndProc игры, доставляются в worker-поток; очередь до 256 сообщений), а также игровые события жизненного цикла `onLoadGame()`, `onStartNewGame()` и `onSaveGame(slot)` (слот 0-based). Также доступны `addEventHandler(name, fn)` и `removeEventHandler(name, fn)` (возвращает число удалённых обработчиков). Обработчики можно добавлять из `main()`, событий и `lua_thread`; жизненные события доставляются в worker-поток плагина при загрузке сейва (`GenericLoad`), старте новой игры и успешном сохранении (`SaveSlot`).
 
 ```lua
 function onScriptMessage(message, script)

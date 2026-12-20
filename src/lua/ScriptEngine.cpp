@@ -55,6 +55,11 @@ bool ScriptEngine::Initialize(uintptr_t gameBase)
     gameBase_ = gameBase;
     events_ = std::make_unique<GameEvents>(game_);
     events_->Initialize(gameBase);
+    if (imgui_) {
+        imgui_->SetWindowMessageCallback([this](UINT message, WPARAM wParam, LPARAM lParam) {
+            OnWindowMessage(message, wParam, lParam);
+        });
+    }
     actions_ = std::make_unique<GameActions>(game_, events_.get());
     actions_->Initialize(gameBase);
     logger_.Info(std::string("Lua runtime: ") + LUAJIT_VERSION + " (JIT + FFI enabled)");
@@ -172,6 +177,7 @@ void ScriptEngine::Shutdown(bool quitGame)
     started_ = false;
     if (actions_) actions_->Shutdown();
     if (events_) events_->Shutdown();
+    if (imgui_) imgui_->SetWindowMessageCallback(nullptr);
     stopWorker_.store(true);
     if (frameEvent_) SetEvent(frameEvent_);
     if (workerThread_) {
@@ -297,6 +303,34 @@ void ScriptEngine::ReloadAll()
     logger_.Info("Scripts reloaded: " + std::to_string(scripts_.size()));
 }
 
+void ScriptEngine::OnWindowMessage(UINT message, WPARAM wParam, LPARAM lParam)
+{
+    if (!started_ || stopWorker_.load(std::memory_order_relaxed)) return;
+    std::lock_guard<std::mutex> lock(windowMessageMutex_);
+    if (windowMessages_.size() >= 256) windowMessages_.pop_front();
+    windowMessages_.push_back(WindowMessageEvent{
+        static_cast<uint32_t>(message),
+        static_cast<uintptr_t>(wParam),
+        static_cast<uintptr_t>(lParam)});
+}
+
+void ScriptEngine::DispatchWindowMessages()
+{
+    std::deque<WindowMessageEvent> events;
+    {
+        std::lock_guard<std::mutex> lock(windowMessageMutex_);
+        if (windowMessages_.empty()) return;
+        events.swap(windowMessages_);
+    }
+    for (const WindowMessageEvent& event : events) {
+        BroadcastEvent("onWindowMessage", [event](lua_State* state) {
+            lua_pushnumber(state, static_cast<lua_Number>(event.message));
+            lua_pushnumber(state, static_cast<lua_Number>(event.wParam));
+            lua_pushnumber(state, static_cast<lua_Number>(event.lParam));
+        }, 3);
+    }
+}
+
 void ScriptEngine::DispatchGameEvents()
 {
     if (!events_) return;
@@ -318,6 +352,7 @@ void ScriptEngine::Tick()
 
     InputState::Instance().Update();
     DispatchGameEvents();
+    DispatchWindowMessages();
 
     if (reloadRequested_.exchange(false)) {
         ReloadAll();
