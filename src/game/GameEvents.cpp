@@ -54,6 +54,39 @@ void GameEvents::UntrackVehicle(uint32_t handle)
                            trackedVehicles_.end());
 }
 
+void GameEvents::TrackObject(uint32_t handle)
+{
+    if (!handle || handle == 0xFFFFFFFFu) return;
+    std::lock_guard<std::mutex> lock(trackedMutex_);
+    if (std::find(trackedObjects_.begin(), trackedObjects_.end(), handle) == trackedObjects_.end())
+        trackedObjects_.push_back(handle);
+}
+
+void GameEvents::UntrackObject(uint32_t handle)
+{
+    std::lock_guard<std::mutex> lock(trackedMutex_);
+    trackedObjects_.erase(std::remove(trackedObjects_.begin(), trackedObjects_.end(), handle),
+                          trackedObjects_.end());
+}
+
+std::vector<uint32_t> GameEvents::TrackedPeds() const
+{
+    std::lock_guard<std::mutex> lock(trackedMutex_);
+    return trackedPeds_;
+}
+
+std::vector<uint32_t> GameEvents::TrackedVehicles() const
+{
+    std::lock_guard<std::mutex> lock(trackedMutex_);
+    return trackedVehicles_;
+}
+
+std::vector<uint32_t> GameEvents::TrackedObjects() const
+{
+    std::lock_guard<std::mutex> lock(trackedMutex_);
+    return trackedObjects_;
+}
+
 namespace {
 
 int32_t BitsToInt(uint32_t bits)

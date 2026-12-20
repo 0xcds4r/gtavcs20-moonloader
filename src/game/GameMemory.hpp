@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <vector>
 
 namespace moonloader {
 
@@ -20,9 +21,15 @@ public:
     bool GetCharPointer(uint32_t handle, uintptr_t& out) const;
     bool GetPlayerPosition(float& x, float& y, float& z) const;
     bool SetPlayerPosition(float x, float y, float z) const;
+    void GetPeds(std::vector<uint32_t>& out, size_t limit) const;
+    void GetNearbyPeds(float x, float y, float z, float radius,
+                       std::vector<uint32_t>& out, size_t limit) const;
 
 private:
     uint8_t* ResolvePositionObject() const;
+    bool ReadEntityPosition(uintptr_t entity, float& x, float& y, float& z) const;
+    template <typename Callback>
+    void ForEachPed(Callback&& callback) const;
     using GetPlayerPedFn = void* (__fastcall*)();
     GetPlayerPedFn getPlayerPed_ = nullptr;
     uintptr_t base_ = 0;

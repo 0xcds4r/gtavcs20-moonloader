@@ -139,6 +139,54 @@ local function testGameplayEvents(check)
 end
 
 
+local function testEntityObjects(check)
+    local px, py, pz = getPlayerPos()
+    local handle = getPlayerChar()
+    local peds = game.getPeds()
+    local found = false
+    for _, h in ipairs(peds) do if h == handle then found = true; break end end
+    check("game.getPeds pool", type(peds) == "table" and #peds > 0 and found, #peds)
+    local nearby = px and game.getNearbyPeds(px, py, pz, 100.0, 16) or {}
+    local nearFound = false
+    for _, h in ipairs(nearby) do if h == handle then nearFound = true; break end end
+    check("game.getNearbyPeds", nearFound, #nearby)
+    local ped = player.getPed()
+    local posOk = false
+    if ped then
+        local x, y = ped:getPos()
+        local ex, ey = getPlayerPos()
+        posOk = x ~= nil and math.abs(x - ex) < 1.0 and math.abs(y - ey) < 1.0
+    end
+    check("Ped OOP", ped ~= nil and ped:getHandle() == handle and ped:exists() == true and
+        ped:isValid() == true and ped:getHealth() == getPlayerHealth() and posOk and
+        tostring(ped):find("Ped", 1, true) ~= nil,
+        tostring(ped and ped:getHandle()) .. "/" .. tostring(handle))
+    local wrapped = char.wrap(handle)
+    check("char.wrap", wrapped ~= nil and wrapped:getHandle() == handle and
+        char.wrap(nil) == nil and char.wrap(0) == nil)
+    local carHandle = px and car.create(270, px + 4.0, py + 4.0, pz, 0.0) or nil
+    if carHandle then
+        local veh = car.wrap(carHandle)
+        check("Vehicle OOP", veh ~= nil and veh:getHandle() == carHandle and
+            veh:exists() == true and veh:getModel() == 270 and veh:getMaxHealth() > 0 and
+            veh:isModel(270) == true and type(veh:isOnScreen()) == "boolean" and
+            tostring(veh):find("Vehicle", 1, true) ~= nil)
+        local tracked = game.getTrackedVehicles()
+        local inTracked = false
+        for _, h in ipairs(tracked) do if h == carHandle then inTracked = true; break end end
+        check("tracked vehicles", inTracked, #tracked)
+        local nearVehicles = game.getNearbyVehicles(px, py, pz, 50.0, 16)
+        local inNear = false
+        for _, h in ipairs(nearVehicles) do if h == carHandle then inNear = true; break end end
+        check("game.getNearbyVehicles", inNear, #nearVehicles)
+        veh:delete()
+    end
+    local fake = object.wrap(0xFFFF)
+    check("Object OOP", fake ~= nil and fake:getHandle() == 0xFFFF and
+        fake:exists() == false and object.wrap(0) == nil and
+        tostring(fake):find("Object", 1, true) ~= nil)
+end
+
 function main()
     local errors = 0
     local function check(name, cond, detail)
@@ -674,6 +722,7 @@ function main()
 
     testReloadAndDeps(scriptsPath, check)
     testGameplayEvents(check)
+    testEntityObjects(check)
 
     local th, tm = getTimeOfDay()
     local gth, gtm = game.getTimeOfDay()

@@ -158,6 +158,8 @@ Available globally and through the `game`, `player`, `char` and `car` tables.
 
 ### Pickups (`pickup`)
 
+Pools and OOP wrappers: `game.getPeds([limit])` → handles of all peds from the native pool, `game.getNearbyPeds(x, y, z, radius, [limit])` → nearest peds sorted by distance; `game.getTrackedPeds/getTrackedVehicles/getTrackedObjects`, `game.getNearbyVehicles/getNearbyObjects` (over tracked entities; `char.create`/`car.create`/`object.create` register automatically). Wrappers: `char.wrap(handle)` → `Ped` object (`:getPos/setPos`, `:getHealth/setHealth`, `:getArmour`, `:getHeading/setHeading`, `:getCar`, `:isDead/:isAlive`, `:exists/:isValid/:delete`, `:setFrozen`, weapons, `:getPointer`), `car.wrap(handle)` → `Vehicle` (`:getPos/setPos`, `:getHealth/setHealth`, `:getMaxHealth/setMaxHealth`, `:getHeading/setHeading`, `:getModel`, `:getSpeed`, `:getColours/setColours`, `:getDriver/:getPassenger`, conditions, `:delete`), `object.wrap(handle)` → `Object`; `player.getPed()` and `player.getVehicle()` return wrappers; all have `:getHandle()`.
+
 `pickup.create(model, pickupType, x, y, z, [timeout])` → handle or `nil, err`; `pickup.createMoney(x, y, z, cash)`; `pickup.createWithAmmo(model, pickupType, ammo, x, y, z, [timeout])` → handle or `nil, err`; `pickup.hasBeenCollected(h)`; `pickup.remove(h)`; `pickup.addBlip(h)` → blip handle or `nil`.
 
 ### Missions, audio and interiors

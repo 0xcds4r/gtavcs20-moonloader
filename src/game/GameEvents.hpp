@@ -46,6 +46,11 @@ public:
     void UntrackPed(uint32_t handle);
     void TrackVehicle(uint32_t handle);
     void UntrackVehicle(uint32_t handle);
+    void TrackObject(uint32_t handle);
+    void UntrackObject(uint32_t handle);
+    std::vector<uint32_t> TrackedPeds() const;
+    std::vector<uint32_t> TrackedVehicles() const;
+    std::vector<uint32_t> TrackedObjects() const;
 
 private:
     static bool __fastcall GenericLoadDetour();
@@ -68,9 +73,10 @@ private:
     bool playerWasShooting_ = false;
     uint64_t lastGameplayPoll_ = 0;
     std::deque<Event> pendingEvents_;
-    std::mutex trackedMutex_;
+    mutable std::mutex trackedMutex_;
     std::vector<uint32_t> trackedPeds_;
     std::vector<uint32_t> trackedVehicles_;
+    std::vector<uint32_t> trackedObjects_;
 };
 
 } // namespace moonloader

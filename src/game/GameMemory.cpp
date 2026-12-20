@@ -3,6 +3,9 @@
 #include "vcsmemory.h"
 #include "common.h"
 
+#include <algorithm>
+#include <utility>
+
 namespace moonloader {
 
 bool GameMemory::Resolve(uintptr_t base)
@@ -176,6 +179,83 @@ uint8_t* GameMemory::ResolvePositionObject() const
                                  common::PlayerMemoryOffsets::PositionX) + sizeof(float);
     if (!vcs_memory_readable(positionAddress, positionSize)) return nullptr;
     return obj;
+}
+
+bool GameMemory::ReadEntityPosition(uintptr_t entity, float& x, float& y, float& z) const
+{
+    if (!entity || !vcs_memory_readable(entity + common::PlayerMemoryOffsets::PedInVehicleFlag, 1)) return false;
+    uintptr_t obj = entity;
+    if (*reinterpret_cast<volatile uint8_t*>(entity + common::PlayerMemoryOffsets::PedInVehicleFlag) != 0) {
+        if (!vcs_memory_readable(entity + common::PlayerMemoryOffsets::PedVehiclePointer, sizeof(uintptr_t)))
+            return false;
+        obj = *reinterpret_cast<uintptr_t volatile*>(entity + common::PlayerMemoryOffsets::PedVehiclePointer);
+        if (!obj) return false;
+    }
+    uintptr_t position = obj + common::PlayerMemoryOffsets::PositionX;
+    size_t size = (common::PlayerMemoryOffsets::PositionZ - common::PlayerMemoryOffsets::PositionX) + sizeof(float);
+    if (!vcs_memory_readable(position, size)) return false;
+    x = *reinterpret_cast<volatile float*>(obj + common::PlayerMemoryOffsets::PositionX);
+    y = *reinterpret_cast<volatile float*>(obj + common::PlayerMemoryOffsets::PositionY);
+    z = *reinterpret_cast<volatile float*>(obj + common::PlayerMemoryOffsets::PositionZ);
+    return true;
+}
+
+template <typename Callback>
+void GameMemory::ForEachPed(Callback&& callback) const
+{
+    if (!poolManagerAddr_ || !vcs_memory_readable(poolManagerAddr_, sizeof(uintptr_t))) return;
+    uintptr_t manager = vcs_read_u64(poolManagerAddr_);
+    if (!manager || !vcs_memory_readable(manager, 16)) return;
+    uintptr_t poolBase = vcs_read_u64(manager + common::PlayerMemoryOffsets::PoolBaseOffset);
+    uintptr_t flags = vcs_read_u64(manager + common::PlayerMemoryOffsets::PoolFlagsOffset);
+    if (!poolBase || !flags) return;
+    const size_t count = static_cast<size_t>(common::PlayerMemoryOffsets::MaxPoolIndex) + 1;
+    if (!vcs_memory_readable(flags, count)) return;
+    const uint8_t* flagBytes = reinterpret_cast<const uint8_t*>(flags);
+    for (uint32_t index = 0; index < count; ++index) {
+        uint8_t type = flagBytes[index];
+        if (!type) continue;
+        uintptr_t ped = poolBase + static_cast<uintptr_t>(index) * common::PlayerMemoryOffsets::PoolEntityStride;
+        if (!vcs_memory_readable(ped + common::PlayerMemoryOffsets::PositionX, 0x10)) continue;
+        uint32_t handle = (index << 8) | type;
+        if (!callback(handle, ped)) break;
+    }
+}
+
+void GameMemory::GetPeds(std::vector<uint32_t>& out, size_t limit) const
+{
+    out.clear();
+    if (!limit) limit = 256;
+    ForEachPed([&](uint32_t handle, uintptr_t) {
+        out.push_back(handle);
+        return out.size() < limit;
+    });
+}
+
+void GameMemory::GetNearbyPeds(float x, float y, float z, float radius,
+                               std::vector<uint32_t>& out, size_t limit) const
+{
+    out.clear();
+    if (!limit) limit = 256;
+    if (radius < 0.0f) radius = 0.0f;
+    const float radiusSquared = radius * radius;
+    std::vector<std::pair<float, uint32_t>> found;
+    ForEachPed([&](uint32_t handle, uintptr_t ped) {
+        float px = 0.0f, py = 0.0f, pz = 0.0f;
+        if (!ReadEntityPosition(ped, px, py, pz)) return true;
+        float dx = px - x;
+        float dy = py - y;
+        float dz = pz - z;
+        float distance = dx * dx + dy * dy + dz * dz;
+        if (distance <= radiusSquared) found.emplace_back(distance, handle);
+        return true;
+    });
+    std::sort(found.begin(), found.end(),
+              [](const auto& a, const auto& b) { return a.first < b.first; });
+    for (const auto& entry : found) {
+        out.push_back(entry.second);
+        if (out.size() >= limit) break;
+    }
 }
 
 bool GameMemory::GetPlayerPosition(float& x, float& y, float& z) const
