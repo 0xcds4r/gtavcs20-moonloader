@@ -3,7 +3,11 @@ script_author("0xcds4r")
 script_version("1.0")
 
 local lifecycle = { load = 0, start = 0, save = 0, saveSlot = nil }
-local windowMessages = { count = 0, last = nil }
+local windowMessages = { count = 0, last = nil, globalCount = 0 }
+
+function onWindowMessage(msg, wparam, lparam)
+    windowMessages.globalCount = windowMessages.globalCount + 1
+end
 
 addEventHandler("onWindowMessage", function(msg, wparam, lparam)
     windowMessages.count = windowMessages.count + 1
@@ -45,8 +49,10 @@ function main()
         tostring(lifecycle.load) .. "/" .. tostring(lifecycle.start))
     check("lifecycle handlers", type(onSaveGame) == "function" and type(onStartNewGame) == "function")
     if windowMessages.count == 0 then wait(500) end
-    check("onWindowMessage event", windowMessages.count > 0 and type(windowMessages.last) == "number",
-        tostring(windowMessages.count) .. "/" .. tostring(windowMessages.last))
+    check("onWindowMessage event", windowMessages.count > 0 and windowMessages.globalCount > 0 and
+        type(windowMessages.last) == "number",
+        tostring(windowMessages.count) .. "/" .. tostring(windowMessages.globalCount) .. "/" ..
+        tostring(windowMessages.last))
     check("game state", game.getState() == game.state.PLAYING_GAME and game.isGameLoaded() and
         not game.isMenuActive(), tostring(game.getState()))
     check("game load status", type(game.getLoadStatus) == "function" and
