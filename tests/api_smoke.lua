@@ -341,6 +341,19 @@ function main()
         tostring(imguiDrawErr))
     check("imgui API outside draw rejected", outOfFrameOk == false and type(outOfFrameErr) == "string",
         tostring(outOfFrameOk))
+    local clearCalls = 0
+    imgui.clear_draw()
+    imgui.on_draw(function() clearCalls = clearCalls + 1 end)
+    wait(150)
+    local clearGrew = clearCalls > 0
+    imgui.clear_draw()
+    local clearFrozen = clearCalls
+    wait(150)
+    local clearStayed = clearCalls == clearFrozen
+    imgui.on_draw(function() end)
+    wait(80)
+    check("imgui clear_draw/re-register", clearGrew and clearStayed,
+        tostring(clearCalls) .. "/" .. tostring(clearFrozen))
     check("lua_thread coroutine", threadRuns == 2, threadRuns)
     wait(60)
     local deadThreadOk = th:status() == "dead"

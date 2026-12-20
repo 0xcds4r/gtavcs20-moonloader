@@ -285,3 +285,5 @@ end
 - Added object.isInWater/isAlive (is_object_in_water/is_object_still_alive conditions). Object smoke test checks bindings (104 checks, errors=0).
 
 - Added more SCM conditions: char.isInWater, char.isDrowning, char.isOnFire, char.isDucking; car.isInAir. Smoke test checks boolean types (104 checks, errors=0).
+
+- Smoke test covers imgui.clear_draw/re-register: callback runs, clear_draw stops calls, re-register succeeds (105 checks, errors=0).
