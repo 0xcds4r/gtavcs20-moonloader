@@ -461,8 +461,12 @@ function main()
     local zoneName = pzx and game.getZoneName(pzx, pzy, pzz) or nil
     local zoneGlobal = pzx and getZoneName(pzx, pzy, pzz) or nil
     local playerZone = getPlayerZone()
+    local zoneInvokeOk, zoneInvokeName = nil, nil
+    if pzx then zoneInvokeOk, zoneInvokeName = scm.invokeSafe("get_name_of_zone", pzx, pzy, pzz) end
     check("game.getZoneName", type(zoneName) == "string" and #zoneName > 0 and zoneGlobal == zoneName and
         playerZone == zoneName and player.getZone() == zoneName, tostring(zoneName))
+    check("scm string output", zoneInvokeOk == true and type(zoneInvokeName) == "string" and
+        zoneInvokeName == zoneName, tostring(zoneInvokeName))
 
     local workDir = getWorkingDirectory()
     local gameDir = getGameDirectory()

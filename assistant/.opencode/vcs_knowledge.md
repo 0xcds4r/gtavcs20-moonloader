@@ -287,3 +287,5 @@ end
 - Added more SCM conditions: char.isInWater, char.isDrowning, char.isOnFire, char.isDucking; car.isInAir. Smoke test checks boolean types (104 checks, errors=0).
 
 - Smoke test covers imgui.clear_draw/re-register: callback runs, clear_draw stops calls, re-register succeeds (105 checks, errors=0).
+
+- Smoke test verifies raw scm.invokeSafe("get_name_of_zone",...) returns Lua string "HAITI" matching game.getZoneName, covering PushOutputValue string output path (106 checks, errors=0).
