@@ -59,35 +59,21 @@ void Logger::Error(const std::string& message)
 
 void Logger::ScriptPrint(const std::string& scriptName, const std::string& message)
 {
-    std::string line = "[" + Timestamp() + "] [" + scriptName + "] " + message + "\r\n";
-    LockGuard lock(lock_);
-    if (path_.empty()) return;
-    HANDLE h = CreateFileA(path_.c_str(), FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE,
-                           nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (h == INVALID_HANDLE_VALUE) return;
-    SetFilePointer(h, 0, nullptr, FILE_END);
-    DWORD written = 0;
-    WriteFile(h, line.data(), static_cast<DWORD>(line.size()), &written, nullptr);
-    CloseHandle(h);
+    AppendLocked("[" + Timestamp() + "] [" + scriptName + "] " + message + "\r\n");
 }
 
 void Logger::Raw(const std::string& line)
 {
-    LockGuard lock(lock_);
-    if (path_.empty()) return;
-    std::string data = line + "\r\n";
-    HANDLE h = CreateFileA(path_.c_str(), FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE,
-                           nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (h == INVALID_HANDLE_VALUE) return;
-    SetFilePointer(h, 0, nullptr, FILE_END);
-    DWORD written = 0;
-    WriteFile(h, data.data(), static_cast<DWORD>(data.size()), &written, nullptr);
-    CloseHandle(h);
+    AppendLocked(line + "\r\n");
 }
 
 void Logger::Write(const std::string& level, const std::string& message)
 {
-    std::string line = "[" + Timestamp() + "] [" + level + "] " + message + "\r\n";
+    AppendLocked("[" + Timestamp() + "] [" + level + "] " + message + "\r\n");
+}
+
+void Logger::AppendLocked(const std::string& line)
+{
     LockGuard lock(lock_);
     if (path_.empty()) return;
     HANDLE h = CreateFileA(path_.c_str(), FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE,

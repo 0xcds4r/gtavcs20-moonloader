@@ -1257,6 +1257,7 @@ void CodeEditor::HandleMouse(bool hovered, const ImVec2& /*textOrigin*/, float t
                              float lineHeight, float charWidth, float gutterWidth)
 {
     (void)gutterWidth;
+    (void)charWidth;
     ImGuiIO& io = ImGui::GetIO();
     ImVec2 mouse = io.MousePos;
     auto positionFromMouse = [&]() {

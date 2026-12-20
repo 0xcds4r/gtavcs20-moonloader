@@ -886,15 +886,28 @@ void Console::RenderWindow()
 
         struct HintLine { const char* key; const char* desc; };
         std::vector<HintLine> hints;
+        hints.reserve(6);
+        auto addHint = [&hints](const char* key, const char* desc) {
+            hints.push_back(HintLine{key, desc});
+        };
         if (activeTab_ == 0) {
-            hints = { {"Tab", "complete"}, {"Up/Dn", "history"}, {"F1", "close"} };
+            addHint("Tab", "complete");
+            addHint("Up/Dn", "history");
+            addHint("F1", "close");
         } else if (activeTab_ == 1) {
-            hints = { {"Dbl click", "edit"}, {"F1", "close"} };
+            addHint("Dbl click", "edit");
+            addHint("F1", "close");
         } else if (activeTab_ == 2) {
-            hints = { {"Tab", "indent"}, {"Ctrl+S", "save"}, {"Ctrl+Enter", "save & reload"},
-                      {"Ctrl+F", "find"}, {"Ctrl+H", "replace"}, {"Ctrl+G", "goto line"} };
+            addHint("Tab", "indent");
+            addHint("Ctrl+S", "save");
+            addHint("Ctrl+Enter", "save & reload");
+            addHint("Ctrl+F", "find");
+            addHint("Ctrl+H", "replace");
+            addHint("Ctrl+G", "goto line");
         } else {
-            hints = { {"HTTP", "127.0.0.1"}, {"Loopback", "only"}, {"F1", "close"} };
+            addHint("HTTP", "127.0.0.1");
+            addHint("Loopback", "only");
+            addHint("F1", "close");
         }
         float rowH = 20.0f;
         float hintHeight = hints.size() * rowH + 2.0f;

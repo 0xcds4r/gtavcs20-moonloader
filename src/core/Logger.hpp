@@ -22,6 +22,7 @@ public:
 
 private:
     void Write(const std::string& level, const std::string& message);
+    void AppendLocked(const std::string& line);
     static std::string Timestamp();
 
     std::string path_;
