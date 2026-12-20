@@ -327,3 +327,5 @@ end
 - pickup.create and pickup.createWithAmmo now validate model via EnsureModelLoaded (optional timeout arg) and return nil+error on failure; smoke test fills model 0 (116 checks, errors=0).
 
 - Added isPlayerInCar(car) / player.isInCar(car) (is_char_in_car condition with player handle). Smoke test checks bool equality (117 checks, errors=0).
+
+- Smoke test verifies car.isModel(handle, 270)==true and car.isModel(handle, 271)==false on spawned car (118 checks, errors=0).

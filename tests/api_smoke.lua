@@ -682,6 +682,8 @@ function main()
         check("car.create", carHandle ~= nil, carErr)
         if carHandle then
             check("car.create exists/model", car.exists(carHandle) and car.getModel(carHandle) == 270)
+            check("car.isModel", car.isModel(carHandle, 270) == true and
+                car.isModel(carHandle, 271) == false)
             local h = car.getHeading(carHandle)
             check("car.create heading", type(h) == "number", h)
             local maxHealth = car.getMaxHealth(carHandle)
