@@ -350,7 +350,7 @@ print("lpeg:", lpeg.match(lpeg.P("48 8B") * lpeg.P(1)^0, "48 8B 05"))
 | `doesDirectoryExist(path)` → `bool` | Check whether a directory exists |
 | `game.getZoneName(x, y, z)` / `getZoneName(x, y, z)` / `getPlayerZone()` / `player.getZone()` → `string` / `nil` | Zone name for coordinates or the player's current position (SCM `get_name_of_zone`) |
 | `getPluginDirectory()` → `string` | Plugin directory (`plugins/`) |
-| `getMoonloaderVersion()` → `string` | MoonLoader version string (e.g. `1.7.1`) |
+| `getMoonloaderVersion()` → `string` | MoonLoader version string (e.g. `1.7.2`) |
 | `getWorkingDirectory([simple])` → `string` | Game directory with a trailing `\`; with `simple = true`, only the game folder name |
 | `getGameDirectory()` / `getScriptsDirectory()` / `getConfigDirectory()` → `string` | Absolute paths of the game, scripts and config directories |
 | `getMousePos()` / `getCursorPos()` → `x, y` | Cursor position in game window client coordinates (`nil` if unavailable) |

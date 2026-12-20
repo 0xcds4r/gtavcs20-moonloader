@@ -377,7 +377,7 @@ print("lpeg:", lpeg.match(lpeg.P("48 8B") * lpeg.P(1)^0, "48 8B 05"))
 | `doesDirectoryExist(path)` → `bool` | Проверить существование каталога |
 | `game.getZoneName(x, y, z)` / `getZoneName(x, y, z)` / `getPlayerZone()` / `player.getZone()` → `string` / `nil` | Название района по координатам или текущей позиции игрока (SCM `get_name_of_zone`) |
 | `getPluginDirectory()` → `string` | Каталог плагина (`plugins/`) |
-| `getMoonloaderVersion()` → `string` | Версия MoonLoader (например, `1.7.1`) |
+| `getMoonloaderVersion()` → `string` | Версия MoonLoader (например, `1.7.2`) |
 | `getWorkingDirectory([simple])` → `string` | Каталог игры с завершающим `\`; при `simple = true` — только имя папки игры |
 | `getGameDirectory()` / `getScriptsDirectory()` / `getConfigDirectory()` → `string` | Абсолютные пути каталогов игры, скриптов и конфигов |
 | `getMousePos()` / `getCursorPos()` → `x, y` | Позиция курсора в клиентских координатах окна игры (`nil`, если курсор недоступен) |
