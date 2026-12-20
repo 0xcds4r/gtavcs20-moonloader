@@ -555,6 +555,10 @@ function main()
             check("car.create exists/model", car.exists(carHandle) and car.getModel(carHandle) == 270)
             local h = car.getHeading(carHandle)
             check("car.create heading", type(h) == "number", h)
+            local maxHealth = car.getMaxHealth(carHandle)
+            local setMaxOk = type(maxHealth) == "number" and maxHealth > 0 and
+                car.setMaxHealth(carHandle, maxHealth) == true
+            check("car max health", setMaxOk, tostring(maxHealth))
             check("car.create cleanup", car.delete(carHandle))
         end
         local charHandle, charErr = char.create(14, px4 + 3.0, py4 + 3.0, pz4, 4, 180.0)

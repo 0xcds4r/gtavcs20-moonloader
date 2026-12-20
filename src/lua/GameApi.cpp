@@ -1848,6 +1848,23 @@ int LuaGetCarModel(lua_State* state)
     return 1;
 }
 
+int LuaGetCarMaxHealth(lua_State* state)
+{
+    uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    int32_t value = 0;
+    if (!CallGetInt("get_car_max_health", handle, value)) { lua_pushnil(state); return 1; }
+    lua_pushinteger(state, value);
+    return 1;
+}
+
+int LuaSetCarMaxHealth(lua_State* state)
+{
+    uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    int32_t value = static_cast<int32_t>(luaL_checknumber(state, 2));
+    lua_pushboolean(state, CallSetInt("set_car_max_health", handle, value) ? 1 : 0);
+    return 1;
+}
+
 int LuaGetCarSpeed(lua_State* state)
 {
     uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1));
@@ -2080,6 +2097,8 @@ void GameApi::Bind(lua_State* state, LuaScript& script)
     RegisterField(state, carTable, "getHeading", &LuaGetCarHeading, engine);
     RegisterField(state, carTable, "setHeading", &LuaSetCarHeading, engine);
     RegisterField(state, carTable, "getSpeed", &LuaGetCarSpeed, engine);
+    RegisterField(state, carTable, "getMaxHealth", &LuaGetCarMaxHealth, engine);
+    RegisterField(state, carTable, "setMaxHealth", &LuaSetCarMaxHealth, engine);
     RegisterField(state, playerTable, "getPos", &LuaGetPlayerPos, engine);
     RegisterField(state, playerTable, "getCoordinates", &LuaGetPlayerPos, engine);
     RegisterField(state, playerTable, "setPos", &LuaSetPlayerPos, engine);
