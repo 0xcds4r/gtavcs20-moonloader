@@ -7,6 +7,7 @@
 #include "ui/ImGuiLayer.hpp"
 #include "core/FileSystem.hpp"
 #include "core/SafePatch.hpp"
+#include "scm/ScmBridge.hpp"
 
 extern "C" {
 #include "lua.h"
@@ -56,6 +57,7 @@ bool ScriptEngine::Initialize(uintptr_t gameBase)
     gameBase_ = gameBase;
     events_ = std::make_unique<GameEvents>(game_);
     events_->Initialize(gameBase);
+    events_->SetQuitCallback([this]() { DispatchQuitGame(); });
     if (imgui_) {
         imgui_->SetWindowMessageCallback([this](UINT message, WPARAM wParam, LPARAM lParam) {
             OnWindowMessage(message, wParam, lParam);
@@ -381,12 +383,18 @@ void ScriptEngine::ReloadAll()
 void ScriptEngine::DispatchQuitGame()
 {
     if (!started_ || quitDispatched_.load(std::memory_order_acquire)) return;
+    ScmBridge::AbortPendingOnQuit();
     int attempts = 0;
-    while (attempts < 20 && !TryLockLua()) { Sleep(1); ++attempts; }
-    if (attempts >= 20) return;
+    while (attempts < 1000 && !TryLockLua()) { Sleep(1); ++attempts; }
+    if (attempts >= 1000) {
+        logger_.Warning("onQuitGame: Lua lock busy, event was not delivered");
+        return;
+    }
     if (!quitDispatched_.exchange(true, std::memory_order_acq_rel)) {
         quitRequested_.store(false, std::memory_order_release);
+        logger_.Info("Dispatching onQuitGame");
         BroadcastEvent("onQuitGame", nullptr, 0);
+        stopWorker_.store(true, std::memory_order_release);
     }
     UnlockLua();
 }

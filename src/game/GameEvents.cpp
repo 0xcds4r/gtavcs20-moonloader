@@ -17,6 +17,48 @@ namespace {
 using GenericLoadFn = bool (__fastcall*)();
 using SaveSlotFn = uint8_t (__fastcall*)(void* result, int slot);
 using GenericSaveFn = bool (__fastcall*)(int handle);
+using ExitProcessFn = void (WINAPI*)(UINT);
+using PostQuitMessageFn = void (WINAPI*)(int);
+using TerminateProcessFn = BOOL (WINAPI*)(HANDLE, UINT);
+
+uintptr_t* FindIatSlot(uintptr_t base, const char* moduleName, const char* functionName)
+{
+    auto* dos = reinterpret_cast<IMAGE_DOS_HEADER*>(base);
+    if (!dos || dos->e_magic != IMAGE_DOS_SIGNATURE) return nullptr;
+    auto* nt = reinterpret_cast<IMAGE_NT_HEADERS64*>(base + static_cast<uintptr_t>(dos->e_lfanew));
+    if (!nt || nt->Signature != IMAGE_NT_SIGNATURE) return nullptr;
+    IMAGE_DATA_DIRECTORY* imp = &nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+    if (!imp->VirtualAddress || !imp->Size) return nullptr;
+    auto* desc = reinterpret_cast<IMAGE_IMPORT_DESCRIPTOR*>(base + imp->VirtualAddress);
+    for (; desc->Name; ++desc) {
+        const char* dll = reinterpret_cast<const char*>(base + desc->Name);
+        if (!dll || _stricmp(dll, moduleName) != 0) continue;
+        auto* orig = reinterpret_cast<IMAGE_THUNK_DATA64*>(base + desc->OriginalFirstThunk);
+        auto* iat = reinterpret_cast<IMAGE_THUNK_DATA64*>(base + desc->FirstThunk);
+        if (!orig || !iat) continue;
+        for (; orig->u1.AddressOfData; ++orig, ++iat) {
+            if (IMAGE_SNAP_BY_ORDINAL64(orig->u1.Ordinal)) continue;
+            auto* ibn = reinterpret_cast<IMAGE_IMPORT_BY_NAME*>(base + orig->u1.AddressOfData);
+            if (!ibn) continue;
+            if (std::strcmp(reinterpret_cast<const char*>(ibn->Name), functionName) == 0)
+                return reinterpret_cast<uintptr_t*>(&iat->u1.Function);
+        }
+    }
+    return nullptr;
+}
+
+bool PatchIatSlot(uintptr_t* slot, void* replacement, void** original)
+{
+    if (!slot) return false;
+    DWORD oldProtect = 0;
+    if (!VirtualProtect(slot, sizeof(void*), PAGE_EXECUTE_READWRITE, &oldProtect)) return false;
+    if (original) *original = reinterpret_cast<void*>(*slot);
+    *slot = reinterpret_cast<uintptr_t>(replacement);
+    DWORD ignored = 0;
+    VirtualProtect(slot, sizeof(void*), oldProtect, &ignored);
+    FlushInstructionCache(GetCurrentProcess(), slot, sizeof(void*));
+    return true;
+}
 
 GameEvents* g_activeEvents = nullptr;
 thread_local int g_currentSaveSlot = -1;
@@ -147,6 +189,16 @@ bool GameEvents::Initialize(uintptr_t base)
         bool ok2 = s2 == MH_OK && MH_EnableHook(saveSlot) == MH_OK;
         bool ok3 = s3 == MH_OK && MH_EnableHook(genericSave) == MH_OK;
         hooksInstalled_ = ok1 && ok2 && ok3;
+
+        exitProcessSlot_ = FindIatSlot(base_, "KERNEL32.dll", "ExitProcess");
+        PatchIatSlot(exitProcessSlot_, reinterpret_cast<void*>(&GameEvents::ExitProcessDetour),
+                     &originalExitProcess_);
+        terminateProcessSlot_ = FindIatSlot(base_, "KERNEL32.dll", "TerminateProcess");
+        PatchIatSlot(terminateProcessSlot_, reinterpret_cast<void*>(&GameEvents::TerminateProcessDetour),
+                     &originalTerminateProcess_);
+        postQuitMessageSlot_ = FindIatSlot(base_, "USER32.dll", "PostQuitMessage");
+        PatchIatSlot(postQuitMessageSlot_, reinterpret_cast<void*>(&GameEvents::PostQuitMessageDetour),
+                     &originalPostQuitMessage_);
     }
     return hooksInstalled_;
 }
@@ -167,7 +219,17 @@ void GameEvents::Shutdown()
     }
     originalGenericLoad_ = nullptr;
     originalSaveSlot_ = nullptr;
+    if (exitProcessSlot_) PatchIatSlot(exitProcessSlot_, originalExitProcess_, nullptr);
+    if (terminateProcessSlot_) PatchIatSlot(terminateProcessSlot_, originalTerminateProcess_, nullptr);
+    if (postQuitMessageSlot_) PatchIatSlot(postQuitMessageSlot_, originalPostQuitMessage_, nullptr);
+    exitProcessSlot_ = nullptr;
+    terminateProcessSlot_ = nullptr;
+    postQuitMessageSlot_ = nullptr;
     originalGenericSave_ = nullptr;
+    originalExitProcess_ = nullptr;
+    originalPostQuitMessage_ = nullptr;
+    originalTerminateProcess_ = nullptr;
+    quitCallback_ = nullptr;
     if (g_activeEvents == this) g_activeEvents = nullptr;
 }
 
@@ -287,6 +349,39 @@ void GameEvents::PollGameplay()
             UntrackVehicle(handle);
         }
     }
+}
+
+void WINAPI GameEvents::ExitProcessDetour(UINT code)
+{
+    if (g_activeEvents && g_activeEvents->quitCallback_) {
+        auto callback = g_activeEvents->quitCallback_;
+        callback();
+    }
+    auto original = reinterpret_cast<ExitProcessFn>(g_activeEvents ? g_activeEvents->originalExitProcess_ : nullptr);
+    if (original) original(code);
+    ExitProcess(code);
+}
+
+BOOL WINAPI GameEvents::TerminateProcessDetour(HANDLE process, UINT code)
+{
+    if (g_activeEvents && g_activeEvents->quitCallback_) {
+        auto callback = g_activeEvents->quitCallback_;
+        callback();
+    }
+    auto original = reinterpret_cast<TerminateProcessFn>(g_activeEvents ? g_activeEvents->originalTerminateProcess_ : nullptr);
+    if (original) return original(process, code);
+    return FALSE;
+}
+
+void WINAPI GameEvents::PostQuitMessageDetour(int code)
+{
+    if (g_activeEvents && g_activeEvents->quitCallback_) {
+        auto callback = g_activeEvents->quitCallback_;
+        callback();
+    }
+    auto original = reinterpret_cast<PostQuitMessageFn>(g_activeEvents ? g_activeEvents->originalPostQuitMessage_ : nullptr);
+    if (original) original(code);
+    else PostQuitMessage(code);
 }
 
 GameEvents::Event GameEvents::Poll()

@@ -27,6 +27,6 @@ Expected output: `API_TEST_DONE errors=0` and `WINDOWS_SMOKE_DONE`.
 
 ## Runtime caveats
 
-- Verified in-game: `onLoadGame`, `onStartNewGame`, `onSaveGame(7)`, `onQuitGame` (graceful taskkill), `onWindowMessage`, `onScriptLoad`, `onExitScript`, `onScriptTerminate`, `onScriptReload`, `onPedKilled`, `onVehicleDestroyed`, `onMissionPassed`.
-- Not yet reproduced in an automated run: `onWeaponFired` (needs actual weapon fire) and `onPlayerWasted` / `onPlayerRespawn` (needs real player death; scripted `setHealth(0)` did not kill the test player in the saved session). Manual verification: run a script that prints in these handlers and fire a weapon / die in game.
+- Verified in-game: `onLoadGame`, `onStartNewGame`, `onSaveGame` (manual menu save, 0-based slot 6 / 7th menu slot), `onQuitGame` (both menu quit and graceful taskkill), `onWindowMessage`, `onScriptLoad`, `onExitScript`, `onScriptTerminate`, `onScriptReload`, `onPedKilled`, `onVehicleDestroyed`, `onMissionPassed`.
+- Manually verified with `tests/manual_events.lua`: `onWeaponFired` (weapon 22 ammo decrements) and `onPlayerWasted` / `onPlayerRespawn` (real player death and respawn).
 - Local `make` / `make install` was used only to compile and run the in-game tests; no release build, tag or push was done for the local feature commits.

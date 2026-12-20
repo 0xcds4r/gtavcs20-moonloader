@@ -1,8 +1,11 @@
 #pragma once
 
+#include <windows.h>
+
 #include <atomic>
 #include <cstdint>
 #include <deque>
+#include <functional>
 #include <mutex>
 #include <vector>
 
@@ -42,6 +45,7 @@ public:
     Event Poll();
     void NotifyLoadQueued() { loadQueued_.store(true, std::memory_order_release); }
     void NotifyLoadFailed() { loadQueued_.store(false, std::memory_order_release); }
+    void SetQuitCallback(std::function<void()> callback) { quitCallback_ = std::move(callback); }
     void TrackPed(uint32_t handle);
     void UntrackPed(uint32_t handle);
     void TrackVehicle(uint32_t handle);
@@ -56,6 +60,9 @@ private:
     static bool __fastcall GenericLoadDetour();
     static uint8_t __fastcall SaveSlotDetour(void* result, int slot);
     static bool __fastcall GenericSaveDetour(int handle);
+    static void WINAPI ExitProcessDetour(UINT code);
+    static void WINAPI PostQuitMessageDetour(int code);
+    static BOOL WINAPI TerminateProcessDetour(HANDLE process, UINT code);
     void PollGameplay();
 
     GameMemory& game_;
@@ -63,6 +70,13 @@ private:
     void* originalGenericLoad_ = nullptr;
     void* originalSaveSlot_ = nullptr;
     void* originalGenericSave_ = nullptr;
+    void* originalExitProcess_ = nullptr;
+    void* originalPostQuitMessage_ = nullptr;
+    void* originalTerminateProcess_ = nullptr;
+    uintptr_t* exitProcessSlot_ = nullptr;
+    uintptr_t* postQuitMessageSlot_ = nullptr;
+    uintptr_t* terminateProcessSlot_ = nullptr;
+    std::function<void()> quitCallback_;
     bool hooksInstalled_ = false;
     bool previousLoaded_ = false;
     std::atomic<int> pendingLoad_{0};

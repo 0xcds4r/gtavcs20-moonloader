@@ -94,6 +94,7 @@ void CleanupOrphanOutputs()
 
 VCS_ProcessOneCommandFn g_originalProcessCmd = nullptr;
 std::atomic<uint32_t> g_pendingMissionPassed{0};
+std::atomic<bool> g_abortPending{false};
 uint32_t g_slotDoneOffset[VCS_SCRIPT_CALL_SLOTS] = {};
 volatile LONG g_slotFault[VCS_SCRIPT_CALL_SLOTS] = {};
 volatile LONG g_slotFaultCode[VCS_SCRIPT_CALL_SLOTS] = {};
@@ -576,6 +577,11 @@ uint32_t ScmBridge::ConsumeMissionPassed()
     return g_pendingMissionPassed.exchange(0, std::memory_order_acq_rel);
 }
 
+void ScmBridge::AbortPendingOnQuit()
+{
+    g_abortPending.store(true, std::memory_order_release);
+}
+
 uint32_t ScmBridge::ScriptSpaceSize()
 {
     return vcs_script_space_size();
@@ -1028,6 +1034,10 @@ int ScmBridge::LuaDispatch(lua_State* state)
 
     const ULONGLONG start = GetTickCount64();
     while (InterlockedCompareExchange(&slot->busy, 0, 0) != 0) {
+        if (g_abortPending.load(std::memory_order_acquire)) {
+            StoreOrphanOutput(slot, std::move(outputValues));
+            return luaL_error(state, "%s: aborted during game quit", info->name);
+        }
         if (GetTickCount64() - start > 5000) {
             // Keep the output buffer alive until the game finishes the queued command.
             StoreOrphanOutput(slot, std::move(outputValues));
@@ -1229,6 +1239,10 @@ bool ScmBridge::Invoke(const char* name, const std::vector<ScmInput>& inputs,
     }
     const ULONGLONG start = GetTickCount64();
     while (InterlockedCompareExchange(&slot->busy, 0, 0) != 0) {
+        if (g_abortPending.load(std::memory_order_acquire)) {
+            StoreOrphanOutput(slot, std::move(outputValues));
+            return fail(std::string(name) + ": aborted during game quit");
+        }
         if (GetTickCount64() - start > timeoutMs) {
             StoreOrphanOutput(slot, std::move(outputValues));
             return fail(std::string(name) + ": SCM command timed out");
@@ -1317,6 +1331,7 @@ bool ScmBridge::InvokeCameraFixed(float x, float y, float z,
     }
     const ULONGLONG start = GetTickCount64();
     while (InterlockedCompareExchange(&slot->busy, 0, 0) != 0) {
+        if (g_abortPending.load(std::memory_order_acquire)) return fail("camera command aborted during game quit");
         if (GetTickCount64() - start > 1000) return fail("camera command timed out");
         Sleep(1);
     }
