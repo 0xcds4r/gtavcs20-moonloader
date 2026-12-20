@@ -43,7 +43,7 @@ function main()
     check("game load status", type(game.getLoadStatus) == "function" and
         game.getLoadStatus() == "scheduled" and type(game.cancelLoadSave) == "function",
         tostring(game.getLoadStatus()))
-    check("game loadSave validation", game.loadSave(-1) == false and game.loadSave(32) == false)
+    check("game loadSave validation", game.loadSave(-1) == false and game.loadSave(8) == false and game.loadSave(32) == false)
     check("input table", type(input) == "table" and type(input.keyState) == "function" and
         type(input.mouseButtonState) == "function")
     check("isKeyReleased global", type(isKeyReleased) == "function" and type(isKeyUp) == "function")

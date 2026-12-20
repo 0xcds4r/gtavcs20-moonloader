@@ -7,8 +7,8 @@ namespace moonloader {
 
 class GameMemory;
 
-// Main-thread game actions (currently asynchronous save loading). Requests are
-// queued from any thread and executed from the game/render frame callback.
+// Main-thread game actions (asynchronous save loading and saving). Requests are
+// queued from any thread and executed from game-logic-thread idle hooks.
 class GameActions {
 public:
     enum class LoadStatus : int {

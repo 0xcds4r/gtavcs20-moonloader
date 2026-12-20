@@ -98,7 +98,7 @@ void __fastcall GameActions::GameIdleDetour(void* param)
 
 bool GameActions::RequestLoadSave(int slot)
 {
-    if (!base_ || slot < 0 || slot > 31) return false;
+    if (!base_ || slot < 0 || slot > 7) return false;
     int expected = -1;
     if (!pendingSlot_.compare_exchange_strong(expected, slot, std::memory_order_acq_rel))
         return false;
