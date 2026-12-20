@@ -2208,7 +2208,7 @@ void GameApi::Bind(lua_State* state, LuaScript& script)
     RegisterField(state, gameTable, "releaseModel", &LuaMarkModelAsNoLongerNeeded, engine);
     RegisterField(state, gameTable, "playSoundAt", &LuaPlaySoundAt, engine);
     RegisterField(state, gameTable, "isPointOnScreen", &LuaIsPointOnScreen, engine);
-    RegisterField(state, gameTable, "getZoneName", &LuaGameGetZoneName, engine);
+    bind("getZoneName", &LuaGameGetZoneName, -1);
 
     lua_newtable(state);
     int gameStateTable = lua_gettop(state);

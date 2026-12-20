@@ -362,7 +362,7 @@ print("lpeg:", lpeg.match(lpeg.P("48 8B") * lpeg.P(1)^0, "48 8B 05"))
 | `getScreenResolution()` → `w, h` | Размер клиентской области окна игры (также `input.getScreenResolution`) |
 | `doesFileExist(path)` → `bool` | Проверить существование файла (директории возвращают `false`) |
 | `doesDirectoryExist(path)` → `bool` | Проверить существование каталога |
-| `game.getZoneName(x, y, z)` → `string` / `nil` | Название района по координатам (SCM `get_name_of_zone`) |
+| `game.getZoneName(x, y, z)` / `getZoneName(x, y, z)` → `string` / `nil` | Название района по координатам (SCM `get_name_of_zone`) |
 | `getPluginDirectory()` → `string` | Каталог плагина (`plugins/`) |
 | `getMoonloaderVersion()` → `string` | Версия MoonLoader (например, `1.6.19`) |
 | `getWorkingDirectory([simple])` → `string` | Каталог игры с завершающим `\`; при `simple = true` — только имя папки игры |

@@ -269,3 +269,5 @@ end
 - Added player.isWantedLevelGreater(n) and global isPlayerWantedLevelGreater(n) (SCM is_wanted_level_greater condition). Smoke test 99 checks, errors=0.
 
 - getTimeOfDay is now available both as global and on game table (previously only game.*, while setTimeOfDay was already global). Smoke test verifies both (100 checks, errors=0).
+
+- getZoneName exposed globally as well as game.getZoneName; smoke test confirms both match (100 checks, errors=0).

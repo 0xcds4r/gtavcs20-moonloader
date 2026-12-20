@@ -434,7 +434,9 @@ function main()
 
     local pzx, pzy, pzz = getPlayerPos()
     local zoneName = pzx and game.getZoneName(pzx, pzy, pzz) or nil
-    check("game.getZoneName", type(zoneName) == "string" and #zoneName > 0, tostring(zoneName))
+    local zoneGlobal = pzx and getZoneName(pzx, pzy, pzz) or nil
+    check("game.getZoneName", type(zoneName) == "string" and #zoneName > 0 and zoneGlobal == zoneName,
+        tostring(zoneName))
 
     local workDir = getWorkingDirectory()
     local gameDir = getGameDirectory()
