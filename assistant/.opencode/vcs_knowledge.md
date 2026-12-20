@@ -261,3 +261,5 @@ end
 - Added tests/ai_bridge_smoke.sh: launches game with MOONLOADER_AI_AUTOSTART=1, verifies /api/status (before/after save load), /api/lua, /api/console/exec, /api/scm/search, scripts write/read/delete, /api/screenshot PNG and /api/log; kills own timeout/wine pid on exit. Run passes (AI_BRIDGE_SMOKE_DONE).
 
 - ScriptEngine::UnloadScript/ReloadScript/ReloadAll now defer (RequestUnload/RequestReload) when called while currentScript_ is executing, e.g. via console.exec from Lua; prevents destroying the currently executing Lua state. Non-worker API/console calls keep immediate behavior. Smoke test covers console.exec("unload zz_victim2") deferred unload (96 checks, errors=0); AI bridge smoke passes.
+
+- Smoke test now verifies onScriptLoad and onExitScript delivery via marker files written by a dynamically loaded victim script (97 checks, errors=0).

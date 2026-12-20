@@ -361,9 +361,19 @@ function main()
         me:isValid() == true)
 
     local victimFile = scriptsPath .. "zz_victim.lua"
+    local victimLoadMarker = scriptsPath .. "zz_victim_load.tmp"
+    local victimExitMarker = scriptsPath .. "zz_victim_exit.tmp"
+    os.remove(victimLoadMarker)
+    os.remove(victimExitMarker)
     local vfh = io.open(victimFile, "wb")
     if vfh then
-        vfh:write("function main()\n  while true do wait(100) end\nend\n")
+        vfh:write("local function mark(name)\n" ..
+            "  local f = io.open(getScriptsDirectory() .. \"\\\\\" .. name, \"wb\")\n" ..
+            "  if f then f:write(\"1\"); f:close() end\n" ..
+            "end\n" ..
+            "function onScriptLoad(s) mark(\"zz_victim_load.tmp\") end\n" ..
+            "function onExitScript() mark(\"zz_victim_exit.tmp\") end\n" ..
+            "function main()\n  while true do wait(100) end\nend\n")
         vfh:close()
     end
     local terminated = nil
@@ -374,8 +384,10 @@ function main()
     local victim = script.load("zz_victim.lua")
     check("script.load", victim ~= nil and victim.name == "zz_victim" and
         victim.filename == "zz_victim.lua" and victim:isValid() == true)
+    local victimLoadedOk = false
     if victim then
         wait(120)
+        victimLoadedOk = doesFileExist(victimLoadMarker)
         victim:pause()
         check("script.pause", victim.status == "paused", tostring(victim.status))
         victim:resume()
@@ -385,9 +397,13 @@ function main()
         check("script.unload/onScriptTerminate", victim:isValid() == false and terminated ~= nil and
             terminated[1] == victim.id and terminated[2] == false,
             tostring(terminated and terminated[1]) .. "/" .. tostring(victim.id) .. "/" .. tostring(terminated and terminated[2]))
+        check("onScriptLoad/onExitScript events", victimLoadedOk and doesFileExist(victimExitMarker),
+            tostring(victimLoadedOk) .. "/" .. tostring(doesFileExist(victimExitMarker)))
     end
     removeEventHandler("onScriptTerminate", onTerminate)
     os.remove(victimFile)
+    os.remove(victimLoadMarker)
+    os.remove(victimExitMarker)
 
     local victim2File = scriptsPath .. "zz_victim2.lua"
     local v2f = io.open(victim2File, "wb")
