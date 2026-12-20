@@ -1,7 +1,7 @@
-# VCS педы: модели, pedtype, статистика, отношения, группы и SCM-команды
+# VCS peds: models, pedtype, stats, relationships, groups and SCM commands
 
-## Модели педов из Data/default.ide (158 моделей)
-Формат: model_id | model | txd | pedtype | stat | anim_group | car_mask | animfile
+## Ped models from Data/default.ide (158 models)
+Format: model_id | model | txd | pedtype | stat | anim_group | car_mask | animfile
 - 0 | plr | plr | pedtype=PLAYER1 | STAT_PLAYER | anim=player | carmask=0
 - 8 | cop | cop | pedtype=COP | STAT_COP | anim=man | carmask=0
 - 9 | swat | swat | pedtype=COP | STAT_COP | anim=man | carmask=0
@@ -166,7 +166,7 @@
 - 168 | WMYGO | WMYGO | pedtype=CIVMALE | STAT_SUIT_GUY | anim=man | carmask=f
 
 ## Ped stats (Data/pedstats.dat)
-Формат: STAT | flee_dist, heading_rate, fear, temper, lawfulness, sexiness, attack_strength, defend_weakness, flags
+Format: STAT | flee_dist, heading_rate, fear, temper, lawfulness, sexiness, attack_strength, defend_weakness, flags
 - STAT_PLAYER | 0.0 15.0 50 50 50 5 3.0 0.4 6
 - STAT_COP | 20.0 7.5 10 30 100 5 1.0 1.0 2
 - STAT_MEDIC | 20.0 7.5 70 30 60 5 0.8 1.4 128
@@ -210,7 +210,7 @@
 - STAT_STD_MISSION | 20.0 15.0 50 50 50 5 1.0 1.0 6
 - STAT_COWARD | 17.0 7.5 65 30 70 5 0.7 1.1 128
 
-## Отношения и поведение (Data/ped.dat)
+## Relationships and behavior (Data/ped.dat)
 - PLAYER1 2.0 6.0 6.0 0.0 15.0
 - PLAYER2 2.0 6.0 6.0 0.0 15.0
 - PLAYER3 2.0 6.0 6.0 0.0 15.0
@@ -262,8 +262,8 @@
 - Threat GUN EXPLOSION DEADPEDS
 - Avoid COP GANG1 GANG2 GANG3 GANG4 GANG5 GANG6 GANG7 GANG8 GANG9
 
-## Группы педов по зонам (Data/pedgrp.dat)
-Формат: zone // 16 моделей (день / ночь)
+## Ped groups by zone (Data/pedgrp.dat)
+Format: zone // 16 models (day / night)
 - HFYST,	HMOST,	HFYBU,	HFYRI,	HMYST,	BFYST,	BMYST,	BMYRI,	WFYSH,	WMOBU,	WMYBU,	WFYBU,	WMORI,	WMYRI,	WFYRI,	WMYCR	// default
 - HFYST,	HMYST,	HMOST,	HMYRI,	HMORI,	BFYST,	BFOST,	BMYST,	BMOST,	WMYCR,	WFYST,	WMYST,	WMOST,	WFORI,	WFOTR,	WMYJG	// street1
 - HFYST,	HFOST,	HFYPR,	BFYST,	BFOST,	BMYST,	BMOST,	BFYPR,	BMOTR,	WMYCR,	WFYST,	WMYST,	WMOST,	WFYPR,	WMOTR,	WMYPI	// street1 night
@@ -336,8 +336,8 @@
 - HFOST,	Cokhed,	FlmCrw,	HFYST,	HMYRI,	BMYRI,	WFYST,	FlmCrw,	WFOST,	WMOST,	WMYST,	WFYRI,	FlmCrw,	WMYRI,	JFOTO,	JMOTO	// pornstu
 - HFYBU,	BMYCR,	FlmCrw,	WMYCR,	WFYST,	BMYRI,	WMOST,	FlmCrw,	WMORI,	HFOST,	WMYRI,	Cokhed,	WMYST,	BFOST,	WFOTR,	FlmCrw	// pornstu night
 
-## SCM-команды для персонажей (177 шт., точные сигнатуры из Sanny VCS)
-Формат: opcode name(input:type, ...) -> [output:type, ...] :: описание
+## SCM commands for characters (177 total, exact signatures from Sanny VCS)
+Format: opcode name(input:type, ...) -> [output:type, ...] :: description
 - 003E CREATE_CHAR(pedType:int, modelId:model_char, x:float, y:float, z:float) -> [handle:Char] :: Creates a character at the specified location, with the specified model and pedtype
 - 003F DELETE_CHAR(self:Char) -> [] :: Removes the character from the game and mission cleanup list, freeing game memory
 - 0043 GET_CHAR_COORDINATES(self:Char) -> [x:float, y:float, z:float] :: Returns the character's coordinates
@@ -516,16 +516,16 @@
 - 052A SET_CHAR_ANIM_CURRENT_TIME(_p1:int, _p2:int, _p3:int) -> [] :: 
 - 053F SET_CHAR_SAY_PICKUP_CASH_PED_COMMENT(_p1:int) -> [] :: 
 
-## Числовые PedType (порядок типов в Data/ped.dat; обычно это значение pedType в create_char/create_char_as_passenger)
+## Numeric PedType (order of types in Data/ped.dat; usually this is the pedType value in create_char/create_char_as_passenger)
 - 0 PLAYER1, 1 PLAYER2, 2 PLAYER3, 3 PLAYER4, 4 SPECIAL, 5 CIVMALE, 6 CIVFEMALE, 7 COP, 8 GANG1, 9 GANG2, 10 GANG3, 11 GANG4, 12 GANG5, 13 GANG6, 14 GANG7, 15 GANG8, 16 GANG9, 17 EMERGENCY, 18 CRIMINAL, 19 PROSTITUTE.
-- В default.ide у модели указан строковый тип (COP, CIVMALE, SPECIAL, ...); бери соответствующий числовой индекс выше.
+- In default.ide, each model has a string type (COP, CIVMALE, SPECIAL, ...); use the corresponding numeric index above.
 
-## Практика по педам
-- create_char(pedType, modelId, x, y, z) -> handle; модель бери из таблицы выше и используй её pedtype (для обычного бандита/гражданского подойдут pedtype из default.ide: SPECIAL/CIVMALE/CIVFEMALE/COP/GANG1..GANG9/CRIMINAL и т.д.; модель 128 Diaz — SPECIAL, 8 cop — COP, 9 swat — COP, 10 fbi — COP, 11 army — COP, 12 medic — EMERGENCY, 13 fireman — EMERGENCY).
-- create_random_char(x, y, z) -> случайный пед; create_random_char_as_driver(vehicle) -> водитель; create_random_char_as_passenger(vehicle, seat) -> пассажир; create_char_as_passenger(vehicle, pedType, modelId, seat) -> конкретный пассажир (seat=-1 любой свободный); create_char_inside_car(vehicle, pedType, modelId) -> на водительское место.
-- Для стрелков на транспорте используй attach_char_to_car(char, vehicle, xOffset, yOffset, zOffset, heading, headingRange, weaponType) — турель; для вертолёта это основной способ, чтобы пед не выпадал и стрелял.
-- Управление поведением: set_char_obj_kill_char_any_means(ped, target), set_char_obj_kill_char_on_foot(ped, target), set_char_forced_threat_to_char(ped, target), set_char_forced_threat_to_car(ped, car), set_char_obj_goto_char_on_foot(ped, target), set_char_obj_wait_in_car(ped), set_char_obj_enter_car_as_passenger(ped, vehicle), set_char_avoid_char(ped, other).
-- Характеристики: set_char_health(ped, 100..500), set_char_armour(ped, 100), add_armour_to_char(ped, 100), set_char_accuracy(ped, 0..100), set_char_can_be_shot_in_vehicle(ped, 1), give_weapon_to_char(ped, weaponType, ammo) (weaponType из vcs_weapons.md), set_char_can_be_damaged(ped, 1/0) если есть в /api/scm/search.
-- Полезные проверки: is_char_dead(ped), is_char_still_alive(ped), is_char_in_any_car(ped), is_char_on_foot(ped), is_char_in_any_heli(ped), get_char_coordinates(ped), get_char_health(ped), get_char_armour(ped), get_car_char_is_in? (store_car_char_is_in(ped)).
-- Удаление и очистка: delete_char(ped), mark_char_as_no_longer_needed(ped), remove_char_from_car(ped)? проверяй через /api/scm/search.
-- Не создавай сотни педов и не оставляй их без cleanup; после сценария удаляй/помечай mark_as_no_longer_needed, чтобы не тормозило игру.
+## Ped usage notes
+- create_char(pedType, modelId, x, y, z) -> handle; take the model from the table above and use its pedtype (for a regular gangster/civilian, use the pedtype from default.ide: SPECIAL/CIVMALE/CIVFEMALE/COP/GANG1..GANG9/CRIMINAL, etc.; model 128 Diaz — SPECIAL, 8 cop — COP, 9 swat — COP, 10 fbi — COP, 11 army — COP, 12 medic — EMERGENCY, 13 fireman — EMERGENCY).
+- create_random_char(x, y, z) -> random ped; create_random_char_as_driver(vehicle) -> driver; create_random_char_as_passenger(vehicle, seat) -> passenger; create_char_as_passenger(vehicle, pedType, modelId, seat) -> specific passenger (seat=-1 for any free seat); create_char_inside_car(vehicle, pedType, modelId) -> into the driver's seat.
+- For shooters on vehicles, use attach_char_to_car(char, vehicle, xOffset, yOffset, zOffset, heading, headingRange, weaponType) — a turret; for a helicopter this is the primary way to keep the ped from falling out and to make them shoot.
+- Behavior control: set_char_obj_kill_char_any_means(ped, target), set_char_obj_kill_char_on_foot(ped, target), set_char_forced_threat_to_char(ped, target), set_char_forced_threat_to_car(ped, car), set_char_obj_goto_char_on_foot(ped, target), set_char_obj_wait_in_car(ped), set_char_obj_enter_car_as_passenger(ped, vehicle), set_char_avoid_char(ped, other).
+- Stats: set_char_health(ped, 100..500), set_char_armour(ped, 100), add_armour_to_char(ped, 100), set_char_accuracy(ped, 0..100), set_char_can_be_shot_in_vehicle(ped, 1), give_weapon_to_char(ped, weaponType, ammo) (weaponType from vcs_weapons.md), set_char_can_be_damaged(ped, 1/0) if present in /api/scm/search.
+- Useful checks: is_char_dead(ped), is_char_still_alive(ped), is_char_in_any_car(ped), is_char_on_foot(ped), is_char_in_any_heli(ped), get_char_coordinates(ped), get_char_health(ped), get_char_armour(ped), get_car_char_is_in? (store_car_char_is_in(ped)).
+- Removal and cleanup: delete_char(ped), mark_char_as_no_longer_needed(ped), remove_char_from_car(ped)? check via /api/scm/search.
+- Do not create hundreds of peds and do not leave them without cleanup; after the scenario, delete/mark them with mark_as_no_longer_needed so the game does not slow down.

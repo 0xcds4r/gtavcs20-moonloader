@@ -1,4 +1,4 @@
-# VCS weapon types (нумерация строк Data/weapon.dat с нуля; используй эти ID в give_weapon_to_char / attach_char_to_car weaponType)
+# VCS weapon types (Data/weapon.dat line numbering from zero; use these IDs in give_weapon_to_char / attach_char_to_car weaponType)
 - 0: Unarmed [MELEE] range=10.0 rate=250 ammo=1000 dmg=8
 - 1: BrassKnuckle [MELEE] range=10.0 rate=450 ammo=1000 dmg=16
 - 2: Butt_Knife [MELEE] range=2.0 rate=250 ammo=1000 dmg=45

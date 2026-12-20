@@ -277,7 +277,7 @@
 - 167: plr14 (PLAYER1)
 - 168: WMYGO (CIVMALE)
 
-## Weapon object models (default.ide weap, НЕ путать с weaponType)
+## Weapon object models (default.ide weap, NOT to be confused with weaponType)
 - 330: cellphone
 - 331: brassknuckle
 - 332: butt_knife

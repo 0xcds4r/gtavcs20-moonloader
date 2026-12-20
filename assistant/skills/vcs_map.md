@@ -1,6 +1,6 @@
-# Карта VCS: зоны, регионы и объекты-ориентиры (сгенерировано из Data/info.zon и Data/maps/*/*.ipl)
+# VCS map: zones, regions and landmark objects (generated from Data/info.zon and Data/maps/*/*.ipl)
 
-## Зоны из info.zon ( bounding box + центр )
+## Zones from info.zon ( bounding box + center )
 - AIRPORT: center=(-1636,-355) bounds=(-2039,-945)..(-1233,235)
 - ARMYBAS: center=(-1677,-179) bounds=(-1798,-315)..(-1556,-42)
 - BAGGAG: center=(-1642,-1437) bounds=(-2050,-1928)..(-1234,-945)
@@ -46,7 +46,7 @@
 - TOUR1: center=(427,890) bounds=(-613,47)..(1468,1734)
 - TOUR2: center=(-321,-1134) bounds=(-801,-1953)..(159,-315)
 
-## Регионы карты (папки Data/maps, приблизительные границы по объектам IPL)
+## Map regions (Data/maps folders, approximate bounds from IPL objects)
 - airport: objects=596 center=(-1358,-1293) bounds=(-1807,-1850)..(-908,-737) z=-15..104
 - airportN: objects=276 center=(-1543,-420) bounds=(-1857,-807)..(-1228,-34) z=-5..38
 - bridge: objects=47 center=(-392,56) bounds=(-720,26)..(-64,85) z=-3..27
@@ -69,7 +69,7 @@
 - washintn: objects=735 center=(-336,-600) bounds=(-1012,-1210)..(340,10) z=-1..75
 - washints: objects=949 center=(-96,-1449) bounds=(-380,-1777)..(187,-1121) z=0..62
 
-## Объекты-ориентиры (выборка по названиям: mansion/airport/hospital/police/stadium/mall/club/hotel/dock/bridge/gate/lighthouse/boat/garage/fire/school/bank/empire/cafe/bar/safehouse)
+## Landmark objects (filtered by name: mansion/airport/hospital/police/stadium/mall/club/hotel/dock/bridge/gate/lighthouse/boat/garage/fire/school/bank/empire/cafe/bar/safehouse)
 - airport: LODapsmallhang at (-1792.2,-1247.0,17.6)
 - airport: LODapsmallhang at (-1792.2,-1295.1,17.6)
 - airport: LODapsmallhang at (-1689.7,-1355.9,17.6)
@@ -291,12 +291,12 @@
 - haitiN: haitin_garage at (-1106.3,362.8,10.2)
 - haitiN: lh_dockpostsN1 at (-1277.6,187.9,10.8)
 
-## Важные ориентиры по файлам
-- Starfish Island (Data/maps/starisl): объекты Mansion1/2/3, StarGate, starisland_road* — район примерно (-690..-170, -500..-220), центр ~(-430,-400).
-- Cisland (Data/maps/cisland): объекты ci_mansion1/2/3, mendez_cut_ext, LODmansion* — координаты объектов в районе (x≈-60..90, y≈1100..1170, z≈15..30); проверяй точные координаты в cisland.ipl.
-- Аэропорт Escobar (Data/maps/airport, airportN) и Fort Baxter (ARMYBAS) — юго-западная часть карты (x≈-2040..-1230, y≈-945..235).
-- Ocean Beach / Washington Beach / Vice Point — восточная полоса пляжей (x≈160..1480, y≈-1970..1344).
-- Downtown / Mall / Golf / Leaf Links — центральная и северо-восточная часть (x≈-260..620, y≈-246..1344).
-- Viceport / Docks / Boatyard — юго-западная промзона (x≈-1230..-550, y≈-1955..-1170).
-- Little Haiti / Little Havana / Ghetto — западная и центрально-западная часть (x≈-1355..-190, y≈-670..487).
-- Для точных координат объектов ищи по имени в <GAME_DIR>/Data/maps/<region>/*.ipl (формат строки: id, name, interior, x, y, z, ...).
+## Important landmarks by file
+- Starfish Island (Data/maps/starisl): objects Mansion1/2/3, StarGate, starisland_road* — area approximately (-690..-170, -500..-220), center ~(-430,-400).
+- Cisland (Data/maps/cisland): objects ci_mansion1/2/3, mendez_cut_ext, LODmansion* — object coordinates in the area (x≈-60..90, y≈1100..1170, z≈15..30); check exact coordinates in cisland.ipl.
+- Escobar Airport (Data/maps/airport, airportN) and Fort Baxter (ARMYBAS) — southwestern part of the map (x≈-2040..-1230, y≈-945..235).
+- Ocean Beach / Washington Beach / Vice Point — eastern strip of beaches (x≈160..1480, y≈-1970..1344).
+- Downtown / Mall / Golf / Leaf Links — central and northeastern part (x≈-260..620, y≈-246..1344).
+- Viceport / Docks / Boatyard — southwestern industrial area (x≈-1230..-550, y≈-1955..-1170).
+- Little Haiti / Little Havana / Ghetto — western and central-western part (x≈-1355..-190, y≈-670..487).
+- For exact object coordinates, search by name in <GAME_DIR>/Data/maps/<region>/*.ipl (line format: id, name, interior, x, y, z, ...).

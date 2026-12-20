@@ -1,98 +1,98 @@
-# Голосовой ИИ-ассистент для GTA Vice City Stories 20th Anniversary Edition
+# Voice AI Assistant for GTA Vice City Stories 20th Anniversary Edition
 
-Голосовой (и текстовый) ассистент, который общается с игроком через микрофон и сам создаёт скрипты/сценарии в игре через локальный **AI Bridge** плагина MoonLoader (`http://127.0.0.1:38765`).
+A voice (and text) assistant that talks to the player through a microphone and creates scripts/scenarios in the game on its own via the local **AI Bridge** of the MoonLoader plugin (`http://127.0.0.1:38765`).
 
-Цепочка:
+Pipeline:
 
 ```
-микрофон (Wine) -> /api/mic/latest.wav -> Whisper.cpp (STT) -> OpenCode-агент voice-chat
-  -> curl к AI Bridge (чтение/запись/перезагрузка Lua-скриптов, SCM, скриншоты, лог)
-  -> ответ агента -> Piper / edge-tts / espeak-ng (TTS) -> /api/audio/play (динамик игры)
+microphone (Wine) -> /api/mic/latest.wav -> Whisper.cpp (STT) -> OpenCode agent voice-chat
+  -> curl to AI Bridge (read/write/reload Lua scripts, SCM, screenshots, log)
+  -> agent reply -> Piper / edge-tts / espeak-ng (TTS) -> /api/audio/play (game speaker)
 ```
 
-Ассистент умеет:
-- слышать и озвучивать ответы, поддерживает перебивание (barge-in) и уточнения по ходу работы («стоп» — прервать действие, «хватит» — выйти);
-- принимать текст из поля **Live Edit** в игре (F1 → Live Edit → Write to AI by text...) — он попадает в тот же цикл;
-- писать и загружать Lua-скрипты через AI Bridge, проверять лог `moonloader.log` и скриншоты;
-- опираться на локальную базу знаний VCS: модели, педы, оружие, карта, все 1314 SCM-команд, API MoonLoader (включая `memory`, хуки через MinHook, ImGui, ввод).
+The assistant can:
+- hear and speak replies, supports barge-in and mid-task refinements ("stop" — cancel the action, "enough" — exit);
+- accept text from the **Live Edit** field in the game (F1 → Live Edit → Write to AI by text...) — it enters the same loop;
+- write and load Lua scripts via AI Bridge, inspect `moonloader.log` and screenshots;
+- rely on a local VCS knowledge base: models, peds, weapons, map, all 1314 SCM commands, MoonLoader API (including `memory`, MinHook hooks, ImGui, input).
 
-## Что нужно
+## Requirements
 
-1. **Плагин MoonLoader** из этого репозитория (желательно v1.6.1+): собранный `moonloader.dll` установлен в `<GTAVCS20>/plugins/`, игра запущена, в F1 → Live Edit нажата **Start live edit** (AI Bridge по умолчанию выключен) и включена галочка микрофона — плагин должен отдавать `/api/status`.
-2. **OpenCode CLI** (`opencode` в `PATH`) с настроенным провайдером/моделью. По умолчанию агент использует `opencode-go/deepseek-v4.1-flash-fast#low` — при необходимости поменяйте строку `model:` в `.opencode/agents/voice-chat.md` на доступную вам быструю модель.
-3. **Python 3** (стандартная библиотека; для fallback-озвучки ставится `edge-tts`).
-4. **STT**: `whisper.cpp` + модель `ggml-base.bin` (или укажите свои через переменные окружения).
-5. **TTS**: Piper + русский голос `ru_RU-irina-medium` (рекомендуется), либо `edge-tts` + `ffmpeg`, либо `espeak-ng`.
-6. Linux/Wine (проверено на Wine 11 + PipeWire/PulseAudio; микрофон и динамики должны работать в Wine).
+1. **MoonLoader plugin** from this repository (v1.6.1+ preferred): the built `moonloader.dll` installed in `<GTAVCS20>/plugins/`, the game running, **Start live edit** pressed in F1 → Live Edit (AI Bridge is off by default), and the microphone checkbox enabled — the plugin must serve `/api/status`.
+2. **OpenCode CLI** (`opencode` in `PATH`) with a configured provider/model. By default the agent uses `opencode-go/deepseek-v4.1-flash-fast#low` — change the `model:` line in `skills/agents/voice-chat.md` to a fast model available to you if needed.
+3. **Python 3** (standard library; `edge-tts` is installed for fallback TTS).
+4. **STT**: `whisper.cpp` + the `ggml-base.bin` model (or specify your own via environment variables).
+5. **TTS**: Piper + Russian voice `ru_RU-irina-medium` (recommended), or `edge-tts` + `ffmpeg`, or `espeak-ng`.
+6. Linux/Wine (tested on Wine 11 + PipeWire/PulseAudio; microphone and speakers must work in Wine).
 
-## Быстрый старт
+## Quick start
 
 ```bash
-# 1. Соберите и установите плагин (из корня репозитория)
+# 1. Build and install the plugin (from the repository root)
 make install
 
-# 2. Установите локальные инструменты ассистента (whisper.cpp, модель, Piper-голос, edge-tts)
+# 2. Install the assistant's local tools (whisper.cpp, model, Piper voice, edge-tts)
 bash assistant/setup.sh
 
-# 3. Запустите игру, в F1 → Live Edit нажмите Start live edit, включите галочку микрофона, затем:
+# 3. Launch the game, press Start live edit in F1 → Live Edit, enable the microphone checkbox, then:
 bash assistant/run.sh
 ```
 
-Проверить найденные пути и связь с мостом без запуска цикла:
+Check discovered paths and bridge connectivity without starting the loop:
 
 ```bash
 python3 assistant/voice_loop.py --check
 ```
 
-Скрипт `setup.sh` создаёт:
-- `assistant/tools/whisper.cpp/` — собранный `whisper-cli`;
-- `assistant/models/ggml-base.bin` — модель Whisper;
+The `setup.sh` script creates:
+- `assistant/tools/whisper.cpp/` — built `whisper-cli`;
+- `assistant/models/ggml-base.bin` — Whisper model;
 - `assistant/.venv/` — `edge-tts`/`piper-tts`;
-- `assistant/models/ru_RU-irina-medium.onnx(.json)` — голос Piper;
-- `assistant/config.json` — путь к папке игры (игнорируется git).
+- `assistant/models/ru_RU-irina-medium.onnx(.json)` — Piper voice;
+- `assistant/config.json` — path to the game folder (gitignored).
 
-Если ставите инструменты вручную, просто укажите пути через переменные окружения (см. ниже) или положите файлы в `assistant/tools` и `assistant/models`.
+If you install the tools manually, just specify the paths via environment variables (see below) or put the files in `assistant/tools` and `assistant/models`.
 
-## Использование
+## Usage
 
-- Говорите в микрофон: «создай вертолёт с водителем и посади меня пассажиром», «поставь метку на особняк Диаса», «сделай зомби-апокалипсис», «добавь горящие здания» и т.п.
-- Или пишите текстом в игре: **F1 → Live Edit → Write to AI by text... → Enter**.
-- Речь и ответы ассистента дублируются в игровую консоль (`[Mic]`, `[Voice AI]`, `[Text]`, `[AI]`).
-- «Стоп / отмена / прекрати» — прервать текущую задачу, ассистент продолжает слушать; «хватит / замолчи / выключись» — завершить процесс.
-- Ассистент пишет одноразовые скрипты в `voice_action.lua` и удаляет их после; постоянные — по явной просьбе.
-- Пока ассистент думает, можно уточнять голосом — уточнение отправляется агенту как `steer`.
+- Speak into the microphone: "create a helicopter with a driver and put me in as a passenger", "put a marker on Diaz's mansion", "make a zombie apocalypse", "add burning buildings", etc.
+- Or type in the game: **F1 → Live Edit → Write to AI by text... → Enter**.
+- The assistant's speech and replies are mirrored in the game console (`[Mic]`, `[Voice AI]`, `[Text]`, `[AI]`).
+- "Stop / cancel / quit" — abort the current task; the assistant keeps listening. "Enough / shut up / turn off" — terminate the process.
+- The assistant writes one-off scripts to `voice_action.lua` and deletes them afterwards; persistent ones are created only on explicit request.
+- While the assistant is thinking, you can refine with your voice — the refinement is sent to the agent as a `steer`.
 
-## Переменные окружения
+## Environment variables
 
-| Переменная | По умолчанию | Назначение |
+| Variable | Default | Purpose |
 |---|---|---|
-| `VCS_BRIDGE` | `http://127.0.0.1:38765` | Адрес AI Bridge плагина |
-| `WHISPER_CLI` | `assistant/tools/whisper.cpp/build/bin/whisper-cli` | Бинарь whisper.cpp |
-| `WHISPER_MODEL` | `assistant/models/ggml-base.bin` | Модель Whisper |
-| `PIPER_BIN` | `assistant/.venv/bin/piper` / `assistant/tools/piper/piper` | Бинарь Piper |
-| `PIPER_MODEL` | `assistant/models/ru_RU-irina-medium.onnx` | Голос Piper |
+| `VCS_BRIDGE` | `http://127.0.0.1:38765` | Plugin AI Bridge address |
+| `WHISPER_CLI` | `assistant/tools/whisper.cpp/build/bin/whisper-cli` | whisper.cpp binary |
+| `WHISPER_MODEL` | `assistant/models/ggml-base.bin` | Whisper model |
+| `PIPER_BIN` | `assistant/.venv/bin/piper` / `assistant/tools/piper/piper` | Piper binary |
+| `PIPER_MODEL` | `assistant/models/ru_RU-irina-medium.onnx` | Piper voice |
 | `EDGE_TTS` | `assistant/.venv/bin/edge-tts` | Fallback TTS |
-| `EDGE_VOICE` | `ru-RU-SvetlanaNeural` | Голос edge-tts |
-| `ESPEAK_BIN` | `espeak-ng` из `PATH` | Второй fallback TTS |
-| `VOICE_SESSION` | `ses_voice_chat_main` | ID сессии OpenCode; смените, если контекст устарел |
-| `VOICE_AGENT_CWD` | папка `assistant/` | Рабочая папка OpenCode (здесь лежит `.opencode/`) |
-| `VOICE_AGENT_NAME` | `voice-chat` | Имя агента из `.opencode/agents/voice-chat.md` |
-| `VOICE_STATE_DIR` | `/tmp/vcs_voice_assistant` | Временные WAV и `voice_loop.log` |
-| `OPENCODE_BIN` | `opencode` | Путь к CLI OpenCode |
+| `EDGE_VOICE` | `ru-RU-SvetlanaNeural` | edge-tts voice |
+| `ESPEAK_BIN` | `espeak-ng` from `PATH` | Second fallback TTS |
+| `VOICE_SESSION` | `ses_voice_chat_main` | OpenCode session ID; change it if the context is stale |
+| `VOICE_AGENT_CWD` | the `assistant/` folder | OpenCode working directory (contains `skills/`) |
+| `VOICE_AGENT_NAME` | `voice-chat` | Agent name from `skills/agents/voice-chat.md` |
+| `VOICE_STATE_DIR` | `/tmp/vcs_voice_assistant` | Temporary WAVs and `voice_loop.log` |
+| `OPENCODE_BIN` | `opencode` | Path to the OpenCode CLI |
 
-## Как это устроено
+## How it works
 
-- `.opencode/agents/voice-chat.md` — системный промпт агента: правила качества, готовые рецепты curl к AI Bridge, запрет на опасные эксперименты, характер и стиль речи.
-- `.opencode/vcs_knowledge.md` — база знаний: API MoonLoader v1.6.1, SCM, мост, педы/машины/оружие/карта, типичные ошибки и ограничения (взрывы, педжер, удаление машин/педов, input, memory/хуки).
-- `.opencode/vcs_models.md`, `vcs_peds.md`, `vcs_weapons.md`, `vcs_map.md` — справочники данных игры, сгенерированные из `default.ide`, `pedstats.dat`, `ped.dat`, `pedgrp.dat`, `weapon.dat`, `info.zon` и IPL.
-- `voice_loop.py` — VAD по уровню микрофона через AI Bridge, Whisper, OpenCode, TTS, barge-in, steer, текстовые сообщения из Live Edit.
-- `setup.sh`, `run.sh` — установка инструментов и запуск.
+- `skills/agents/voice-chat.md` — the agent's system prompt: quality rules, ready-made curl recipes for AI Bridge, a ban on dangerous experiments, personality and speaking style.
+- `skills/vcs_knowledge.md` — knowledge base: MoonLoader v1.6.1 API, SCM, the bridge, peds/vehicles/weapons/map, common errors and limitations (explosions, pager, deleting vehicles/peds, input, memory/hooks).
+- `skills/vcs_models.md`, `vcs_peds.md`, `vcs_weapons.md`, `vcs_map.md` — game data references generated from `default.ide`, `pedstats.dat`, `ped.dat`, `pedgrp.dat`, `weapon.dat`, `info.zon` and IPL.
+- `voice_loop.py` — microphone level VAD via AI Bridge, Whisper, OpenCode, TTS, barge-in, steer, text messages from Live Edit.
+- `setup.sh`, `run.sh` — tool installation and launch.
 
-## Ограничения и безопасность
+## Limitations and safety
 
-- AI Bridge слушает только `127.0.0.1`; ассистент работает с локальным OpenCode и не требует API-ключей в файлах репозитория (авторизация OpenCode настраивается отдельно).
-- Ассистент не использует синтетический ввод (xdotool/ydotool/uinput) — только AI Bridge, скрипты и чтение файлов.
-- В хуках `memory.hook` коллбэк синхронный и с целочисленными/указательными аргументами; SCM-команды из него вызывать нельзя (см. `vcs_knowledge.md`).
-- Во время тяжёлых Lua-скриптов кадры с занятой `luaLock` могут пропускать вызов хука (`skipped` в `memory.hookStats`).
-- Если агент начал путаться в старом контексте, задайте новый `VOICE_SESSION` (например, `ses_voice_chat_2`) — начнётся чистая сессия.
-- Модель по умолчанию в `.opencode/agents/voice-chat.md` можно заменить на любую быструю доступную модель OpenCode.
+- AI Bridge listens only on `127.0.0.1`; the assistant works with a local OpenCode and needs no API keys in repository files (OpenCode authorization is configured separately).
+- The assistant does not use synthetic input (xdotool/ydotool/uinput) — only AI Bridge, scripts, and reading files.
+- In `memory.hook` hooks the callback is synchronous and takes integer/pointer arguments; SCM commands cannot be called from it (see `vcs_knowledge.md`).
+- During heavy Lua scripts, frames with a busy `luaLock` may skip a hook call (`skipped` in `memory.hookStats`).
+- If the agent starts getting confused by old context, set a new `VOICE_SESSION` (e.g. `ses_voice_chat_2`) — a clean session will start.
+- The default model in `skills/agents/voice-chat.md` can be replaced with any fast OpenCode model available to you.
