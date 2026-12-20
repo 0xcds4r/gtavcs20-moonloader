@@ -725,6 +725,14 @@ function main()
         check("char.create", charHandle ~= nil, charErr)
         if charHandle then
             check("char.create exists", char.exists(charHandle))
+            local gave = char.giveWeapon(charHandle, 22, 30)
+            local has = char.hasWeapon(charHandle, 22)
+            local cur = char.getCurrentWeapon(charHandle)
+            local ammo = char.getAmmoInWeapon(charHandle, 22)
+            local removed = char.removeWeapons(charHandle)
+            check("char weapons", gave == true and has == true and type(cur) == "number" and
+                type(ammo) == "number" and removed == true,
+                tostring(gave) .. "/" .. tostring(has) .. "/" .. tostring(cur) .. "/" .. tostring(ammo) .. "/" .. tostring(removed))
             check("char.create cleanup", char.delete(charHandle))
         end
     end
