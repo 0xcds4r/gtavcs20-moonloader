@@ -256,7 +256,37 @@ function main()
     os.remove(moduleFile)
 
     local drawCalls = 0
-    imgui.on_draw(function() drawCalls = drawCalls + 1 end)
+    local imguiDrawErr = nil
+    imgui.on_draw(function()
+        drawCalls = drawCalls + 1
+        local visible = imgui.begin_window("API Test Window", imgui.window_flags.no_title_bar)
+        local ok, err = pcall(function()
+            local tx, ty = imgui.calc_text_size("hello")
+            assert(type(tx) == "number" and type(ty) == "number" and tx > 0 and ty > 0)
+            local io = imgui.get_io()
+            assert(type(io.mouse_pos) == "table" and type(io.display_size) == "table" and
+                type(io.delta_time) == "number" and type(io.want_capture_mouse) == "boolean")
+            imgui.text("API test")
+            imgui.text_colored("colored", 1, 0, 0, 1)
+            imgui.bullet_text("bullet")
+            imgui.separator()
+            imgui.same_line()
+            local st = imgui.slider_int("slider", 1, 0, 2)
+            local btn = imgui.button("button")
+            local w, h = imgui.get_window_pos()
+            local ws, hs = imgui.get_window_size()
+            assert(type(st) == "number" and type(btn) == "boolean")
+            assert(type(w) == "number" and type(h) == "number" and type(ws) == "number" and type(hs) == "number")
+            if visible then
+                imgui.draw_line(0, 0, 20, 20, 1, 1, 1, 1)
+                imgui.draw_rect(0, 0, 20, 20, 0, 1, 0, 1)
+                imgui.draw_rect_filled(2, 2, 10, 10, 0, 0, 1, 1)
+                imgui.draw_text(5, 5, "txt", 1, 1, 1, 1, 16)
+            end
+        end)
+        imgui.end_window()
+        if not ok and imguiDrawErr == nil then imguiDrawErr = tostring(err) end
+    end)
     local threadRuns = 0
     local th = lua_thread.create(function()
         threadRuns = 1
@@ -265,6 +295,11 @@ function main()
     end)
     wait(300)
     check("imgui.on_draw from coroutine", drawCalls > 0, drawCalls)
+    local outOfFrameOk, outOfFrameErr = pcall(imgui.text, "outside")
+    check("imgui API inside draw", imguiDrawErr == nil and imgui.is_ready() == true,
+        tostring(imguiDrawErr))
+    check("imgui API outside draw rejected", outOfFrameOk == false and type(outOfFrameErr) == "string",
+        tostring(outOfFrameOk))
     check("lua_thread coroutine", threadRuns == 2, threadRuns)
     wait(60)
     local deadThreadOk = th:status() == "dead"

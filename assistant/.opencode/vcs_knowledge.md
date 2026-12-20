@@ -239,3 +239,5 @@ end
 - memory.writeString/writeBytes now accept empty data for a valid address (writeString with nullTerminate writes NUL and returns true) instead of failing SafeWrite(size=0); invalid address 0 returns false. ScmBridge::SearchCommands limit 0 defaults to 50. Smoke test adds saveGame validation, invalid script lookups, script.this, empty writes (87 checks, errors=0).
 
 - Smoke test exercises MinHook integration on memory.alloc'd code (mov eax,42; ret): override/original/passthrough callbacks, callOriginal, hookEnabled(false) not counted, duplicate address rejected, unhook restores raw call; stats.calls==3, skipped==0, errors==0 (88 checks).
+
+- Smoke test now exercises ImGui binding inside on_draw (window begin/end, text, sliders, buttons, IO, draw primitives) and verifies calls outside a frame are rejected; 90 checks, errors=0. Note: ImGui asserts if a Lua error occurs while a window is open; closing windows in Lua error paths matters.
