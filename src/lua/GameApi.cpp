@@ -1913,6 +1913,36 @@ int LuaGetCarModel(lua_State* state)
     return 1;
 }
 
+int LuaCharIsInCar(lua_State* state)
+{
+    uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    uint32_t car = static_cast<uint32_t>(luaL_checknumber(state, 2));
+    bool result = false;
+    bool ok = InvokeCondition2Ints("is_char_in_car", static_cast<int>(handle), static_cast<int>(car), result);
+    lua_pushboolean(state, (ok && result) ? 1 : 0);
+    return 1;
+}
+
+int LuaCharIsInModel(lua_State* state)
+{
+    uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    int model = static_cast<int>(luaL_checkinteger(state, 2));
+    bool result = false;
+    bool ok = InvokeCondition2Ints("is_char_in_model", static_cast<int>(handle), model, result);
+    lua_pushboolean(state, (ok && result) ? 1 : 0);
+    return 1;
+}
+
+int LuaCharIsModel(lua_State* state)
+{
+    uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    int model = static_cast<int>(luaL_checkinteger(state, 2));
+    bool result = false;
+    bool ok = InvokeCondition2Ints("is_char_model", static_cast<int>(handle), model, result);
+    lua_pushboolean(state, (ok && result) ? 1 : 0);
+    return 1;
+}
+
 int LuaCarGetDriver(lua_State* state)
 {
     uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1));
@@ -2263,6 +2293,9 @@ void GameApi::Bind(lua_State* state, LuaScript& script)
     RegisterField(state, charTable, "isDrowning", &LuaIsCharDrowning, engine);
     RegisterField(state, charTable, "isOnFire", &LuaIsCharOnFire, engine);
     RegisterField(state, charTable, "isDucking", &LuaIsCharDucking, engine);
+    RegisterField(state, charTable, "isInCar", &LuaCharIsInCar, engine);
+    RegisterField(state, charTable, "isInModel", &LuaCharIsInModel, engine);
+    RegisterField(state, charTable, "isModel", &LuaCharIsModel, engine);
     RegisterField(state, carTable, "isOnScreen", &LuaIsCarOnScreen, engine);
     RegisterField(state, carTable, "isDead", &LuaIsCarDead, engine);
     RegisterField(state, carTable, "isOnFire", &LuaIsCarOnFire, engine);

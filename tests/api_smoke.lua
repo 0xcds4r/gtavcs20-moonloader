@@ -573,7 +573,10 @@ function main()
         type(char.isInWater(getPlayerChar())) == "boolean" and
         type(char.isDrowning(getPlayerChar())) == "boolean" and
         type(char.isOnFire(getPlayerChar())) == "boolean" and
-        type(char.isDucking(getPlayerChar())) == "boolean")
+        type(char.isDucking(getPlayerChar())) == "boolean" and
+        type(char.isInCar(getPlayerChar(), getPlayerChar())) == "boolean" and
+        type(char.isInModel(getPlayerChar(), 0)) == "boolean" and
+        type(char.isModel(getPlayerChar(), 0)) == "boolean")
     check("player global aliases", type(getPlayerWantedLevel) == "function" and
         type(setPlayerWantedLevel) == "function" and type(clearPlayerWantedLevel) == "function" and
         type(getPlayerCurrentWeapon) == "function" and type(getPlayerAmmoInWeapon) == "function" and
