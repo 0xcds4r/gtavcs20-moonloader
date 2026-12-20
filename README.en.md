@@ -26,7 +26,7 @@ The [`assistant/`](assistant/README.md) directory contains a ready-to-deploy voi
 - Coroutine-based `main()` with `wait(ms)`, `wait(0)` for one frame, `wait(-1)` to park.
 - Additional script threads via `lua_thread.create(fn, ...)`; event callbacks also run as coroutines and may call `wait()`.
 - MoonLoader-style metadata directives (`script_name`, `script_author`, `script_authors`, `script_version`, `script_version_number`, `script_description`, `script_dependencies`, `script_moonloader`, `script_url`, `script_properties`).
-- Script events: `onScriptLoad`, `onScriptTerminate`, `onSystemInitialized`, `onScriptMessage`, `onSystemMessage`, `onExitScript`, `onQuitGame`, `onWindowMessage(msg, wparam, lparam)`, lifecycle `onLoadGame()`, `onStartNewGame()`, `onSaveGame(slot)`, gameplay `onPlayerWasted`, `onPlayerRespawn`, `onWeaponFired`, `onMissionPassed`, `onPedKilled`, `onVehicleDestroyed`, plus `addEventHandler(name, fn)` and `removeEventHandler(name, fn)` (returns the number of removed handlers). `require()` resolves modules from `<game>/scripts/`.
+- Script events: `onScriptLoad`, `onScriptTerminate`, `onScriptReload`, `onSystemInitialized`, `onScriptMessage`, `onSystemMessage`, `onExitScript`, `onQuitGame`, `onWindowMessage(msg, wparam, lparam)`, lifecycle `onLoadGame()`, `onStartNewGame()`, `onSaveGame(slot)`, gameplay `onPlayerWasted`, `onPlayerRespawn`, `onWeaponFired`, `onMissionPassed`, `onPedKilled`, `onVehicleDestroyed`, `onVoiceCommand`, plus `addEventHandler(name, fn)` and `removeEventHandler(name, fn)` (returns the number of removed handlers). `require()` resolves modules from `<game>/scripts/`.
 - Script management library: `script.load`, `script.find`, `script.list`, `script.get`, `script.this`; script objects expose properties and `pause` / `resume` / `unload` / `reload` / `isValid` methods.
 - `inicfg.load` / `inicfg.save` INI configs stored in `<game>/scripts/config/`.
 - `memory.read` / `memory.write`, `getint8/16/32/64`, `setint8/16/32/64`, `getpointer/setpointer`, `getfloat/setfloat`, `getdouble/setdouble`, `readString/writeString`, `readBytes/writeBytes`, `valid`.
@@ -113,7 +113,7 @@ make -j8
 make install GAME_DIR=/path/to/GTAVCS20
 ```
 
-On Windows, build `moonloader.dll` (or unpack the release ZIP) and run `install.cmd` (or `powershell -ExecutionPolicy Bypass -File install.ps1`); it copies the DLL into `<GTAVCS20>\plugins\`, creates `scripts\`, installs the example scripts if missing, and copies the loader audio DLLs when present. `tests\windows_smoke.cmd` runs the in-game Lua smoke test on a native Windows installation.
+On Windows, build `moonloader.dll` (or unpack the release ZIP) and run `install.cmd` (or `powershell -ExecutionPolicy Bypass -File install.ps1`); it copies the DLL into `<GTAVCS20>\plugins\`, creates `scripts\`, installs `example.lua` if missing, and copies the loader audio DLLs when present. `tests\windows_smoke.cmd` runs the in-game Lua smoke test on a native Windows installation.
 
 The Makefile builds a static LuaJIT library from `third_party/luajit` with `LUAJIT_ENABLE_FFI=1` and `LUAJIT_ENABLE_LUA52COMPAT`, compiles ImGui from `third_party/imgui`, and links everything into `moonloader.dll`. `make install` copies `moonloader.dll` to `<game>/plugins/` and creates `<game>/scripts/`.
 
@@ -149,7 +149,7 @@ function main()
 end
 ```
 
-See `examples/hello.lua`, `examples/game_api.lua`, `examples/scm.lua`, `examples/imgui.lua`, `examples/ffi.lua`, `examples/input_demo.lua`, `examples/memory_demo.lua`, `examples/draw_demo.lua`, `examples/tic_tac_toe.lua`, `examples/camhunt.lua`, `examples/vcs_fix_menu.lua` and `examples/vcs_wayland_fix.lua`. Only `hello.lua` and `imgui.lua` are packaged into `scripts/` in the release ZIP; the rest stay in `examples/` of the repository.
+Example: `examples/example.lua` is the single example in the repository: empty handlers for every event (`onScriptLoad`, `onScriptTerminate`, `onScriptReload`, `onSystemInitialized`, `onScriptMessage`, `onSystemMessage`, `onExitScript`, `onQuitGame`, `onWindowMessage`, `onLoadGame`, `onStartNewGame`, `onSaveGame`, `onPlayerWasted`, `onPlayerRespawn`, `onWeaponFired`, `onMissionPassed`, `onPedKilled`, `onVehicleDestroyed`, `onVoiceCommand`) with no logic, plus a LuaJIT FFI example in `main()`. It is also packaged into `scripts/` in the release ZIP.
 
 ## Supported Lua API
 

@@ -102,7 +102,7 @@ All files are available locally (you have read/shell):
 - `../docs/scm/index.html` — searchable index of all 1314 SCM commands (opcode/name/args/types/output mask/condition).
 - `../src/scm/ScmCommands.inc` — machine descriptors of all 1314 SCM commands (opcode, output mask, name, args, types, is_condition).
 - `../src/scm/ScmMetadata.inc` — Sanny metadata: short description and named input/output parameters of each command.
-- `../examples/*.lua` — ready-made examples: `hello.lua`, `game_api.lua`, `scm.lua`, `imgui.lua`, `ffi.lua`.
+- `../examples/example.lua` — the single example: empty handlers for all events plus a LuaJIT FFI example in `main()`.
 - `../src/lua/GameApi.cpp`, `src/lua/LuaBinder.cpp` — source implementations of the Lua API (if exact behavior is needed).
 - `../src/ai/AiBridge.cpp` — HTTP bridge source (endpoints and their exact responses).
 
@@ -200,11 +200,11 @@ All files are available locally (you have read/shell):
 - Fixed `addEventHandler`/`removeEventHandler`/`imgui.on_draw` ref capture (must use caller coroutine state, not main state); `removeEventHandler` implemented and returns count; LuaThread now unrefs its coroutine on destruction.
 - `package.path` includes `<game>/scripts/?.lua` and `?/init.lua`.
 - VCS offsets in `common::GameOffsets`: GameState RVA 0x25499C4, FrontEndManager RVA 0x19B5EF0 (+0x44 menuActive, +0x45 wantToRestart, +0x48 wantToLoad, +0x78 gameNotLoaded), NoMovies RVA 0x1B513D3, MovieSkipFlag RVA 0x2549FE0.
-- Auto-load script: `examples/autoload.lua` v1.2 (uses game.skipIntro; calls checkSlot 0x880A40, doSettings 0x6032A0, sets wantToRestart/wantToLoad on rsFRONTENDIDLE hook 0x69A7C0).
+- Auto-load pattern (previously examples/autoload.lua, now removed): call `game.skipIntro()` + `game.loadSave(0)` and wait for `game.isGameLoaded()`.
 - Smoke test script: `tests/api_smoke.lua` (can be copied into game scripts temporarily; waits for `isPlayerPlaying()`/`game.isGameLoaded()`/`getPlayerChar()`).
 
 - `GameActions` (`src/game/GameActions.*`): async `game.loadSave(slot)` queue processed on game logic thread through internal MinHook on rsFRONTENDIDLE RVA 0x69A7C0; calls CheckSlot RVA 0x880A40 + DoSettings RVA 0x6032A0 then writes wantToRestart/wantToLoad. Status via `game.getLoadStatus()`, cancel via `game.cancelLoadSave()`. Do NOT call DoSettingsBeforeStartingAGame from D3D9 EndScene/render hook (stack overflow) - must be game logic thread.
-- `examples/autoload.lua` v1.3 now just calls `game.skipIntro()` + `game.loadSave(0)` and waits for `game.isGameLoaded()`.
+- Inline auto-load snippet: `function main() game.skipIntro(); game.loadSave(0) end`; `examples/` now contains only `example.lua`.
 - tests/api_smoke.lua updated with load status/validation checks; all pass in-game (09:57 test).
 
 - Lifecycle events implemented in `GameEvents` (`src/game/GameEvents.*`): MinHook on GenericLoad RVA 0x880D10, SaveSlot RVA 0x884520 (entry; calls GenericSave), GenericSave RVA 0x881B10 (returns bool); note 0x883800 is DeleteSaveSlot, NOT save. ScriptEngine::Tick polls GameEvents and broadcasts `onLoadGame()`, `onStartNewGame()`, `onSaveGame(slot)`; previousLoaded initialized to current game loaded at ScriptEngine::Initialize. Tested `onLoadGame` in-game (API_TEST_EVENT onLoadGame; PASS lifecycle load event 1/0).

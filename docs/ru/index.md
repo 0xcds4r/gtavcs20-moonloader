@@ -70,7 +70,7 @@ function main()
 end
 ```
 
-Примеры лежат в `examples/`: `hello.lua`, `game_api.lua`, `scm.lua`, `imgui.lua`, `ffi.lua`, `input_demo.lua`, `memory_demo.lua`, `vice_sandbox.lua`, `libraries_demo.lua`, `draw_demo.lua`, `tic_tac_toe.lua`, `camhunt.lua` (свободная камера, F5), `vcs_fix_menu.lua` (меню фиксов, F6), `vcs_wayland_fix.lua` (фикс ресайза под Wayland), `autoload.lua` (автозагрузка сохранения и пропуск вступлений).
+Пример лежит в `examples/example.lua`: заглушки всех событий (`onScriptLoad`, `onScriptTerminate`, `onScriptReload`, `onSystemInitialized`, `onScriptMessage`, `onSystemMessage`, `onExitScript`, `onQuitGame`, `onWindowMessage`, `onLoadGame`, `onStartNewGame`, `onSaveGame`, `onPlayerWasted`, `onPlayerRespawn`, `onWeaponFired`, `onMissionPassed`, `onPedKilled`, `onVehicleDestroyed`, `onVoiceCommand`) без логики и пример LuaJIT FFI в `main()`. Он же копируется в `scripts/` релизного ZIP и устанавливается `install.ps1`/`install.cmd`.
 
 ## Структура скрипта
 
@@ -80,7 +80,7 @@ end
 
 ### События
 
-`onScriptLoad`, `onScriptTerminate`, `onScriptReload(script)`, `onSystemInitialized`, `onScriptMessage`, `onSystemMessage`, `onExitScript`, `onQuitGame`, `onWindowMessage(msg, wparam, lparam)` (сообщения WndProc игры, доставляются в worker-поток; очередь до 256 сообщений), а также игровые события жизненного цикла `onLoadGame()`, `onStartNewGame()` и `onSaveGame(slot)` (слот 0-based), а также геймплейные события `onPlayerWasted()`, `onPlayerRespawn()`, `onWeaponFired(weapon, ammo)`, `onMissionPassed()`, `onPedKilled(handle)`, `onVehicleDestroyed(handle)`. Также доступны `addEventHandler(name, fn)` и `removeEventHandler(name, fn)` (возвращает число удалённых обработчиков). Обработчики можно добавлять из `main()`, событий и `lua_thread`; жизненные события доставляются в worker-поток плагина при загрузке сейва (`GenericLoad`), старте новой игры и успешном сохранении (`SaveSlot`).
+`onScriptLoad`, `onScriptTerminate`, `onScriptReload(script)`, `onSystemInitialized`, `onScriptMessage`, `onSystemMessage`, `onExitScript`, `onQuitGame`, `onWindowMessage(msg, wparam, lparam)` (сообщения WndProc игры, доставляются в worker-поток; очередь до 256 сообщений), а также игровые события жизненного цикла `onLoadGame()`, `onStartNewGame()` и `onSaveGame(slot)` (слот 0-based), а также геймплейные события `onPlayerWasted()`, `onPlayerRespawn()`, `onWeaponFired(weapon, ammo)`, `onMissionPassed()`, `onPedKilled(handle)`, `onVehicleDestroyed(handle)`, `onVoiceCommand()`. Полный список обработчиков с сигнатурами — в `examples/example.lua`. Также доступны `addEventHandler(name, fn)` и `removeEventHandler(name, fn)` (возвращает число удалённых обработчиков). Обработчики можно добавлять из `main()`, событий и `lua_thread`; жизненные события доставляются в worker-поток плагина при загрузке сейва (`GenericLoad`), старте новой игры и успешном сохранении (`SaveSlot`).
 
 ```lua
 function onScriptMessage(message, script)
@@ -187,7 +187,14 @@ end, 1, 2)
 - `game.trackPed(handle)` / `game.untrackPed(handle)`, `game.trackVehicle(handle)` / `game.untrackVehicle(handle)` — добавить сущность в отслеживание для `onPedKilled`/`onVehicleDestroyed` (сущности из `char.create`/`car.create` отслеживаются автоматически; удаление через `char.delete`/`car.delete` событие не вызывает).
 - `game.getSaveDirectory() -> string`, `game.isSaveSlotValid(slot) -> bool`, `game.getSaveSlotInfo(slot) -> table` (`slot`, `path`, `exists`, `valid`, `size`, `modified`), `game.deleteSaveSlot(slot) -> bool` — работа с файлами сохранений `GTAVCSsf1.b..GTAVCSsf8.b` в `Documents\GTA Vice City Stories User Files`.
 
-Пример: `examples/autoload.lua` (пропускает вступления через `game.skipIntro()` и загружает первый слот через `game.loadSave(0)`).
+Пример автозагрузки первого слота с пропуском вступлений:
+
+```lua
+function main()
+    game.skipIntro()
+    game.loadSave(0)
+end
+```
 
 ### HUD и блипы
 

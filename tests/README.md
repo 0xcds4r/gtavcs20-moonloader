@@ -15,7 +15,7 @@ All tests are self-cleaning: temporary scripts/markers and the test save slot `G
 These scripts were written for native Windows but could not be executed in the Linux/Wine development environment:
 
 - `windows_smoke.ps1` / `windows_smoke.cmd` — copies `api_smoke.lua` to `<game>/scripts/zz_api_test.lua`, backs up the previous `moonloader.log` to `moonloader.log.prev`, launches `gta_vcs.exe`, waits for `API_TEST_DONE errors=0`, checks for failures and cleans up.
-- Repository root `install.ps1` / `install.cmd` — installs `moonloader.dll` into `<game>/plugins`, creates `scripts`, copies examples and loader audio DLLs if present.
+- Repository root `install.ps1` / `install.cmd` — installs `moonloader.dll` into `<game>/plugins`, creates `scripts`, copies `example.lua` and loader audio DLLs if present.
 
 Run on Windows:
 

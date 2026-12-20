@@ -26,7 +26,7 @@ Lua-скрипты автоматически загружаются из `<game
 - Корутинный `main()` с `wait(ms)`, `wait(0)` (один кадр), `wait(-1)` (приостановить).
 - Дополнительные потоки через `lua_thread.create(fn, ...)`; события также выполняются как корутины и могут вызывать `wait()`.
 - MoonLoader-метаданные: `script_name`, `script_author`, `script_authors`, `script_version`, `script_version_number`, `script_description`, `script_dependencies`, `script_moonloader`, `script_url`, `script_properties`.
-- События: `onScriptLoad`, `onScriptTerminate`, `onSystemInitialized`, `onScriptMessage`, `onSystemMessage`, `onExitScript`, `onQuitGame`, `onWindowMessage(msg, wparam, lparam)`, игровые `onLoadGame()`, `onStartNewGame()`, `onSaveGame(slot)`, геймплейные `onPlayerWasted`, `onPlayerRespawn`, `onWeaponFired`, `onMissionPassed`, `onPedKilled`, `onVehicleDestroyed`, а также `addEventHandler(name, fn)` и `removeEventHandler(name, fn)` (возвращает число удалённых обработчиков). `require()` ищет модули в `<game>/scripts/`.
+- События: `onScriptLoad`, `onScriptTerminate`, `onScriptReload`, `onSystemInitialized`, `onScriptMessage`, `onSystemMessage`, `onExitScript`, `onQuitGame`, `onWindowMessage(msg, wparam, lparam)`, игровые `onLoadGame()`, `onStartNewGame()`, `onSaveGame(slot)`, геймплейные `onPlayerWasted`, `onPlayerRespawn`, `onWeaponFired`, `onMissionPassed`, `onPedKilled`, `onVehicleDestroyed`, `onVoiceCommand`, а также `addEventHandler(name, fn)` и `removeEventHandler(name, fn)` (возвращает число удалённых обработчиков). `require()` ищет модули в `<game>/scripts/`.
 - Управление скриптами: `script.load`, `script.find`, `script.list`, `script.get`, `script.this`; у объекта скрипта есть свойства и методы `pause` / `resume` / `unload` / `reload` / `isValid`.
 - INI-конфиги `inicfg.load` / `inicfg.save` в `<game>/scripts/config/`.
 - `memory.read` / `memory.write`, `getint8/16/32`, `setint8/16/32`, `getint64/setint64`, `getpointer/setpointer`, `getfloat/setfloat`, `getdouble/setdouble`, `readString/writeString`, `readBytes/writeBytes`, `valid`.
@@ -114,7 +114,7 @@ make -j8
 make install GAME_DIR=/path/to/GTAVCS20
 ```
 
-В Windows соберите `moonloader.dll` (или распакуйте релизный ZIP) и запустите `install.cmd` (или `powershell -ExecutionPolicy Bypass -File install.ps1`): скрипт копирует DLL в `<GTAVCS20>\plugins\`, создаёт `scripts\`, кладёт примеры, если их ещё нет, и копирует аудио-DLL загрузчика при наличии. `tests\windows_smoke.cmd` запускает Lua smoke-тест в игре на нативной Windows.
+В Windows соберите `moonloader.dll` (или распакуйте релизный ZIP) и запустите `install.cmd` (или `powershell -ExecutionPolicy Bypass -File install.ps1`): скрипт копирует DLL в `<GTAVCS20>\plugins\`, создаёт `scripts\`, кладёт `example.lua`, если его ещё нет, и копирует аудио-DLL загрузчика при наличии. `tests\windows_smoke.cmd` запускает Lua smoke-тест в игре на нативной Windows.
 
 Makefile собирает статическую LuaJIT из `third_party/luajit` с `LUAJIT_ENABLE_FFI=1` и `LUAJIT_ENABLE_LUA52COMPAT`, компилирует ImGui из `third_party/imgui` и MinHook из `third_party/minhook`, затем линкует всё в `moonloader.dll`. `make install` копирует `moonloader.dll` в `<game>/plugins/` и создаёт `<game>/scripts/`.
 
@@ -150,7 +150,7 @@ function main()
 end
 ```
 
-Примеры: `examples/hello.lua`, `examples/game_api.lua`, `examples/scm.lua`, `examples/imgui.lua`, `examples/ffi.lua`, `examples/input_demo.lua`, `examples/memory_demo.lua`, `examples/draw_demo.lua`, `examples/tic_tac_toe.lua`, `examples/camhunt.lua`, `examples/vcs_fix_menu.lua`, `examples/vcs_wayland_fix.lua`. В `scripts/` релизного ZIP попадают только `hello.lua` и `imgui.lua`; остальные примеры лежат в `examples/` репозитория.
+Пример: `examples/example.lua` — единственный пример в репозитории: заглушки всех событий (`onScriptLoad`, `onScriptTerminate`, `onScriptReload`, `onSystemInitialized`, `onScriptMessage`, `onSystemMessage`, `onExitScript`, `onQuitGame`, `onWindowMessage`, `onLoadGame`, `onStartNewGame`, `onSaveGame`, `onPlayerWasted`, `onPlayerRespawn`, `onWeaponFired`, `onMissionPassed`, `onPedKilled`, `onVehicleDestroyed`, `onVoiceCommand`) без логики и пример LuaJIT FFI в `main()`. Он же попадает в `scripts/` релизного ZIP.
 
 ## Поддерживаемый Lua API
 
