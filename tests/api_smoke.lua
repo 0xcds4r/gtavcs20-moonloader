@@ -159,6 +159,18 @@ function main()
         memory.free(bigBuf)
     end
     check("memory scan across chunk boundary", chunkOk)
+    local protBuf = memory.alloc(32)
+    local protOk = false
+    if protBuf then
+        memory.writeBytes(protBuf, "protect-test", false)
+        local changed, oldProt = memory.protect(protBuf, 32, "r")
+        local readable = memory.readString(protBuf, 32) == "protect-test" and
+            memory.readBytes(protBuf, 4) == "prot"
+        local restored = type(oldProt) == "number" and memory.protect(protBuf, 32, oldProt) == true
+        protOk = changed == true and type(oldProt) == "number" and readable and restored
+        memory.free(protBuf)
+    end
+    check("memory.protect", protOk)
 
     local hookCode = memory.alloc(16)
     local hookOk = false
