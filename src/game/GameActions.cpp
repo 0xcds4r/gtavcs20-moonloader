@@ -140,6 +140,14 @@ const char* GameActions::SaveStatusName(SaveStatus status)
     return "unknown";
 }
 
+void GameActions::NotifyLoadCompleted()
+{
+    if (loadStatus_.exchange(static_cast<int>(LoadStatus::Idle), std::memory_order_acq_rel) ==
+        static_cast<int>(LoadStatus::Scheduled)) {
+        // Completed load returns to idle; scripts get onLoadGame separately.
+    }
+}
+
 void GameActions::CancelLoadSave()
 {
     int slot = pendingSlot_.exchange(-1, std::memory_order_acq_rel);

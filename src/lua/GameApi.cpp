@@ -3,6 +3,7 @@
 #include "LuaScript.hpp"
 #include "ScriptEngine.hpp"
 #include "game/GameMemory.hpp"
+#include "core/FileSystem.hpp"
 #include "scm/ScmBridge.hpp"
 #include "common.h"
 
@@ -10,6 +11,9 @@ extern "C" {
 #include "lua.h"
 #include "lauxlib.h"
 }
+
+#include <windows.h>
+#include <shlobj.h>
 
 #include <cstdint>
 #include <cstring>
@@ -1001,6 +1005,104 @@ int LuaPickupAddBlip(lua_State* state)
         return 1;
     }
     PushHandleOrNil(state, outputs);
+    return 1;
+}
+
+namespace {
+
+bool ResolveSaveDirectory(std::string& out)
+{
+    char docs[MAX_PATH] = {};
+    if (SHGetFolderPathA(nullptr, CSIDL_PERSONAL, nullptr, SHGFP_TYPE_CURRENT, docs) != S_OK) return false;
+    out = docs;
+    if (!out.empty() && out.back() != '\\' && out.back() != '/') out += '\\';
+    out += "GTA Vice City Stories User Files\\";
+    return true;
+}
+
+std::string SaveSlotPath(const std::string& directory, int slot)
+{
+    return directory + "GTAVCSsf" + std::to_string(slot + 1) + ".b";
+}
+
+bool QuerySaveSlot(const std::string& directory, int slot, WIN32_FILE_ATTRIBUTE_DATA& data)
+{
+    std::string path = SaveSlotPath(directory, slot);
+    return GetFileAttributesExA(path.c_str(), GetFileExInfoStandard, &data) != 0 &&
+           (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0;
+}
+
+bool IsSaveFileValid(const WIN32_FILE_ATTRIBUTE_DATA& data)
+{
+    if ((data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) return false;
+    ULARGE_INTEGER size;
+    size.LowPart = data.nFileSizeLow;
+    size.HighPart = data.nFileSizeHigh;
+    return size.QuadPart > 0;
+}
+
+uint64_t FileTimeToUnix(const FILETIME& ft)
+{
+    ULARGE_INTEGER value;
+    value.LowPart = ft.dwLowDateTime;
+    value.HighPart = ft.dwHighDateTime;
+    if (value.QuadPart < 116444736000000000ULL) return 0;
+    return (value.QuadPart - 116444736000000000ULL) / 10000000ULL;
+}
+
+}
+
+int LuaIsSaveSlotValid(lua_State* state)
+{
+    int slot = static_cast<int>(luaL_checkinteger(state, 1));
+    std::string directory;
+    WIN32_FILE_ATTRIBUTE_DATA data{};
+    bool ok = slot >= 0 && slot <= 7 && ResolveSaveDirectory(directory) &&
+        QuerySaveSlot(directory, slot, data) && IsSaveFileValid(data);
+    lua_pushboolean(state, ok ? 1 : 0);
+    return 1;
+}
+
+int LuaGetSaveSlotInfo(lua_State* state)
+{
+    int slot = static_cast<int>(luaL_checkinteger(state, 1));
+    if (slot < 0 || slot > 7) { lua_pushnil(state); return 1; }
+    std::string directory;
+    if (!ResolveSaveDirectory(directory)) { lua_pushnil(state); return 1; }
+    std::string path = SaveSlotPath(directory, slot);
+    WIN32_FILE_ATTRIBUTE_DATA data{};
+    bool exists = QuerySaveSlot(directory, slot, data);
+    ULARGE_INTEGER size{};
+    size.LowPart = data.nFileSizeLow;
+    size.HighPart = data.nFileSizeHigh;
+    lua_newtable(state);
+    lua_pushinteger(state, slot); lua_setfield(state, -2, "slot");
+    lua_pushstring(state, path.c_str()); lua_setfield(state, -2, "path");
+    lua_pushboolean(state, exists ? 1 : 0); lua_setfield(state, -2, "exists");
+    lua_pushboolean(state, (exists && IsSaveFileValid(data)) ? 1 : 0); lua_setfield(state, -2, "valid");
+    lua_pushnumber(state, static_cast<lua_Number>(exists ? size.QuadPart : 0)); lua_setfield(state, -2, "size");
+    lua_pushnumber(state, static_cast<lua_Number>(exists ? FileTimeToUnix(data.ftLastWriteTime) : 0)); lua_setfield(state, -2, "modified");
+    return 1;
+}
+
+int LuaDeleteSaveSlot(lua_State* state)
+{
+    int slot = static_cast<int>(luaL_checkinteger(state, 1));
+    if (slot < 0 || slot > 7) { lua_pushboolean(state, 0); return 1; }
+    std::string directory;
+    if (!ResolveSaveDirectory(directory)) { lua_pushboolean(state, 0); return 1; }
+    std::string path = SaveSlotPath(directory, slot);
+    if (!fs::Exists(path)) { lua_pushboolean(state, 0); return 1; }
+    bool ok = DeleteFileA(path.c_str()) != 0;
+    lua_pushboolean(state, ok ? 1 : 0);
+    return 1;
+}
+
+int LuaGetSaveDirectory(lua_State* state)
+{
+    std::string directory;
+    if (!ResolveSaveDirectory(directory)) { lua_pushnil(state); return 1; }
+    lua_pushlstring(state, directory.data(), directory.size());
     return 1;
 }
 
@@ -2472,6 +2574,10 @@ void GameApi::Bind(lua_State* state, LuaScript& script)
     RegisterField(state, gameTable, "playSoundAt", &LuaPlaySoundAt, engine);
     RegisterField(state, gameTable, "isPointOnScreen", &LuaIsPointOnScreen, engine);
     bind("getZoneName", &LuaGameGetZoneName, -1);
+    bind("isSaveSlotValid", &LuaIsSaveSlotValid, -1);
+    bind("getSaveSlotInfo", &LuaGetSaveSlotInfo, -1);
+    bind("deleteSaveSlot", &LuaDeleteSaveSlot, -1);
+    bind("getSaveDirectory", &LuaGetSaveDirectory, -1);
     bind("getPlayerZone", &LuaGetPlayerZone, playerTable);
     RegisterField(state, playerTable, "getZone", &LuaGetPlayerZone, engine);
 

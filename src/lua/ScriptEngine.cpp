@@ -378,9 +378,27 @@ void ScriptEngine::ReloadAll()
     logger_.Info("Scripts reloaded: " + std::to_string(scripts_.size()));
 }
 
+void ScriptEngine::DispatchQuitGame()
+{
+    if (!started_ || quitDispatched_.load(std::memory_order_acquire)) return;
+    int attempts = 0;
+    while (attempts < 20 && !TryLockLua()) { Sleep(1); ++attempts; }
+    if (attempts >= 20) return;
+    if (!quitDispatched_.exchange(true, std::memory_order_acq_rel)) {
+        quitRequested_.store(false, std::memory_order_release);
+        BroadcastEvent("onQuitGame", nullptr, 0);
+    }
+    UnlockLua();
+}
+
 void ScriptEngine::OnWindowMessage(UINT message, WPARAM wParam, LPARAM lParam)
 {
     if (!started_ || stopWorker_.load(std::memory_order_relaxed)) return;
+    if (message == WM_CLOSE || message == WM_DESTROY ||
+        (message == WM_ENDSESSION && wParam != 0)) {
+        quitRequested_.store(true, std::memory_order_release);
+        DispatchQuitGame();
+    }
     std::lock_guard<std::mutex> lock(windowMessageMutex_);
     if (windowMessages_.size() >= 256) windowMessages_.pop_front();
     windowMessages_.push_back(WindowMessageEvent{
@@ -411,6 +429,7 @@ void ScriptEngine::DispatchGameEvents()
     if (!events_) return;
     GameEvents::Event event = events_->Poll();
     if (event.type == GameEvents::Type::LoadGame) {
+        if (actions_) actions_->NotifyLoadCompleted();
         BroadcastEvent("onLoadGame", nullptr, 0);
     } else if (event.type == GameEvents::Type::StartNewGame) {
         BroadcastEvent("onStartNewGame", nullptr, 0);
@@ -428,6 +447,7 @@ void ScriptEngine::Tick()
     InputState::Instance().Update();
     DispatchGameEvents();
     DispatchWindowMessages();
+    if (quitRequested_.load(std::memory_order_acquire)) DispatchQuitGame();
 
     std::string singleReload;
     {

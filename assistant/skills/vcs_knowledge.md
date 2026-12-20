@@ -337,3 +337,5 @@ All files are available locally (you have read/shell):
 - Smoke test verifies char.giveWeapon/hasWeapon/getCurrentWeapon/getAmmoInWeapon/removeWeapons on spawned char with weapon 22, ammo 30 (120 checks, errors=0).
 
 - setMaxWantedLevel is now registered globally and on game/player tables via bind (was game.* only). Smoke test checks aliases (121 checks, errors=0).
+
+- Save slot API: game.getSaveDirectory, isSaveSlotValid, getSaveSlotInfo, deleteSaveSlot; getLoadStatus resets from scheduled to idle after onLoadGame; onQuitGame now dispatched from WndProc WM_CLOSE/WM_DESTROY/WM_ENDSESSION (verified with wine taskkill).

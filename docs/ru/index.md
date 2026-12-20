@@ -176,10 +176,11 @@ end, 1, 2)
 ### Загрузка сохранения из скрипта
 
 - `game.loadSave(slot) -> bool` — поставить в очередь загрузку слота (0 = `GTAVCSsf1.b`); запрос выполняется на игровом потоке в главном меню (через хук `rsFRONTENDIDLE`) той же последовательностью, что и пункт Load Game: проверка слота, `DoSettingsBeforeStartingAGame`, `m_bWantToRestart`, `m_bWantToLoad`. Если идёт загрузка/игра, запрос остаётся в очереди до появления главного меню. Повторный запрос до выполнения вернёт `false`.
-- `game.getLoadStatus() -> "idle" | "pending" | "scheduled" | "no_valid_save" | "failed"`.
+- `game.getLoadStatus() -> "idle" | "pending" | "scheduled" | "no_valid_save" | "failed"`; после успешной загрузки (событие `onLoadGame`) возвращается в `idle`.
 - `game.cancelLoadSave()` — отменить ожидающий запрос.
 - `game.saveGame(slot) -> bool` — поставить в очередь сохранение в слот `0..7`; запись выполняется на игровом потоке (`SaveSlot`/`GenericSave`), после успеха рассылается событие `onSaveGame(slot)`. Повторный запрос до завершения вернёт `false`.
 - `game.getSaveStatus() -> "idle" | "pending" | "saved" | "failed"`, `game.cancelSaveGame()` — отменить ожидающее сохранение.
+- `game.getSaveDirectory() -> string`, `game.isSaveSlotValid(slot) -> bool`, `game.getSaveSlotInfo(slot) -> table` (`slot`, `path`, `exists`, `valid`, `size`, `modified`), `game.deleteSaveSlot(slot) -> bool` — работа с файлами сохранений `GTAVCSsf1.b..GTAVCSsf8.b` в `Documents\GTA Vice City Stories User Files`.
 
 Пример: `examples/autoload.lua` (пропускает вступления через `game.skipIntro()` и загружает первый слот через `game.loadSave(0)`).
 

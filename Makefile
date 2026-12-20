@@ -69,7 +69,7 @@ CXXFLAGS := -std=c++17 -O2 -Wall -Wextra -MMD -MP -Iinclude -Isrc -I$(LUAJIT_DIR
 	-DIMGUI_IMPL_WIN32_DISABLE_GAMEPAD
 CFLAGS := -O2 -Wall -Wextra -MMD -MP -I$(MINHOOK_DIR)/include -I$(MINHOOK_DIR)/src
 LDFLAGS := -shared -Wl,--kill-at -static
-LDLIBS := -ld3d9 -lgdi32 -luser32 -limm32 -ldwmapi -lws2_32 -lwinmm -lcrypt32 -ladvapi32
+LDLIBS := -ld3d9 -lgdi32 -luser32 -limm32 -ldwmapi -lws2_32 -lwinmm -lcrypt32 -ladvapi32 -lshell32
 
 CPP_SOURCES := $(wildcard src/*.cpp src/core/*.cpp src/game/*.cpp src/lua/*.cpp src/scm/*.cpp src/ui/*.cpp src/console/*.cpp src/input/*.cpp src/ai/*.cpp)
 CPP_OBJS := $(patsubst src/%.cpp,$(BUILD_DIR)/%.o,$(CPP_SOURCES))

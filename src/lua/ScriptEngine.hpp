@@ -65,6 +65,7 @@ public:
 
     void OnLuaPrint(LuaScript& source, const std::string& message);
     void OnWindowMessage(UINT message, WPARAM wParam, LPARAM lParam);
+    void DispatchQuitGame();
     void SystemMessage(const std::string& message, int type = 0);
     void BroadcastEvent(const std::string& eventName,
                         const std::function<void(lua_State*)>& pushArguments,
@@ -121,6 +122,8 @@ private:
     bool dispatchingMessage_ = false;
     std::atomic<bool> ticking_{false};
     std::atomic<bool> reloadRequested_{false};
+    std::atomic<bool> quitRequested_{false};
+    std::atomic<bool> quitDispatched_{false};
     std::atomic<bool> stopWorker_{false};
     HANDLE frameEvent_ = nullptr;
     HANDLE workerThread_ = nullptr;

@@ -39,6 +39,7 @@ public:
     LoadStatus GetLoadStatus() const;
     static const char* StatusName(LoadStatus status);
 
+    void NotifyLoadCompleted();
     bool RequestSaveGame(int slot);
     void CancelSaveGame();
     SaveStatus GetSaveStatus() const;

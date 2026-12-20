@@ -175,10 +175,11 @@ Available globally and through the `game`, `player`, `char` and `car` tables.
 ### Loading a save from a script
 
 - `game.loadSave(slot) -> bool` — queue loading a slot (0 = `GTAVCSsf1.b`); the request is executed on the game thread in the main menu (via an `rsFRONTENDIDLE` hook) using the same sequence as the Load Game menu action: slot validation, `DoSettingsBeforeStartingAGame`, `m_bWantToRestart`, `m_bWantToLoad`. If called during startup/gameplay, it stays pending until the main menu appears. A second request before completion returns `false`.
-- `game.getLoadStatus() -> "idle" | "pending" | "scheduled" | "no_valid_save" | "failed"`.
+- `game.getLoadStatus() -> "idle" | "pending" | "scheduled" | "no_valid_save" | "failed"`; after a successful load (`onLoadGame`) it returns to `idle`.
 - `game.cancelLoadSave()` — cancel a pending request.
 - `game.saveGame(slot) -> bool` — queue saving to slot `0..7`; the write runs on the game thread (`SaveSlot`/`GenericSave`) and dispatches `onSaveGame(slot)` on success. A second request before completion returns `false`.
 - `game.getSaveStatus() -> "idle" | "pending" | "saved" | "failed"`, `game.cancelSaveGame()` — cancel a pending save.
+- `game.getSaveDirectory() -> string`, `game.isSaveSlotValid(slot) -> bool`, `game.getSaveSlotInfo(slot) -> table` (`slot`, `path`, `exists`, `valid`, `size`, `modified`), `game.deleteSaveSlot(slot) -> bool` — inspect/delete save files `GTAVCSsf1.b..GTAVCSsf8.b` in `Documents\GTA Vice City Stories User Files`.
 
 See `examples/autoload.lua` (skips intro movies via `game.skipIntro()` and loads slot 0 via `game.loadSave(0)`).
 

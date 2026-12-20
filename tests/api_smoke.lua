@@ -127,10 +127,21 @@ function main()
     check("game state", game.getState() == game.state.PLAYING_GAME and game.isGameLoaded() and
         not game.isMenuActive(), tostring(game.getState()))
     check("game load status", type(game.getLoadStatus) == "function" and
-        game.getLoadStatus() == "scheduled" and type(game.cancelLoadSave) == "function",
+        game.getLoadStatus() == "idle" and type(game.cancelLoadSave) == "function",
         tostring(game.getLoadStatus()))
     check("game loadSave validation", game.loadSave(-1) == false and game.loadSave(8) == false and game.loadSave(32) == false)
     check("game saveGame validation", game.saveGame(-1) == false and game.saveGame(8) == false)
+    local saveDir = getSaveDirectory()
+    local info0 = game.getSaveSlotInfo(0)
+    local info7 = game.getSaveSlotInfo(7)
+    check("save slot info", type(saveDir) == "string" and doesDirectoryExist(saveDir) == true and
+        type(info0) == "table" and info0.exists == true and info0.valid == true and
+        type(info0.size) == "number" and info0.size > 0 and type(info0.modified) == "number" and
+        info0.modified > 0 and type(info7) == "table" and info7.exists == false and
+        info7.valid == false and game.isSaveSlotValid(0) == true and
+        game.isSaveSlotValid(7) == false and game.getSaveSlotInfo(-1) == nil and
+        game.getSaveSlotInfo(8) == nil and game.getSaveSlotInfo(0).slot == 0,
+        tostring(saveDir) .. "/" .. tostring(info0 and info0.size))
     local metaSelf = script.this
     check("script metadata properties", metaSelf ~= nil and metaSelf.versionNumber == 7 and
         metaSelf.url == "https://example.test/script" and metaSelf.moonloaderVersion == 20 and
@@ -846,6 +857,12 @@ function main()
     wait(300)
     check("onSaveGame event", lifecycle.save >= 1 and lifecycle.saveSlot == 7,
         tostring(lifecycle.save) .. "/" .. tostring(lifecycle.saveSlot))
+    local savedInfo = game.getSaveSlotInfo(7)
+    check("saved slot visible", game.isSaveSlotValid(7) == true and type(savedInfo) == "table" and
+        savedInfo.exists == true and savedInfo.valid == true and savedInfo.size > 0 and
+        savedInfo.modified > 0, tostring(savedInfo and savedInfo.size))
+    check("deleteSaveSlot", game.deleteSaveSlot(7) == true and game.isSaveSlotValid(7) == false and
+        game.getSaveSlotInfo(7).exists == false and game.deleteSaveSlot(7) == false)
 
     local queued = game.loadSave(0)
     local pendingStatus = game.getLoadStatus()
