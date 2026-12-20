@@ -303,3 +303,5 @@ end
 - ImGui smoke test expanded inside on_draw: checkbox, slider_float, drag_float/int, input_text/multiline/int/float, combo, color_edit3, progress_bar, collapsing_header, is_item_hovered/clicked, push/pop_item_width all return expected values without errors (108 checks, errors=0).
 
 - Smoke test verifies game.setTimeOfDay roundtrip with current hour/minute and hud.setVisible/setRadarVisible(true) (110 checks, errors=0).
+
+- inicfg.save now calls fs::EnsureParentDirectory so nested config paths (e.g. subdir/file.ini) work; smoke test saves/loads sub/zz_api_test_sub/nested.ini and removes file+dir (111 checks, errors=0).

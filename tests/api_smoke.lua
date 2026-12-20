@@ -246,6 +246,16 @@ function main()
     local configFile = getConfigDirectory() .. "\\zz_api_test.ini"
     os.remove(configFile)
     check("inicfg roundtrip", iniOk)
+    local nestedName = "zz_api_test_sub/nested.ini"
+    local nestedSaved = inicfg.save({ value = "nested" }, nestedName)
+    local nestedLoaded = inicfg.load({}, nestedName)
+    local configDir = getConfigDirectory()
+    local nestedPath = configDir .. "\\zz_api_test_sub\\nested.ini"
+    local nestedOk = nestedSaved == true and nestedLoaded ~= nil and nestedLoaded.value == "nested"
+    os.remove(nestedPath)
+    local lfsApi = require("lfs")
+    if lfsApi then lfsApi.rmdir(configDir .. "\\zz_api_test_sub") end
+    check("inicfg nested path", nestedOk and doesDirectoryExist(configDir .. "\\zz_api_test_sub") == false)
 
     local consoleOk, consoleOut = console.exec("echo API_TEST_CONSOLE_PROBE")
     local consoleVerOk, consoleVer = console.exec("version")

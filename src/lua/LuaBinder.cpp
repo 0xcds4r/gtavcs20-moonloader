@@ -1957,6 +1957,10 @@ int LuaBinder::IniSave(lua_State* state)
     if (lua_isstring(state, 2)) filename = lua_tostring(state, 2);
     if (filename.empty()) filename = script->Name() + ".ini";
     std::string path = script->Engine().Paths().ResolveUnderConfig(filename);
+    if (!fs::EnsureParentDirectory(path)) {
+        lua_pushboolean(state, 0);
+        return 1;
+    }
 
     std::ostringstream out;
     WriteIniTable(out, state, tableIndex, "");
