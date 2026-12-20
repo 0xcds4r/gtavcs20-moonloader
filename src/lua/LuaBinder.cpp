@@ -138,6 +138,32 @@ void ParseIniIntoTable(lua_State* state, const std::string& content, int tableIn
     }
 }
 
+bool WriteIniScalar(std::ostringstream& out, lua_State* state, int index)
+{
+    if (lua_isboolean(state, index)) {
+        out << (lua_toboolean(state, index) ? "true" : "false");
+        return true;
+    }
+    if (lua_isnumber(state, index)) {
+        char buffer[64];
+        std::snprintf(buffer, sizeof(buffer), "%.14g", lua_tonumber(state, index));
+        out << buffer;
+        return true;
+    }
+    if (lua_isstring(state, index)) {
+        size_t length = 0;
+        const char* text = lua_tolstring(state, index, &length);
+        if (!text) return false;
+        bool quote = length > 0 && (text[0] == ' ' || text[0] == '\t' ||
+                                    text[length - 1] == ' ' || text[length - 1] == '\t');
+        if (quote) out << '"';
+        out.write(text, static_cast<std::streamsize>(length));
+        if (quote) out << '"';
+        return true;
+    }
+    return false;
+}
+
 void WriteIniTable(std::ostringstream& out, lua_State* state, int tableIndex, const std::string& prefix)
 {
     lua_pushnil(state);
@@ -147,11 +173,7 @@ void WriteIniTable(std::ostringstream& out, lua_State* state, int tableIndex, co
             if (!lua_istable(state, -1)) {
                 if (prefix.empty()) {
                     out << key << "=";
-                    if (lua_isboolean(state, -1)) {
-                        out << (lua_toboolean(state, -1) ? "true" : "false");
-                    } else {
-                        out << lua_tostring(state, -1);
-                    }
+                    WriteIniScalar(out, state, -1);
                     out << "\r\n";
                 }
             }
@@ -173,13 +195,7 @@ void WriteIniSections(std::ostringstream& out, lua_State* state, int tableIndex)
                 if (lua_isstring(state, -2)) {
                     std::string key = lua_tostring(state, -2);
                     out << key << "=";
-                    if (lua_isboolean(state, -1)) {
-                        out << (lua_toboolean(state, -1) ? "true" : "false");
-                    } else if (lua_isnumber(state, -1)) {
-                        out << lua_tonumber(state, -1);
-                    } else if (lua_isstring(state, -1)) {
-                        out << lua_tostring(state, -1);
-                    }
+                    WriteIniScalar(out, state, -1);
                     out << "\r\n";
                 }
                 lua_pop(state, 1);

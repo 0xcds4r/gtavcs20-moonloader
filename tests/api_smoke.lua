@@ -122,6 +122,21 @@ function main()
     local mx = input.getMousePos()
     check("input.getMousePos", mx == nil or type(mx) == "number")
 
+    local iniData = {
+        title = "  spaced  ", number = 12.5, enabled = true,
+        ignoredFn = function() end, nested = { x = 1 },
+        section = { a = "text", b = 42, c = false, bad = {}, fn = function() end },
+    }
+    local iniSaved = inicfg.save(iniData, "zz_api_test.ini")
+    local iniLoaded = inicfg.load({ title = "default", section = { a = "x", extra = "keep" } }, "zz_api_test.ini")
+    local iniOk = iniSaved == true and iniLoaded ~= nil and iniLoaded.title == "  spaced  " and
+        iniLoaded.number == 12.5 and iniLoaded.enabled == true and
+        iniLoaded.section and iniLoaded.section.a == "text" and iniLoaded.section.b == 42 and
+        iniLoaded.section.c == false and iniLoaded.section.extra == "keep"
+    local configFile = getConfigDirectory() .. "\\zz_api_test.ini"
+    os.remove(configFile)
+    check("inicfg roundtrip", iniOk)
+
     local removed = removeEventHandler("onScriptMessage", function() end)
     check("removeEventHandler missing", removed == 0, removed)
 
