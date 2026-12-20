@@ -1913,6 +1913,60 @@ int LuaGetCarModel(lua_State* state)
     return 1;
 }
 
+int LuaCarGetDriver(lua_State* state)
+{
+    uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    std::vector<uint32_t> outputs;
+    if (!InvokeOutputs("get_driver_of_car", { ScmInput::MakeInt(handle) }, outputs) || outputs.empty()) {
+        lua_pushnil(state);
+        return 1;
+    }
+    uint32_t driver = static_cast<uint32_t>(outputs[0]);
+    if (!driver || driver == 0xFFFFFFFFu) { lua_pushnil(state); return 1; }
+    lua_pushnumber(state, static_cast<lua_Number>(driver));
+    return 1;
+}
+
+int LuaCarGetPassenger(lua_State* state)
+{
+    uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    int seat = static_cast<int>(luaL_checkinteger(state, 2));
+    std::vector<uint32_t> outputs;
+    if (!InvokeOutputs("get_char_in_car_passenger_seat",
+                       { ScmInput::MakeInt(handle), ScmInput::MakeInt(seat) }, outputs) || outputs.empty()) {
+        lua_pushnil(state);
+        return 1;
+    }
+    uint32_t passenger = static_cast<uint32_t>(outputs[0]);
+    if (!passenger || passenger == 0xFFFFFFFFu) { lua_pushnil(state); return 1; }
+    lua_pushnumber(state, static_cast<lua_Number>(passenger));
+    return 1;
+}
+
+int LuaCarGetPassengerCount(lua_State* state)
+{
+    uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    std::vector<uint32_t> outputs;
+    if (!InvokeOutputs("get_number_of_passengers", { ScmInput::MakeInt(handle) }, outputs) || outputs.empty()) {
+        lua_pushnil(state);
+        return 1;
+    }
+    lua_pushinteger(state, BitsToInt(outputs[0]));
+    return 1;
+}
+
+int LuaCarGetMaxPassengerCount(lua_State* state)
+{
+    uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    std::vector<uint32_t> outputs;
+    if (!InvokeOutputs("get_maximum_number_of_passengers", { ScmInput::MakeInt(handle) }, outputs) || outputs.empty()) {
+        lua_pushnil(state);
+        return 1;
+    }
+    lua_pushinteger(state, BitsToInt(outputs[0]));
+    return 1;
+}
+
 int LuaGetCarMaxHealth(lua_State* state)
 {
     uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1));
@@ -2164,6 +2218,10 @@ void GameApi::Bind(lua_State* state, LuaScript& script)
     RegisterField(state, carTable, "getSpeed", &LuaGetCarSpeed, engine);
     RegisterField(state, carTable, "getMaxHealth", &LuaGetCarMaxHealth, engine);
     RegisterField(state, carTable, "setMaxHealth", &LuaSetCarMaxHealth, engine);
+    RegisterField(state, carTable, "getDriver", &LuaCarGetDriver, engine);
+    RegisterField(state, carTable, "getPassenger", &LuaCarGetPassenger, engine);
+    RegisterField(state, carTable, "getPassengerCount", &LuaCarGetPassengerCount, engine);
+    RegisterField(state, carTable, "getMaxPassengerCount", &LuaCarGetMaxPassengerCount, engine);
     RegisterField(state, playerTable, "getPos", &LuaGetPlayerPos, engine);
     RegisterField(state, playerTable, "getCoordinates", &LuaGetPlayerPos, engine);
     RegisterField(state, playerTable, "setPos", &LuaSetPlayerPos, engine);

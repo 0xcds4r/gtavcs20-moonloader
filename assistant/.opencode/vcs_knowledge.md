@@ -311,3 +311,5 @@ end
 - tests/ai_bridge_smoke.sh now also tests POST /api/console/open (status console_open:true) and /api/console/close (console_open:false); passes (AI_BRIDGE_SMOKE_DONE).
 
 - script_authors/script_dependencies/script_properties now accept table arrays and variadic strings (previously table arg errored in luaL_optstring). Script objects expose versionNumber, url, moonloaderVersion, dependencies, properties. Smoke test checks metadata (112 checks, errors=0).
+
+- Added car.getDriver/getPassenger/getPassengerCount/getMaxPassengerCount (SCM get_driver_of_car/get_char_in_car_passenger_seat/get_number_of_passengers/get_maximum_number_of_passengers). Empty seats return 0xFFFFFFFF from SCM, normalized to nil. Smoke test verifies empty spawned car: nil/nil/0/1 (113 checks, errors=0).

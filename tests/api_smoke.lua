@@ -666,6 +666,15 @@ function main()
             local setMaxOk = type(maxHealth) == "number" and maxHealth > 0 and
                 car.setMaxHealth(carHandle, maxHealth) == true
             check("car max health", setMaxOk, tostring(maxHealth))
+            local carDriver = car.getDriver(carHandle)
+            local carPassenger = car.getPassenger(carHandle, 0)
+            local passengers = car.getPassengerCount(carHandle)
+            local maxPassengers = car.getMaxPassengerCount(carHandle)
+            check("car occupants", carDriver == nil and carPassenger == nil and
+                type(passengers) == "number" and passengers == 0 and
+                type(maxPassengers) == "number" and maxPassengers >= 0,
+                tostring(carDriver) .. "/" .. tostring(carPassenger) .. "/" ..
+                tostring(passengers) .. "/" .. tostring(maxPassengers))
             check("car conditions", car.isDead(carHandle) == false and
                 type(car.isOnScreen(carHandle)) == "boolean" and
                 type(car.isOnFire(carHandle)) == "boolean" and
