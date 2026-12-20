@@ -263,3 +263,5 @@ end
 - ScriptEngine::UnloadScript/ReloadScript/ReloadAll now defer (RequestUnload/RequestReload) when called while currentScript_ is executing, e.g. via console.exec from Lua; prevents destroying the currently executing Lua state. Non-worker API/console calls keep immediate behavior. Smoke test covers console.exec("unload zz_victim2") deferred unload (96 checks, errors=0); AI bridge smoke passes.
 
 - Smoke test now verifies onScriptLoad and onExitScript delivery via marker files written by a dynamically loaded victim script (97 checks, errors=0).
+
+- Added game.forceWeather(id) (SCM force_weather) and game.releaseWeather() (release_weather). Smoke test stores/forces/releases/restores weather via store_weather/restore_weather (98 checks, errors=0).

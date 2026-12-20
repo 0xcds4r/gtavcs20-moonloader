@@ -420,6 +420,13 @@ function main()
         tostring(unloadOk) .. "/" .. tostring(victim2 and victim2:isValid()))
     os.remove(victim2File)
 
+    store_weather()
+    local forceOk = game.forceWeather(5)
+    local releaseOk = game.releaseWeather()
+    restore_weather()
+    check("game weather controls", forceOk == true and releaseOk == true,
+        tostring(forceOk) .. "/" .. tostring(releaseOk))
+
     local pzx, pzy, pzz = getPlayerPos()
     local zoneName = pzx and game.getZoneName(pzx, pzy, pzz) or nil
     check("game.getZoneName", type(zoneName) == "string" and #zoneName > 0, tostring(zoneName))

@@ -370,6 +370,19 @@ int LuaSetTimeOfDay(lua_State* state)
     return 1;
 }
 
+int LuaForceWeather(lua_State* state)
+{
+    int weather = static_cast<int>(luaL_checkinteger(state, 1));
+    lua_pushboolean(state, InvokeBool("force_weather", { ScmInput::MakeInt(weather) }) ? 1 : 0);
+    return 1;
+}
+
+int LuaReleaseWeather(lua_State* state)
+{
+    lua_pushboolean(state, InvokeBool("release_weather", {}) ? 1 : 0);
+    return 1;
+}
+
 int LuaForceWeatherNow(lua_State* state)
 {
     int weather = static_cast<int>(luaL_checkinteger(state, 1));
@@ -1992,6 +2005,8 @@ void GameApi::Bind(lua_State* state, LuaScript& script)
     bind("clearArea", &LuaClearArea, -1);
     bind("setTimeOfDay", &LuaSetTimeOfDay, -1);
     bind("forceWeatherNow", &LuaForceWeatherNow, -1);
+    bind("forceWeather", &LuaForceWeather, -1);
+    bind("releaseWeather", &LuaReleaseWeather, -1);
     bind("addExplosion", &LuaAddExplosion, -1);
 
     bind("charExists", &LuaCharExists, charTable);
