@@ -307,3 +307,5 @@ end
 - inicfg.save now calls fs::EnsureParentDirectory so nested config paths (e.g. subdir/file.ini) work; smoke test saves/loads sub/zz_api_test_sub/nested.ini and removes file+dir (111 checks, errors=0).
 
 - inicfg writer now skips keys with unsupported value types entirely (instead of writing key= with empty value); smoke test asserts ignoredFn/bad/fn are absent after load (111 checks, errors=0).
+
+- tests/ai_bridge_smoke.sh now also tests POST /api/console/open (status console_open:true) and /api/console/close (console_open:false); passes (AI_BRIDGE_SMOKE_DONE).

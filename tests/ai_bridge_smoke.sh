@@ -77,6 +77,16 @@ grep -q '"ok":true' "$TMP/delete.json" || fail "POST /api/scripts/delete"
 [ ! -e "$GAME_DIR/scripts/zz_bridge_smoke.lua" ] || fail "script delete left file on disk"
 echo "PASS scripts write/read/delete"
 
+curl -s --max-time 3 -X POST "$BASE/api/console/open" >"$TMP/console_open.json"
+grep -q '"ok":true' "$TMP/console_open.json" || fail "POST /api/console/open"
+curl -s --max-time 3 "$BASE/api/status" >"$TMP/status_open.json"
+grep -q '"console_open":true' "$TMP/status_open.json" || fail "console_open did not become true"
+curl -s --max-time 3 -X POST "$BASE/api/console/close" >"$TMP/console_close.json"
+grep -q '"ok":true' "$TMP/console_close.json" || fail "POST /api/console/close"
+curl -s --max-time 3 "$BASE/api/status" >"$TMP/status_closed.json"
+grep -q '"console_open":false' "$TMP/status_closed.json" || fail "console_open did not become false"
+echo "PASS console open/close"
+
 curl -s --max-time 5 "$BASE/api/screenshot" -o "$TMP/shot.png" || fail "GET /api/screenshot"
 size=$(wc -c <"$TMP/shot.png")
 [ "$size" -gt 1000 ] || fail "screenshot too small: $size bytes"
