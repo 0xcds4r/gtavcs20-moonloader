@@ -1674,7 +1674,7 @@ int LuaBinder::MemoryWriteString(lua_State* state)
     const char* text = luaL_checklstring(state, 2, &len);
     bool nullTerminate = lua_isnoneornil(state, 3) ? true : (lua_toboolean(state, 3) != 0);
     if (!text) { lua_pushboolean(state, 0); return 1; }
-    bool ok = SafeWrite(address, text, len, false);
+    bool ok = len == 0 ? (address != 0) : SafeWrite(address, text, len, false);
     if (ok && nullTerminate) {
         char zero = 0;
         ok = SafeWrite(address + len, &zero, 1, false);
@@ -1700,7 +1700,8 @@ int LuaBinder::MemoryWriteBytes(lua_State* state)
     size_t len = 0;
     const char* data = luaL_checklstring(state, 2, &len);
     bool unprotect = lua_toboolean(state, 3) != 0;
-    lua_pushboolean(state, data && SafeWrite(address, data, len, unprotect));
+    bool ok = data && (len == 0 ? (address != 0) : SafeWrite(address, data, len, unprotect));
+    lua_pushboolean(state, ok ? 1 : 0);
     return 1;
 }
 

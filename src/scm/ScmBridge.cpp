@@ -484,7 +484,7 @@ std::vector<const ScmCommandInfo*> ScmBridge::SearchCommands(const std::string& 
     std::string q;
     q.reserve(query.size());
     for (char c : query) q.push_back(static_cast<char>(std::tolower(static_cast<unsigned char>(c))));
-    if (limit == 0) limit = 1;
+    if (limit == 0) limit = 50;
     if (limit > 200) limit = 200;
     for (size_t i = 0; i < g_scmCommandCount && result.size() < limit; ++i) {
         const ScmCommandInfo& info = g_scmCommands[i];

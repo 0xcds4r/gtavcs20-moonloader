@@ -44,6 +44,10 @@ function main()
         game.getLoadStatus() == "scheduled" and type(game.cancelLoadSave) == "function",
         tostring(game.getLoadStatus()))
     check("game loadSave validation", game.loadSave(-1) == false and game.loadSave(8) == false and game.loadSave(32) == false)
+    check("game saveGame validation", game.saveGame(-1) == false and game.saveGame(8) == false)
+    check("script invalid lookups", script.load("__no_such_script__.lua") == nil and
+        script.find("__no_such_script__") == nil and script.get(999999) == nil and
+        script.this ~= nil and script.this.id == thisScript().id)
     check("input table", type(input) == "table" and type(input.keyState) == "function" and
         type(input.mouseButtonState) == "function")
     check("isKeyReleased global", type(isKeyReleased) == "function" and type(isKeyUp) == "function")
@@ -119,8 +123,17 @@ function main()
         if not okPtr then print("API_TEST_FFI_ERR " .. tostring(ptrErr)) end
         ffiOk = okPtr
     end
+    local emptyWriteOk = false
+    if memBuf then
+        memory.writeString(memBuf, "xyz", true)
+        emptyWriteOk = memory.writeString(memBuf, "", true) == true and
+            memory.readString(memBuf, 8) == "" and
+            memory.writeBytes(memBuf, "", false) == true and
+            memory.writeString(0, "", true) == false
+    end
     if memBuf then memory.free(memBuf) end
     check("memory negative writes", memOk)
+    check("memory empty writes", emptyWriteOk)
     check("memory FFI cdata addresses", ffiOk)
     check("memory pattern nibble wildcards", patternOk)
     local bigBuf = memory.alloc(5 * 1024 * 1024)

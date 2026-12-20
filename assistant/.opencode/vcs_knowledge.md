@@ -235,3 +235,5 @@ end
 - Added lua_thread object resume() (Unpark sets wakeTick_=0 for parked wait(-1) threads); docs previously promised resume but no method existed. Test covers wait(-1) paused -> resume -> dead (83 checks, errors=0).
 
 - Smoke test now verifies embedded libraries lfs, cjson, lpeg, bit, ffi, jit and socket.core load and basic functions work (84 checks, errors=0).
+
+- memory.writeString/writeBytes now accept empty data for a valid address (writeString with nullTerminate writes NUL and returns true) instead of failing SafeWrite(size=0); invalid address 0 returns false. ScmBridge::SearchCommands limit 0 defaults to 50. Smoke test adds saveGame validation, invalid script lookups, script.this, empty writes (87 checks, errors=0).
