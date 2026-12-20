@@ -293,6 +293,11 @@ void ScriptEngine::RemoveFinishedScripts()
 
 void ScriptEngine::ReloadAll()
 {
+    if (currentScript_) {
+        // Called from Lua (for example via console.exec): defer until the tick ends.
+        RequestReload();
+        return;
+    }
     logger_.Info("Reloading scripts");
     for (auto& script : scripts_) {
         if (script) script->Shutdown(false);
@@ -423,6 +428,11 @@ LuaScript* ScriptEngine::ReloadScript(const std::string& query, std::string& err
         LeaveCriticalSection(&luaLock_);
         return nullptr;
     }
+    if (currentScript_) {
+        target->RequestReload();
+        LeaveCriticalSection(&luaLock_);
+        return target;
+    }
     std::string path = target->Path();
     for (auto it = scripts_.begin(); it != scripts_.end(); ++it) {
         if (it->get() == target) {
@@ -463,6 +473,12 @@ bool ScriptEngine::UnloadScript(const std::string& query)
     if (!target) {
         LeaveCriticalSection(&luaLock_);
         return false;
+    }
+    if (currentScript_) {
+        // Called from Lua (for example via console.exec): request a deferred unload.
+        target->RequestUnload();
+        LeaveCriticalSection(&luaLock_);
+        return true;
     }
     for (auto it = scripts_.begin(); it != scripts_.end(); ++it) {
         if (it->get() == target) {

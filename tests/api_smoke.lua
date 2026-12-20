@@ -389,6 +389,21 @@ function main()
     removeEventHandler("onScriptTerminate", onTerminate)
     os.remove(victimFile)
 
+    local victim2File = scriptsPath .. "zz_victim2.lua"
+    local v2f = io.open(victim2File, "wb")
+    if v2f then
+        v2f:write("script_name(\"zz_victim2\")\nfunction main()\n  while true do wait(100) end\nend\n")
+        v2f:close()
+    end
+    local victim2 = script.load("zz_victim2.lua")
+    if victim2 then wait(100) end
+    local unloadOk, unloadOut = console.exec("unload zz_victim2")
+    if victim2 then wait(250) end
+    check("console.unload deferred", victim2 ~= nil and unloadOk == true and
+        tostring(unloadOut):find("Unloaded script", 1, true) ~= nil and victim2:isValid() == false,
+        tostring(unloadOk) .. "/" .. tostring(victim2 and victim2:isValid()))
+    os.remove(victim2File)
+
     local pzx, pzy, pzz = getPlayerPos()
     local zoneName = pzx and game.getZoneName(pzx, pzy, pzz) or nil
     check("game.getZoneName", type(zoneName) == "string" and #zoneName > 0, tostring(zoneName))
