@@ -1077,29 +1077,6 @@ void PushHandleArray(lua_State* state, const std::vector<uint32_t>& handles)
     }
 }
 
-void CollectNearbyHandles(const std::vector<uint32_t>& handles, const char* command,
-                          float x, float y, float z, float radius, size_t limit,
-                          std::vector<uint32_t>& out)
-{
-    out.clear();
-    if (radius < 0.0f) radius = 0.0f;
-    float radiusSquared = radius * radius;
-    std::vector<std::pair<float, uint32_t>> found;
-    for (uint32_t handle : handles) {
-        float hx = 0.0f, hy = 0.0f, hz = 0.0f;
-        if (!CallGetCoordinates(command, handle, hx, hy, hz)) continue;
-        float dx = hx - x, dy = hy - y, dz = hz - z;
-        float distance = dx * dx + dy * dy + dz * dz;
-        if (distance <= radiusSquared) found.emplace_back(distance, handle);
-    }
-    std::sort(found.begin(), found.end(),
-              [](const auto& a, const auto& b) { return a.first < b.first; });
-    for (const auto& entry : found) {
-        out.push_back(entry.second);
-        if (out.size() >= limit) break;
-    }
-}
-
 }
 
 int LuaGameGetPeds(lua_State* state)
@@ -1151,6 +1128,18 @@ int LuaGameGetTrackedObjects(lua_State* state)
     return 1;
 }
 
+int LuaGameGetVehicles(lua_State* state)
+{
+    ScriptEngine* engine = UpvalueEngine(state);
+    size_t limit = static_cast<size_t>(luaL_optinteger(state, 1, 256));
+    if (limit == 0) limit = 256;
+    if (limit > 1024) limit = 1024;
+    std::vector<uint32_t> handles;
+    if (engine) engine->Game().GetVehicles(handles, limit);
+    PushHandleArray(state, handles);
+    return 1;
+}
+
 int LuaGameGetNearbyVehicles(lua_State* state)
 {
     ScriptEngine* engine = UpvalueEngine(state);
@@ -1162,10 +1151,19 @@ int LuaGameGetNearbyVehicles(lua_State* state)
     if (limit == 0) limit = 32;
     if (limit > 256) limit = 256;
     std::vector<uint32_t> handles;
-    if (engine) {
-        auto tracked = engine->Events().TrackedVehicles();
-        CollectNearbyHandles(tracked, "get_car_coordinates", x, y, z, radius, limit, handles);
-    }
+    if (engine) engine->Game().GetNearbyVehicles(x, y, z, radius, handles, limit);
+    PushHandleArray(state, handles);
+    return 1;
+}
+
+int LuaGameGetObjects(lua_State* state)
+{
+    ScriptEngine* engine = UpvalueEngine(state);
+    size_t limit = static_cast<size_t>(luaL_optinteger(state, 1, 1024));
+    if (limit == 0) limit = 1024;
+    if (limit > 4096) limit = 4096;
+    std::vector<uint32_t> handles;
+    if (engine) engine->Game().GetObjects(handles, limit);
     PushHandleArray(state, handles);
     return 1;
 }
@@ -1181,10 +1179,7 @@ int LuaGameGetNearbyObjects(lua_State* state)
     if (limit == 0) limit = 32;
     if (limit > 256) limit = 256;
     std::vector<uint32_t> handles;
-    if (engine) {
-        CollectNearbyHandles(engine->Events().TrackedObjects(), "get_object_coordinates",
-                             x, y, z, radius, limit, handles);
-    }
+    if (engine) engine->Game().GetNearbyObjects(x, y, z, radius, handles, limit);
     PushHandleArray(state, handles);
     return 1;
 }
@@ -2776,6 +2771,8 @@ void GameApi::Bind(lua_State* state, LuaScript& script)
     bind("getNearbyPeds", &LuaGameGetNearbyPeds, -1);
     bind("getTrackedPeds", &LuaGameGetTrackedPeds, -1);
     bind("getTrackedVehicles", &LuaGameGetTrackedVehicles, -1);
+    bind("getVehicles", &LuaGameGetVehicles, -1);
+    bind("getObjects", &LuaGameGetObjects, -1);
     bind("getTrackedObjects", &LuaGameGetTrackedObjects, -1);
     bind("getNearbyVehicles", &LuaGameGetNearbyVehicles, -1);
     bind("getNearbyObjects", &LuaGameGetNearbyObjects, -1);

@@ -24,12 +24,19 @@ public:
     void GetPeds(std::vector<uint32_t>& out, size_t limit) const;
     void GetNearbyPeds(float x, float y, float z, float radius,
                        std::vector<uint32_t>& out, size_t limit) const;
+    void GetVehicles(std::vector<uint32_t>& out, size_t limit) const;
+    void GetNearbyVehicles(float x, float y, float z, float radius,
+                           std::vector<uint32_t>& out, size_t limit) const;
+    void GetObjects(std::vector<uint32_t>& out, size_t limit) const;
+    void GetNearbyObjects(float x, float y, float z, float radius,
+                          std::vector<uint32_t>& out, size_t limit) const;
 
 private:
     uint8_t* ResolvePositionObject() const;
     bool ReadEntityPosition(uintptr_t entity, float& x, float& y, float& z) const;
+    bool ReadDirectPosition(uintptr_t entity, float& x, float& y, float& z) const;
     template <typename Callback>
-    void ForEachPed(Callback&& callback) const;
+    void ForEachPoolEntity(uintptr_t managerAddress, uint32_t stride, Callback&& callback) const;
     using GetPlayerPedFn = void* (__fastcall*)();
     GetPlayerPedFn getPlayerPed_ = nullptr;
     uintptr_t base_ = 0;

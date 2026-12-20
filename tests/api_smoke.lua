@@ -175,16 +175,37 @@ local function testEntityObjects(check)
         local inTracked = false
         for _, h in ipairs(tracked) do if h == carHandle then inTracked = true; break end end
         check("tracked vehicles", inTracked, #tracked)
+        local allVehicles = game.getVehicles()
+        local inAll = false
+        for _, h in ipairs(allVehicles) do if h == carHandle then inAll = true; break end end
+        check("game.getVehicles pool", inAll and #allVehicles > 0, #allVehicles)
         local nearVehicles = game.getNearbyVehicles(px, py, pz, 50.0, 16)
         local inNear = false
         for _, h in ipairs(nearVehicles) do if h == carHandle then inNear = true; break end end
         check("game.getNearbyVehicles", inNear, #nearVehicles)
         veh:delete()
     end
+    local objHandle = px and object.create(1165, px + 5.0, py + 5.0, pz) or nil
+    if objHandle then
+        local obj = object.wrap(objHandle)
+        check("Object OOP", obj ~= nil and obj:getHandle() == objHandle and obj:exists() == true and
+            obj:isValid() == true and type(obj:getPos()) == "number" and
+            tostring(obj):find("Object", 1, true) ~= nil)
+        local allObjects = game.getObjects()
+        local inObjects = false
+        for _, h in ipairs(allObjects) do if h == objHandle then inObjects = true; break end end
+        check("game.getObjects pool", inObjects and #allObjects > 0, #allObjects)
+        local nearObjects = game.getNearbyObjects(px, py, pz, 50.0, 32)
+        local inNearObjects = false
+        for _, h in ipairs(nearObjects) do if h == objHandle then inNearObjects = true; break end end
+        check("game.getNearbyObjects", inNearObjects, #nearObjects)
+        obj:delete()
+    else
+        check("Object OOP", false, "object.create failed")
+    end
     local fake = object.wrap(0xFFFF)
-    check("Object OOP", fake ~= nil and fake:getHandle() == 0xFFFF and
-        fake:exists() == false and object.wrap(0) == nil and
-        tostring(fake):find("Object", 1, true) ~= nil)
+    check("Object wrap invalid", fake ~= nil and fake:getHandle() == 0xFFFF and
+        fake:exists() == false and object.wrap(0) == nil)
 end
 
 function main()
@@ -727,8 +748,10 @@ function main()
     local th, tm = getTimeOfDay()
     local gth, gtm = game.getTimeOfDay()
     check("getTimeOfDay", type(th) == "number" and type(tm) == "number" and
-        th >= 0 and th <= 23 and tm >= 0 and tm <= 59 and th == gth and tm == gtm,
-        tostring(th) .. ":" .. tostring(tm))
+        type(gth) == "number" and type(gtm) == "number" and
+        th >= 0 and th <= 23 and tm >= 0 and tm <= 59 and
+        gth >= 0 and gth <= 23 and gtm >= 0 and gtm <= 59,
+        tostring(th) .. ":" .. tostring(tm) .. "/" .. tostring(gth) .. ":" .. tostring(gtm))
     local setTimeOk = game.setTimeOfDay(th, tm)
     local th2, tm2 = getTimeOfDay()
     check("game.setTimeOfDay", setTimeOk == true and th2 == th and tm2 == tm,

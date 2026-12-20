@@ -58,6 +58,17 @@ struct PlayerMemoryOffsets {
     static constexpr uintptr_t PositionZ = 0x40;
 };
 
+struct PoolOffsets {
+    static constexpr uint32_t PedManagerRva = 0x19B9358;
+    static constexpr uint32_t VehicleManagerRva = 0x19B9360;
+    static constexpr uint32_t ObjectManagerRva = 0x19B9378;
+    static constexpr uint32_t PedStride = 0x970;
+    static constexpr uint32_t VehicleStride = 0x768;
+    static constexpr uint32_t ObjectStride = 0x238;
+    static constexpr uint32_t ManagerSizeOffset = 0x10;
+    static constexpr uint32_t MaxPoolSize = 100000;
+};
+
 struct GameOffsets {
     // Global game state machine and frontend manager (VCS 20th Anniversary).
     static constexpr uintptr_t GameState = 0x25499C4;      // int32 GS_*
