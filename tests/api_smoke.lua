@@ -165,6 +165,28 @@ function main()
     check("event handler add/remove", callsBefore >= 1 and removed2 == 1 and eventCalls == callsBefore,
         tostring(callsBefore) .. "/" .. tostring(removed2) .. "/" .. tostring(eventCalls))
 
+    local embeddedOk = false
+    local libErr = nil
+    local okLibs, errLibs = pcall(function()
+        local lfs = require("lfs")
+        local cjson = require("cjson")
+        local lpeg = require("lpeg")
+        local bit = require("bit")
+        local ffi = require("ffi")
+        local jit = require("jit")
+        assert(type(lfs.currentdir) == "function" and lfs.attributes(getScriptsDirectory()) ~= nil)
+        assert(cjson.decode(cjson.encode({ a = 1, b = "x" })).b == "x")
+        assert(lpeg.match(lpeg.P("abc"), "abcdef") == 4)
+        assert(bit.band(0xF0, 0x3C) == 0x30)
+        assert(ffi.sizeof("int") == 4)
+        assert(type(jit.status) == "function")
+    end)
+    if not okLibs then libErr = errLibs end
+    local socketOk, socket = pcall(require, "socket.core")
+    embeddedOk = okLibs and socketOk and type(socket) == "table"
+    check("embedded libraries", embeddedOk,
+        tostring(okLibs) .. "/" .. tostring(socketOk) .. "/" .. tostring(libErr))
+
     local scriptsPath = getScriptsDirectory() .. "\\"
     local moduleFile = scriptsPath .. "zz_test_module.lua"
     local mfh = io.open(moduleFile, "wb")
