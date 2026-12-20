@@ -142,7 +142,7 @@ end, 1, 2)
 
 ### Машины (`car`)
 
-`getCarPos(h)` / `setCarPos(h, x, y, z)`, `getCarCoordinates` / `setCarCoordinates`, `getCarHealth(h)` / `setCarHealth(h, v)`, `getCarHeading(h)` / `setCarHeading(h, v)`, `getCarModel(h)`, `getCarSpeed(h)`, `deleteCar(h)`, `markCarAsNoLongerNeeded(h)`. Дополнительно: `car.exists(h)`, `car.delete(h)`, `car.getColours(h)` → `primary, secondary`, `car.setColours(h, primary, [secondary])` / `setColor`, `car.isModel(h, model)`.
+`getCarPos(h)` / `setCarPos(h, x, y, z)`, `getCarCoordinates` / `setCarCoordinates`, `getCarHealth(h)` / `setCarHealth(h, v)`, `getCarHeading(h)` / `setCarHeading(h, v)`, `getCarModel(h)`, `getCarSpeed(h)`, `deleteCar(h)`, `markCarAsNoLongerNeeded(h)`. Дополнительно: `car.exists(h)`, `car.delete(h)`, `car.getColours(h)` → `primary, secondary`, `car.setColours(h, primary, [secondary])` / `setColor`, `car.isModel(h, model)`, `car.getMaxHealth(h)` / `car.setMaxHealth(h, v)`.
 
 ### Спавн транспорта и персонажей
 

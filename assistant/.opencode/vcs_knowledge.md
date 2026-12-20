@@ -273,3 +273,5 @@ end
 - getZoneName exposed globally as well as game.getZoneName; smoke test confirms both match (100 checks, errors=0).
 
 - Added getPlayerZone() global / player.getPlayerZone / player.getZone: resolves player position via SCM or native fallback then get_name_of_zone; test matches game.getZoneName("HAITI") (100 checks, errors=0).
+
+- Added car.getMaxHealth/setMaxHealth (SCM get_car_max_health/set_car_max_health). Smoke test checks on spawned car (max health 1000) (101 checks, errors=0).
