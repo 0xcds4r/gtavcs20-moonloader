@@ -412,6 +412,13 @@ function main()
         hour >= 0 and hour <= 23 and minute >= 0 and minute <= 59, tostring(hour) .. ":" .. tostring(minute))
 
     local wanted = player.getWantedLevel()
+    check("player global aliases", type(getPlayerWantedLevel) == "function" and
+        type(setPlayerWantedLevel) == "function" and type(clearPlayerWantedLevel) == "function" and
+        type(getPlayerCurrentWeapon) == "function" and type(getPlayerAmmoInWeapon) == "function" and
+        type(hasPlayerWeapon) == "function" and type(getCharCurrentWeapon) == "function" and
+        type(getCharAmmoInWeapon) == "function" and type(hasCharWeapon) == "function" and
+        getPlayerWantedLevel() == player.getWantedLevel() and
+        getCharCurrentWeapon(getPlayerChar()) == char.getCurrentWeapon(getPlayerChar()))
     check("player.getWantedLevel", type(wanted) == "number", wanted)
     check("player API functions", type(player.giveWeapon) == "function" and
         type(player.removeWeapons) == "function" and type(player.setCurrentWeapon) == "function" and

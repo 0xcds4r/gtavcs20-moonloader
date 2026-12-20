@@ -1971,6 +1971,15 @@ void GameApi::Bind(lua_State* state, LuaScript& script)
     RegisterField(state, playerTable, "getWantedLevel", &LuaGetPlayerWantedLevel, engine);
     RegisterField(state, playerTable, "setWantedLevel", &LuaSetPlayerWantedLevel, engine);
     RegisterField(state, playerTable, "clearWantedLevel", &LuaClearPlayerWantedLevel, engine);
+    bind("getPlayerWantedLevel", &LuaGetPlayerWantedLevel, playerTable);
+    bind("setPlayerWantedLevel", &LuaSetPlayerWantedLevel, playerTable);
+    bind("clearPlayerWantedLevel", &LuaClearPlayerWantedLevel, playerTable);
+    bind("getPlayerCurrentWeapon", &LuaPlayerGetCurrentWeapon, playerTable);
+    bind("getPlayerAmmoInWeapon", &LuaPlayerGetAmmoInWeapon, playerTable);
+    bind("hasPlayerWeapon", &LuaPlayerHasWeapon, playerTable);
+    bind("getCharCurrentWeapon", &LuaCharGetCurrentWeapon, charTable);
+    bind("getCharAmmoInWeapon", &LuaCharGetAmmoInWeapon, charTable);
+    bind("hasCharWeapon", &LuaCharHasWeapon, charTable);
     RegisterField(state, playerTable, "giveWeapon", &LuaPlayerGiveWeapon, engine);
     RegisterField(state, playerTable, "removeWeapons", &LuaPlayerRemoveWeapons, engine);
     RegisterField(state, playerTable, "setCurrentWeapon", &LuaPlayerSetCurrentWeapon, engine);

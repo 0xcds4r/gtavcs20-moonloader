@@ -249,3 +249,5 @@ end
 - Implemented onWindowMessage(msg, wparam, lparam): ImGuiLayer WndProc callback -> ScriptEngine mutex-protected queue (cap 256) -> broadcast on worker tick. Verified in game with natural startup messages (30-32 events per run, 91 checks, errors=0).
 
 - Centralized plugin version in common::PluginVersion (used by AiBridge, ConsoleCommands version command and Lua global getMoonloaderVersion). Added global getPluginDirectory() (GamePaths::PluginDir). Smoke test 92 checks, errors=0.
+
+- Added global aliases for player wanted level and weapon helpers: getPlayerWantedLevel/setPlayerWantedLevel/clearPlayerWantedLevel, getPlayerCurrentWeapon/getPlayerAmmoInWeapon/hasPlayerWeapon, getCharCurrentWeapon/getCharAmmoInWeapon/hasCharWeapon (also on game table via bind). Smoke test 93 checks, errors=0.
