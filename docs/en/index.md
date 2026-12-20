@@ -174,7 +174,7 @@ Pools and OOP wrappers: `game.getPeds/getVehicles/getObjects([limit])` → entit
 
 `getGameTimer()`, `getGroundZ(x, y, z)`, `game.requestModel(id)`, `game.isModelLoaded(id)`, `game.markModelAsNoLongerNeeded(id)` / `releaseModel(id)`, `game.clearArea(x, y, z, radius, [flags])`, `game.setTimeOfDay(hour, minute)`, `game.getTimeOfDay()` / `getTimeOfDay()` → `hour, minute`, `game.forceWeather(id)`, `game.releaseWeather()`, `game.forceWeatherNow(id)`, `game.addExplosion(x, y, z, type)`, `game.playSoundAt(x, y, z, id)`, `game.isPointOnScreen(x, y, z, [radius])`, `game.getState()`, `game.isGameLoaded()` / `game.isLoaded()`, `game.isMenuActive()`, `game.skipIntro()`.
 
-`game.state`: `STARTUP=0`, `INIT_LOGO_MPEG=1`, `LOGO_MPEG=2`, `INIT_INTRO_MPEG=3`, `INTRO_MPEG=4`, `INIT_ONCE=5`, `INIT_FRONTEND=6`, `FRONTEND=7`, `INIT_PLAYING_GAME=8`, `PLAYING_GAME=9`. `game.isGameLoaded()` means state `PLAYING_GAME`, `m_bGameNotLoaded == false` and the player is available. `game.skipIntro()` sets only `gbNoMovies`, so the startup state machine jumps straight to `INIT_ONCE` without starting logo/intro movies (call it as early as possible, e.g. from `main()`). The movie-wait skip flag is intentionally left untouched; setting it while a movie is already playing can leave the video overlay flickering on top of loading/gameplay.
+`game.state`: `STARTUP=0`, `INIT_LOGO_MPEG=1`, `LOGO_MPEG=2`, `INIT_INTRO_MPEG=3`, `INTRO_MPEG=4`, `INIT_ONCE=5`, `INIT_FRONTEND=6`, `FRONTEND=7`, `INIT_PLAYING_GAME=8`, `PLAYING_GAME=9`. `game.isGameLoaded()` means state `PLAYING_GAME`, `m_bGameNotLoaded == false` and the player is available. When `scripts/autoload.lua` exists, the plugin sets `gbNoMovies` before full initialization; `game.skipIntro()` also sets only `gbNoMovies`, so the startup state machine jumps straight to `INIT_ONCE` without starting logo/intro movies (call it as early as possible, e.g. from `main()`). The movie-wait skip flag is intentionally left untouched; setting it while a movie is already playing can leave the video overlay flickering on top of loading/gameplay.
 
 ### Loading a save from a script
 
@@ -183,7 +183,7 @@ Pools and OOP wrappers: `game.getPeds/getVehicles/getObjects([limit])` → entit
 - `game.cancelLoadSave()` — cancel a pending request.
 - `game.saveGame(slot) -> bool` — queue saving to slot `0..7`; the write runs on the game thread (`SaveSlot`/`GenericSave`) and dispatches `onSaveGame(slot)` on success. A second request before completion returns `false`.
 - `game.getSaveStatus() -> "idle" | "pending" | "saved" | "failed"`, `game.cancelSaveGame()` — cancel a pending save.
-- `game.trackPed(handle)` / `game.untrackPed(handle)`, `game.trackVehicle(handle)` / `game.untrackVehicle(handle)` — track entities for `onPedKilled`/`onVehicleDestroyed` (entities from `char.create`/`car.create` are tracked automatically; explicit `char.delete`/`car.delete` does not fire the event).
+- `game.trackPed(handle)` / `game.untrackPed(handle)`, `game.trackVehicle(handle)` / `game.untrackVehicle(handle)` — add entities to explicit tracking (entities from `char.create`/`car.create` are tracked automatically). `onPedKilled`/`onVehicleDestroyed` cover all peds/vehicles from native pools by default; disable with `game.setGlobalEntityEvents(false)` and query with `game.getGlobalEntityEvents()`.
 - `game.getSaveDirectory() -> string`, `game.isSaveSlotValid(slot) -> bool`, `game.getSaveSlotInfo(slot) -> table` (`slot`, `path`, `exists`, `valid`, `size`, `modified`), `game.deleteSaveSlot(slot) -> bool` — inspect/delete save files `GTAVCSsf1.b..GTAVCSsf8.b` in `Documents\GTA Vice City Stories User Files`.
 
 Auto-load example (skip intro movies and load slot 0):
@@ -312,6 +312,7 @@ local ok, output = console.exec("player")
 - **Utilities**: `print(...)`, `wait(ms)`, `thisScript()`, `reloadScripts()`, `addEventHandler(event, fn)`, `removeEventHandler(event, fn)`, `getTickCount()`.
 - **Modules**: `package.path` already contains `<game>/scripts/?.lua` and `<game>/scripts/?/init.lua`, so `require("mymodule")` finds `scripts/mymodule.lua`.
 - **LuaJIT**: `require("ffi")`, `jit`, `bit` are available out of the box — FFI can work with arbitrary structures and call Win32/game functions by address.
+- **Shared state**: `shared` (`shared.set/get/remove/clear/keys`, also `require("shared")`) — scalar values (number/string/boolean) shared by all scripts and surviving a single script reload.
 - **Bundled Lua libraries** (registered in `package.preload` for every script, available via regular `require`):
   - **LuaSocket 3.1** (`socket`): `socket.tcp`, `socket.udp`, `socket.connect`, `socket.bind`, `socket.select`, `socket.dns`, `socket.gettime`; modules `socket.http` (`http.request`), `socket.url`, `socket.headers`, `socket.ftp`, `socket.smtp`, `socket.tp`, `ltn12`, `mime` (base64/quoted-printable);
   - **Lua CJSON 2.1** (`cjson`, `cjson.safe`): `cjson.encode(value)`, `cjson.decode(str)`;
@@ -350,7 +351,7 @@ print("lpeg:", lpeg.match(lpeg.P("48 8B") * lpeg.P(1)^0, "48 8B 05"))
 | `doesDirectoryExist(path)` → `bool` | Check whether a directory exists |
 | `game.getZoneName(x, y, z)` / `getZoneName(x, y, z)` / `getPlayerZone()` / `player.getZone()` → `string` / `nil` | Zone name for coordinates or the player's current position (SCM `get_name_of_zone`) |
 | `getPluginDirectory()` → `string` | Plugin directory (`plugins/`) |
-| `getMoonloaderVersion()` → `string` | MoonLoader version string (e.g. `1.7.2`) |
+| `getMoonloaderVersion()` → `string` | MoonLoader version string (e.g. `1.7.3`) |
 | `getWorkingDirectory([simple])` → `string` | Game directory with a trailing `\`; with `simple = true`, only the game folder name |
 | `getGameDirectory()` / `getScriptsDirectory()` / `getConfigDirectory()` → `string` | Absolute paths of the game, scripts and config directories |
 | `getMousePos()` / `getCursorPos()` → `x, y` | Cursor position in game window client coordinates (`nil` if unavailable) |
@@ -411,7 +412,7 @@ memory.unhook(id) -- or memory.unhookAll()
 - `memory.unhook(id)`, `memory.unhookAll()`, `memory.callOriginal(id, ...)`, `memory.hookEnabled(id, bool)`, `memory.hookStats(id)` → `{calls, skipped, errors, enabled, active, target}`.
 - The callback is synchronous and runs on the thread that called the hooked function; arguments/return value are integers/pointers (up to 6, x64 integer ABI). **Do not call SCM commands or game API from the callback** (use `memory`, FFI, `print` only) — otherwise a timeout/deadlock is possible. The callback runs only if the Lua lock is free; if it is busy (e.g. a script waits on SCM), the hook skips the callback and calls the original (`skipped` counter). Avoid hooking hot functions unless necessary and keep callbacks light.
 - On an exception inside the callback, `SAFE_PATCH` logs the error and calls the original; Lua errors increment `errors`.
-- These are native function hooks, not high-level game events (`onPedKilled` etc.). Lifecycle events `onLoadGame`, `onStartNewGame` and `onSaveGame` are implemented separately in `GameEvents`.
+- These are native function hooks, not high-level game events (`onPedKilled` etc.); gameplay/lifecycle events are implemented separately in `GameEvents`.
 
 ## AI Bridge (HTTP API)
 

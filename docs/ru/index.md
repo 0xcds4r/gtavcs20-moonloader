@@ -175,7 +175,7 @@ end, 1, 2)
 
 `getGameTimer()`, `getGroundZ(x, y, z)`, `game.requestModel(id)`, `game.isModelLoaded(id)`, `game.markModelAsNoLongerNeeded(id)` / `releaseModel(id)`, `game.clearArea(x, y, z, radius, [flags])`, `game.setTimeOfDay(hour, minute)`, `game.getTimeOfDay()` / `getTimeOfDay()` → `hour, minute`, `game.forceWeather(id)`, `game.releaseWeather()`, `game.forceWeatherNow(id)`, `game.addExplosion(x, y, z, type)`, `game.playSoundAt(x, y, z, id)`, `game.isPointOnScreen(x, y, z, [radius])`, `game.getState()`, `game.isGameLoaded()` / `game.isLoaded()`, `game.isMenuActive()`, `game.skipIntro()`.
 
-`game.state`: `STARTUP=0`, `INIT_LOGO_MPEG=1`, `LOGO_MPEG=2`, `INIT_INTRO_MPEG=3`, `INTRO_MPEG=4`, `INIT_ONCE=5`, `INIT_FRONTEND=6`, `FRONTEND=7`, `INIT_PLAYING_GAME=8`, `PLAYING_GAME=9`. `game.isGameLoaded()` — состояние `PLAYING_GAME`, `m_bGameNotLoaded == false` и игрок доступен. `game.skipIntro()` выставляет только `gbNoMovies` — машина состояний стартует сразу с `INIT_ONCE`, не запуская лого/интро (вызывать как можно раньше, например из `main()`). Флаг пропуска ожидания видео намеренно не трогается, иначе уже запущенный ролик может продолжать рисоваться поверх загрузки/игры.
+`game.state`: `STARTUP=0`, `INIT_LOGO_MPEG=1`, `LOGO_MPEG=2`, `INIT_INTRO_MPEG=3`, `INTRO_MPEG=4`, `INIT_ONCE=5`, `INIT_FRONTEND=6`, `FRONTEND=7`, `INIT_PLAYING_GAME=8`, `PLAYING_GAME=9`. `game.isGameLoaded()` — состояние `PLAYING_GAME`, `m_bGameNotLoaded == false` и игрок доступен. При наличии `scripts/autoload.lua` плагин выставляет `gbNoMovies` ещё до полной инициализации, а `game.skipIntro()` выставляет только `gbNoMovies` — машина состояний стартует сразу с `INIT_ONCE`, не запуская лого/интро (вызывать как можно раньше, например из `main()`). Флаг пропуска ожидания видео намеренно не трогается, иначе уже запущенный ролик может продолжать рисоваться поверх загрузки/игры.
 
 ### Загрузка сохранения из скрипта
 
@@ -184,7 +184,7 @@ end, 1, 2)
 - `game.cancelLoadSave()` — отменить ожидающий запрос.
 - `game.saveGame(slot) -> bool` — поставить в очередь сохранение в слот `0..7`; запись выполняется на игровом потоке (`SaveSlot`/`GenericSave`), после успеха рассылается событие `onSaveGame(slot)`. Повторный запрос до завершения вернёт `false`.
 - `game.getSaveStatus() -> "idle" | "pending" | "saved" | "failed"`, `game.cancelSaveGame()` — отменить ожидающее сохранение.
-- `game.trackPed(handle)` / `game.untrackPed(handle)`, `game.trackVehicle(handle)` / `game.untrackVehicle(handle)` — добавить сущность в отслеживание для `onPedKilled`/`onVehicleDestroyed` (сущности из `char.create`/`car.create` отслеживаются автоматически; удаление через `char.delete`/`car.delete` событие не вызывает).
+- `game.trackPed(handle)` / `game.untrackPed(handle)`, `game.trackVehicle(handle)` / `game.untrackVehicle(handle)` — добавить сущность в явное отслеживание (сущности из `char.create`/`car.create` отслеживаются автоматически). События `onPedKilled`/`onVehicleDestroyed` по умолчанию охватывают все педы/машины из нативных пулов; отключается через `game.setGlobalEntityEvents(false)`, проверяется `game.getGlobalEntityEvents()`.
 - `game.getSaveDirectory() -> string`, `game.isSaveSlotValid(slot) -> bool`, `game.getSaveSlotInfo(slot) -> table` (`slot`, `path`, `exists`, `valid`, `size`, `modified`), `game.deleteSaveSlot(slot) -> bool` — работа с файлами сохранений `GTAVCSsf1.b..GTAVCSsf8.b` в `Documents\GTA Vice City Stories User Files`.
 
 Пример автозагрузки первого слота с пропуском вступлений:
@@ -339,6 +339,7 @@ local ok, output = console.exec("player")
 - **Утилиты**: `print(...)`, `wait(ms)`, `thisScript()`, `reloadScripts()`, `addEventHandler(event, fn)`, `removeEventHandler(event, fn)`, `getTickCount()`.
 - **Модули**: `package.path` уже включает `<game>/scripts/?.lua` и `<game>/scripts/?/init.lua`, поэтому `require("mymodule")` находит файл `scripts/mymodule.lua`.
 - **LuaJIT**: `require("ffi")`, `jit`, `bit` доступны сразу — через FFI можно работать с произвольными структурами и вызывать Win32/игровые функции по адресам.
+- **Общее состояние**: `shared` (`shared.set/get/remove/clear/keys`, также `require("shared")`) — скалярные значения (число/строка/булево), общие для всех скриптов и переживающие reload отдельного скрипта.
 - **Встроенные Lua-библиотеки** (регистрируются в `package.preload` каждого скрипта, работают через обычный `require`):
   - **LuaSocket 3.1** (`socket`): `socket.tcp`, `socket.udp`, `socket.connect`, `socket.bind`, `socket.select`, `socket.dns`, `socket.gettime`; модули `socket.http` (`http.request`), `socket.url`, `socket.headers`, `socket.ftp`, `socket.smtp`, `socket.tp`, `ltn12`, `mime` (base64/quoted-printable);
   - **Lua CJSON 2.1** (`cjson`, `cjson.safe`): `cjson.encode(value)`, `cjson.decode(str)`;
@@ -377,7 +378,7 @@ print("lpeg:", lpeg.match(lpeg.P("48 8B") * lpeg.P(1)^0, "48 8B 05"))
 | `doesDirectoryExist(path)` → `bool` | Проверить существование каталога |
 | `game.getZoneName(x, y, z)` / `getZoneName(x, y, z)` / `getPlayerZone()` / `player.getZone()` → `string` / `nil` | Название района по координатам или текущей позиции игрока (SCM `get_name_of_zone`) |
 | `getPluginDirectory()` → `string` | Каталог плагина (`plugins/`) |
-| `getMoonloaderVersion()` → `string` | Версия MoonLoader (например, `1.7.2`) |
+| `getMoonloaderVersion()` → `string` | Версия MoonLoader (например, `1.7.3`) |
 | `getWorkingDirectory([simple])` → `string` | Каталог игры с завершающим `\`; при `simple = true` — только имя папки игры |
 | `getGameDirectory()` / `getScriptsDirectory()` / `getConfigDirectory()` → `string` | Абсолютные пути каталогов игры, скриптов и конфигов |
 | `getMousePos()` / `getCursorPos()` → `x, y` | Позиция курсора в клиентских координатах окна игры (`nil`, если курсор недоступен) |
@@ -438,7 +439,7 @@ memory.unhook(id) -- или memory.unhookAll()
 - `memory.unhook(id)`, `memory.unhookAll()`, `memory.callOriginal(id, ...)`, `memory.hookEnabled(id, bool)`, `memory.hookStats(id)` → `{calls, skipped, errors, enabled, active, target}`.
 - Коллбэк синхронный, выполняется в потоке, вызвавшем функцию; аргументы и возврат — целые/указатели (до 6, x64 integer ABI). **Не вызывайте в коллбэке SCM-команды и игровое API** (только `memory`, FFI, `print`) — иначе возможен таймаут/дедлок. Коллбэк запускается только если Lua-лок свободен; если занят (например, скрипт ждёт SCM), хук пропускает коллбэк и вызывает оригинал (`skipped` в статистике). Не ставьте хуки на горячие функции без необходимости и не делайте в них тяжёлых операций.
 - При исключении в коллбэке `SAFE_PATCH` логирует ошибку и вызывает оригинал; при ошибке Lua счётчик `errors` растёт.
-- Не путайте `memory.hook` с событиями игры — высокоуровневых событий (`onPedKilled` и т.п.) пока нет.
+- Не путайте `memory.hook` с событиями игры: `onPedKilled`, `onVehicleDestroyed`, `onPlayerWasted` и другие реализованы отдельно в `GameEvents`.
 
 ## AI Bridge (HTTP API)
 
