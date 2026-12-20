@@ -253,3 +253,5 @@ end
 - Added global aliases for player wanted level and weapon helpers: getPlayerWantedLevel/setPlayerWantedLevel/clearPlayerWantedLevel, getPlayerCurrentWeapon/getPlayerAmmoInWeapon/hasPlayerWeapon, getCharCurrentWeapon/getCharAmmoInWeapon/hasCharWeapon (also on game table via bind). Smoke test 93 checks, errors=0.
 
 - Fixed scm.describe(table/none) previously throwing luaL_optstring on non-string arg; now returns nil, "unknown SCM command: <name or ?>" safely and preserves table name in error. Smoke test 94 checks, errors=0.
+
+- GameActions load path: require both WantToRestart and WantToLoad writes; if either fails, loadStatus=Failed and GameEvents::NotifyLoadFailed clears loadQueued_ suppression (previously only WantToLoad was checked and NotifyLoadFailed was omitted on write failure). Smoke test 94 checks, errors=0.

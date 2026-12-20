@@ -226,11 +226,12 @@ void GameActions::Tick()
         return;
     }
 
-    WriteU8(base_ + common::GameOffsets::WantToRestart, 1);
-    bool wrote = WriteU8(base_ + common::GameOffsets::WantToLoad, 1);
+    bool restarted = WriteU8(base_ + common::GameOffsets::WantToRestart, 1);
+    bool wrote = restarted && WriteU8(base_ + common::GameOffsets::WantToLoad, 1);
     pendingSlot_.store(-1, std::memory_order_release);
     loadStatus_.store(static_cast<int>(wrote ? LoadStatus::Scheduled : LoadStatus::Failed),
                       std::memory_order_release);
+    if (!wrote && events_) events_->NotifyLoadFailed();
 }
 
 } // namespace moonloader
