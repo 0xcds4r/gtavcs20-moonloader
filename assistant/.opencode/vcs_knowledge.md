@@ -251,3 +251,5 @@ end
 - Centralized plugin version in common::PluginVersion (used by AiBridge, ConsoleCommands version command and Lua global getMoonloaderVersion). Added global getPluginDirectory() (GamePaths::PluginDir). Smoke test 92 checks, errors=0.
 
 - Added global aliases for player wanted level and weapon helpers: getPlayerWantedLevel/setPlayerWantedLevel/clearPlayerWantedLevel, getPlayerCurrentWeapon/getPlayerAmmoInWeapon/hasPlayerWeapon, getCharCurrentWeapon/getCharAmmoInWeapon/hasCharWeapon (also on game table via bind). Smoke test 93 checks, errors=0.
+
+- Fixed scm.describe(table/none) previously throwing luaL_optstring on non-string arg; now returns nil, "unknown SCM command: <name or ?>" safely and preserves table name in error. Smoke test 94 checks, errors=0.

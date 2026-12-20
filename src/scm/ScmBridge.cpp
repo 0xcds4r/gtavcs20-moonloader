@@ -716,8 +716,15 @@ int ScmBridge::LuaDescribeCommand(lua_State* state)
             lua_pushnil(state);
             lua_pushfstring(state, "unknown SCM opcode: %d", static_cast<int>(lua_tointeger(state, 1)));
         } else {
+            const char* displayName = "?";
+            if (lua_isstring(state, 1)) displayName = lua_tostring(state, 1);
+            else if (lua_istable(state, 1)) {
+                lua_getfield(state, 1, "name");
+                if (lua_isstring(state, -1)) displayName = lua_tostring(state, -1);
+                lua_pop(state, 1);
+            }
             lua_pushnil(state);
-            lua_pushfstring(state, "unknown SCM command: %s", luaL_optstring(state, 1, "?"));
+            lua_pushfstring(state, "unknown SCM command: %s", displayName);
         }
         return 2;
     }

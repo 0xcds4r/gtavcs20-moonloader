@@ -86,6 +86,10 @@ function main()
     check("scm.describe opcode", desc2 ~= nil and desc2.name == "get_char_coordinates")
     local desc3, err3 = scm.describe("no_such_scm_command")
     check("scm.describe unknown", desc3 == nil and type(err3) == "string")
+    local desc4, err4 = scm.describe({ name = "also_missing" })
+    local desc5, err5 = scm.describe()
+    check("scm.describe invalid input", desc4 == nil and err4 == "unknown SCM command: also_missing" and
+        desc5 == nil and type(err5) == "string", tostring(err4) .. "/" .. tostring(err5))
     local list = scm.find("wanted", 50)
     check("scm.find", type(list) == "table" and #list > 0 and list[1].name ~= nil, #list)
 
