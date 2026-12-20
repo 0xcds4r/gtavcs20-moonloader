@@ -319,3 +319,5 @@ end
 - GetVehicleOfChar (getPlayerCar/getCharCar) now rejects 0 and 0xFFFFFFFF invalid car handles from store_car_char_is_in. Smoke test checks getPlayerCar nil/number (114 checks, errors=0).
 
 - object.create/create_object_no_offset now validate model via EnsureModelLoaded (optional timeout 5th arg), return nil+error on invalid/unloaded model; PushHandleOrNil normalizes 0xFFFFFFFF to nil. Smoke test object.create(0) returns nil/"model 0 was not loaded" (115 checks, errors=0).
+
+- car.create and char.create also treat 0xFFFFFFFF handle as creation failure (in addition to 0). Smoke 115 checks, errors=0; reload and AI bridge smokes pass.

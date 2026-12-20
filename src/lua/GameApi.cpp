@@ -715,7 +715,8 @@ int LuaCarCreate(lua_State* state)
     }
     std::vector<uint32_t> outputs;
     if (!InvokeOutputs("create_car", { ScmInput::MakeInt(model), ScmInput::MakeFloat(x),
-        ScmInput::MakeFloat(y), ScmInput::MakeFloat(z) }, outputs) || outputs.empty() || outputs[0] == 0) {
+        ScmInput::MakeFloat(y), ScmInput::MakeFloat(z) }, outputs) || outputs.empty() ||
+        outputs[0] == 0 || outputs[0] == 0xFFFFFFFFu) {
         lua_pushnil(state);
         lua_pushliteral(state, "create_car failed");
         return 2;
@@ -745,7 +746,7 @@ int LuaCharCreate(lua_State* state)
     std::vector<uint32_t> outputs;
     if (!InvokeOutputs("create_char", { ScmInput::MakeInt(pedType), ScmInput::MakeInt(model),
         ScmInput::MakeFloat(x), ScmInput::MakeFloat(y), ScmInput::MakeFloat(z) }, outputs) ||
-        outputs.empty() || outputs[0] == 0) {
+        outputs.empty() || outputs[0] == 0 || outputs[0] == 0xFFFFFFFFu) {
         lua_pushnil(state);
         lua_pushliteral(state, "create_char failed");
         return 2;
