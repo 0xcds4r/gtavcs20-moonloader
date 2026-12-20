@@ -8,6 +8,17 @@
 
 namespace moonloader {
 
+static_assert(offsetof(vcs::CPed, health) == common::PlayerMemoryOffsets::PedHealth, "PedHealth mismatch");
+static_assert(offsetof(vcs::CVehicle, health) == common::PlayerMemoryOffsets::VehicleHealth, "VehicleHealth mismatch");
+static_assert(offsetof(vcs::CPed, vehicle) == common::PlayerMemoryOffsets::PedVehiclePointer, "PedVehiclePointer mismatch");
+static_assert(offsetof(vcs::CPed, inVehicle) == common::PlayerMemoryOffsets::PedInVehicleFlag, "PedInVehicleFlag mismatch");
+static_assert(sizeof(vcs::CPed) == common::PoolOffsets::PedStride, "PedStride mismatch");
+static_assert(sizeof(vcs::CVehicle) == common::PoolOffsets::VehicleStride, "VehicleStride mismatch");
+static_assert(sizeof(vcs::CObject) == common::PoolOffsets::ObjectStride, "ObjectStride mismatch");
+static_assert(offsetof(vcs::CPools, pedPool) == common::PoolOffsets::PedManagerRva - common::PoolOffsets::PoolsGlobalRva, "Ped pool slot mismatch");
+static_assert(offsetof(vcs::CPools, vehiclePool) == common::PoolOffsets::VehicleManagerRva - common::PoolOffsets::PoolsGlobalRva, "Vehicle pool slot mismatch");
+static_assert(offsetof(vcs::CPools, objectPool) == common::PoolOffsets::ObjectManagerRva - common::PoolOffsets::PoolsGlobalRva, "Object pool slot mismatch");
+
 bool GameMemory::Resolve(uintptr_t base)
 {
     using namespace common;
@@ -121,19 +132,18 @@ uintptr_t GameMemory::GetPlayerPed() const
 bool GameMemory::GetPlayerHandle(uint32_t& handle) const
 {
     handle = 0;
-    uintptr_t ped = GetPlayerPed();
-    if (!ped || !poolManagerAddr_ || !vcs_memory_readable(poolManagerAddr_, 8)) return false;
-    uintptr_t manager = vcs_read_u64(poolManagerAddr_);
-    if (!manager || !vcs_memory_readable(manager, 16)) return false;
-    uintptr_t poolBase = vcs_read_u64(manager + common::PlayerMemoryOffsets::PoolBaseOffset);
-    uintptr_t flags = vcs_read_u64(manager + common::PlayerMemoryOffsets::PoolFlagsOffset);
-    if (!poolBase || !flags || ped < poolBase) return false;
+    const uintptr_t ped = GetPlayerPed();
+    if (!ped) return false;
+    const vcs::CPool* pool = Pools() ? ReadPool(reinterpret_cast<uintptr_t>(&Pools()->pedPool)) : nullptr;
+    if (!pool || !pool->data || !pool->flags) return false;
+    const uintptr_t poolBase = reinterpret_cast<uintptr_t>(pool->data);
+    if (ped < poolBase) return false;
     uintptr_t diff = ped - poolBase;
-    if (diff % common::PoolOffsets::PedStride != 0) return false;
-    uintptr_t index = diff / common::PoolOffsets::PedStride;
+    if (diff % sizeof(vcs::CPed) != 0) return false;
+    uintptr_t index = diff / sizeof(vcs::CPed);
     if (index > common::PlayerMemoryOffsets::MaxPoolIndex ||
-        !vcs_memory_readable(flags + index, 1)) return false;
-    uint8_t flag = *reinterpret_cast<volatile uint8_t*>(flags + index);
+        !vcs_memory_readable(reinterpret_cast<uintptr_t>(pool->flags) + index, 1)) return false;
+    uint8_t flag = pool->flags[index];
     if ((flag & 1) == 0) return false;
     uint8_t type = flag & 0x7F;
     if (!type) type = 1;
@@ -141,23 +151,41 @@ bool GameMemory::GetPlayerHandle(uint32_t& handle) const
     return true;
 }
 
+const vcs::CPools* GameMemory::Pools() const
+{
+    if (!base_) return nullptr;
+    uintptr_t address = base_ + common::PoolOffsets::PoolsGlobalRva;
+    if (!vcs_memory_readable(address, sizeof(vcs::CPools))) return nullptr;
+    return reinterpret_cast<const vcs::CPools*>(address);
+}
+
+const vcs::CPool* GameMemory::ReadPool(uintptr_t slotAddress) const
+{
+    if (!slotAddress || !vcs_memory_readable(slotAddress, sizeof(uintptr_t))) return nullptr;
+    uintptr_t manager = vcs_read_u64(slotAddress);
+    if (!manager || !vcs_memory_readable(manager, offsetof(vcs::CPool, used) + sizeof(uint32_t))) return nullptr;
+    return reinterpret_cast<const vcs::CPool*>(manager);
+}
+
 bool GameMemory::GetCharPointer(uint32_t handle, uintptr_t& out) const
 {
     out = 0;
-    if (!handle || !poolManagerAddr_ || !vcs_memory_readable(poolManagerAddr_, 8)) return false;
-    uintptr_t manager = vcs_read_u64(poolManagerAddr_);
-    if (!manager || !vcs_memory_readable(manager, 16)) return false;
-    uintptr_t poolBase = vcs_read_u64(manager + common::PlayerMemoryOffsets::PoolBaseOffset);
-    uintptr_t flags = vcs_read_u64(manager + common::PlayerMemoryOffsets::PoolFlagsOffset);
-    if (!poolBase || !flags) return false;
+    if (!handle) return false;
+    const vcs::CPools* pools = Pools();
+    if (!pools) return false;
+    uintptr_t slot = poolManagerAddr_;
+    if (!slot) slot = reinterpret_cast<uintptr_t>(&pools->pedPool);
+    const vcs::CPool* pool = ReadPool(slot);
+    if (!pool) pool = ReadPool(reinterpret_cast<uintptr_t>(&pools->pedPool));
+    if (!pool || !pool->data || !pool->flags) return false;
     uint32_t index = handle >> 8;
     uint32_t type = handle & 0xFF;
     if (index > common::PlayerMemoryOffsets::MaxPoolIndex) return false;
-    if (!vcs_memory_readable(flags + index, 1)) return false;
-    uint8_t actual = *reinterpret_cast<volatile uint8_t*>(flags + index) & 0x7F;
+    if (!vcs_memory_readable(reinterpret_cast<uintptr_t>(pool->flags) + index, 1)) return false;
+    uint8_t actual = pool->flags[index] & 0x7F;
     if (!actual || actual != type) return false;
-    uintptr_t ptr = poolBase + static_cast<uintptr_t>(index) * common::PoolOffsets::PedStride;
-    if (!vcs_memory_readable(ptr, 0x40)) return false;
+    uintptr_t ptr = reinterpret_cast<uintptr_t>(pool->data) + static_cast<uintptr_t>(index) * sizeof(vcs::CPed);
+    if (!vcs_memory_readable(ptr, sizeof(vcs::CEntity))) return false;
     out = ptr;
     return true;
 }
@@ -165,112 +193,100 @@ bool GameMemory::GetCharPointer(uint32_t handle, uintptr_t& out) const
 bool GameMemory::GetVehiclePointer(uint32_t handle, uintptr_t& out) const
 {
     out = 0;
-    if (!handle || !base_ || !vcs_memory_readable(base_ + common::PoolOffsets::VehicleManagerRva, 8)) return false;
-    uintptr_t manager = vcs_read_u64(base_ + common::PoolOffsets::VehicleManagerRva);
-    if (!manager || !vcs_memory_readable(manager, 0x18)) return false;
-    uintptr_t poolBase = vcs_read_u64(manager + common::PlayerMemoryOffsets::PoolBaseOffset);
-    uintptr_t flags = vcs_read_u64(manager + common::PlayerMemoryOffsets::PoolFlagsOffset);
-    if (!poolBase || !flags) return false;
+    if (!handle) return false;
+    const vcs::CPools* pools = Pools();
+    if (!pools) return false;
+    const vcs::CPool* pool = ReadPool(reinterpret_cast<uintptr_t>(&pools->vehiclePool));
+    if (!pool || !pool->data || !pool->flags) return false;
     uint32_t index = handle >> 8;
     uint32_t type = handle & 0xFF;
-    uint32_t size = *reinterpret_cast<volatile uint32_t*>(manager + common::PoolOffsets::ManagerSizeOffset);
+    uint32_t size = pool->size;
     if (!size || size > common::PoolOffsets::MaxPoolSize || index >= size) return false;
-    if (!vcs_memory_readable(flags + index, 1)) return false;
-    uint8_t flag = *reinterpret_cast<volatile uint8_t*>(flags + index);
+    if (!vcs_memory_readable(reinterpret_cast<uintptr_t>(pool->flags) + index, 1)) return false;
+    uint8_t flag = pool->flags[index];
     if ((flag & 1) == 0) return false;
     uint32_t actual = flag & 0x7F;
     if (!actual || actual != type) return false;
-    uintptr_t ptr = poolBase + static_cast<uintptr_t>(index) * common::PoolOffsets::VehicleStride;
-    if (!vcs_memory_readable(ptr, 0x40)) return false;
+    uintptr_t ptr = reinterpret_cast<uintptr_t>(pool->data) + static_cast<uintptr_t>(index) * sizeof(vcs::CVehicle);
+    if (!vcs_memory_readable(ptr, sizeof(vcs::CEntity))) return false;
     out = ptr;
     return true;
 }
 
 bool GameMemory::GetPedHealth(uint32_t handle, float& health) const
 {
-    uintptr_t ped = 0;
-    if (!GetCharPointer(handle, ped)) return false;
-    uintptr_t address = ped + common::PlayerMemoryOffsets::PedHealth;
-    if (!vcs_memory_readable(address, sizeof(float))) return false;
-    health = *reinterpret_cast<volatile float*>(address);
+    uintptr_t pedPtr = 0;
+    if (!GetCharPointer(handle, pedPtr)) return false;
+    auto* ped = reinterpret_cast<volatile const vcs::CPed*>(pedPtr);
+    if (!vcs_memory_readable(pedPtr + offsetof(vcs::CPed, health), sizeof(float))) return false;
+    health = ped->health;
     return true;
 }
 
 bool GameMemory::GetVehicleHealth(uint32_t handle, float& health) const
 {
-    uintptr_t vehicle = 0;
-    if (!GetVehiclePointer(handle, vehicle)) return false;
-    uintptr_t address = vehicle + common::PlayerMemoryOffsets::VehicleHealth;
-    if (!vcs_memory_readable(address, sizeof(float))) return false;
-    health = *reinterpret_cast<volatile float*>(address);
+    uintptr_t vehiclePtr = 0;
+    if (!GetVehiclePointer(handle, vehiclePtr)) return false;
+    auto* vehicle = reinterpret_cast<volatile const vcs::CVehicle*>(vehiclePtr);
+    if (!vcs_memory_readable(vehiclePtr + offsetof(vcs::CVehicle, health), sizeof(float))) return false;
+    health = vehicle->health;
     return true;
 }
 
 uint8_t* GameMemory::ResolvePositionObject() const
 {
     if (!getPlayerPed_) return nullptr;
-    uint8_t* ped = static_cast<uint8_t*>(getPlayerPed_());
-    if (!ped) return nullptr;
-    const uintptr_t pedAddress = reinterpret_cast<uintptr_t>(ped);
-    if (!vcs_memory_readable(pedAddress + common::PlayerMemoryOffsets::PedInVehicleFlag, 1)) return nullptr;
-    uint8_t* obj = ped;
-    if (*reinterpret_cast<volatile uint8_t*>(ped + common::PlayerMemoryOffsets::PedInVehicleFlag) != 0) {
-        if (!vcs_memory_readable(pedAddress + common::PlayerMemoryOffsets::PedVehiclePointer, sizeof(uintptr_t)))
-            return nullptr;
-        obj = *reinterpret_cast<uint8_t* volatile*>(ped + common::PlayerMemoryOffsets::PedVehiclePointer);
-        if (!obj) return nullptr;
+    uintptr_t pedPtr = reinterpret_cast<uintptr_t>(getPlayerPed_());
+    if (!pedPtr || !vcs_memory_readable(pedPtr, sizeof(vcs::CPed))) return nullptr;
+    auto* ped = reinterpret_cast<volatile const vcs::CPed*>(pedPtr);
+    if (ped->inVehicle != 0) {
+        if (!vcs_memory_readable(pedPtr + offsetof(vcs::CPed, vehicle), sizeof(void*))) return nullptr;
+        uintptr_t vehiclePtr = reinterpret_cast<uintptr_t>(ped->vehicle);
+        if (!vehiclePtr || !vcs_memory_readable(vehiclePtr, sizeof(vcs::CEntity))) return nullptr;
+        return reinterpret_cast<uint8_t*>(vehiclePtr);
     }
-    const uintptr_t positionAddress = reinterpret_cast<uintptr_t>(obj) + common::PlayerMemoryOffsets::PositionX;
-    const size_t positionSize = (common::PlayerMemoryOffsets::PositionZ -
-                                 common::PlayerMemoryOffsets::PositionX) + sizeof(float);
-    if (!vcs_memory_readable(positionAddress, positionSize)) return nullptr;
-    return obj;
+    return reinterpret_cast<uint8_t*>(pedPtr);
 }
 
 bool GameMemory::ReadEntityPosition(uintptr_t entity, float& x, float& y, float& z) const
 {
-    if (!entity || !vcs_memory_readable(entity + common::PlayerMemoryOffsets::PedInVehicleFlag, 1)) return false;
-    uintptr_t obj = entity;
-    if (*reinterpret_cast<volatile uint8_t*>(entity + common::PlayerMemoryOffsets::PedInVehicleFlag) != 0) {
-        if (!vcs_memory_readable(entity + common::PlayerMemoryOffsets::PedVehiclePointer, sizeof(uintptr_t)))
-            return false;
-        obj = *reinterpret_cast<uintptr_t volatile*>(entity + common::PlayerMemoryOffsets::PedVehiclePointer);
-        if (!obj) return false;
+    if (!entity || !vcs_memory_readable(entity, sizeof(vcs::CPed))) return false;
+    auto* ped = reinterpret_cast<volatile const vcs::CPed*>(entity);
+    if (ped->inVehicle != 0) {
+        uintptr_t vehiclePtr = reinterpret_cast<uintptr_t>(ped->vehicle);
+        if (!vehiclePtr) return false;
+        return ReadDirectPosition(vehiclePtr, x, y, z);
     }
-    return ReadDirectPosition(obj, x, y, z);
+    return ReadDirectPosition(entity, x, y, z);
 }
 
 bool GameMemory::ReadDirectPosition(uintptr_t entity, float& x, float& y, float& z) const
 {
-    uintptr_t position = entity + common::PlayerMemoryOffsets::PositionX;
-    size_t size = (common::PlayerMemoryOffsets::PositionZ - common::PlayerMemoryOffsets::PositionX) + sizeof(float);
-    if (!entity || !vcs_memory_readable(position, size)) return false;
-    x = *reinterpret_cast<volatile float*>(entity + common::PlayerMemoryOffsets::PositionX);
-    y = *reinterpret_cast<volatile float*>(entity + common::PlayerMemoryOffsets::PositionY);
-    z = *reinterpret_cast<volatile float*>(entity + common::PlayerMemoryOffsets::PositionZ);
+    if (!entity || !vcs_memory_readable(entity + offsetof(vcs::CEntity, positionX),
+                                        sizeof(float) * 3)) return false;
+    auto* base = reinterpret_cast<volatile const vcs::CEntity*>(entity);
+    x = base->positionX;
+    y = base->positionY;
+    z = base->positionZ;
     return true;
 }
 
 template <typename Callback>
-void GameMemory::ForEachPoolEntity(uintptr_t managerAddress, uint32_t stride, Callback&& callback) const
+void GameMemory::ForEachPoolEntity(const vcs::CPool* pool, uint32_t stride, Callback&& callback) const
 {
-    if (!managerAddress || !vcs_memory_readable(managerAddress, sizeof(uintptr_t))) return;
-    uintptr_t manager = vcs_read_u64(managerAddress);
-    if (!manager || !vcs_memory_readable(manager, 0x18)) return;
-    uintptr_t poolBase = vcs_read_u64(manager + common::PlayerMemoryOffsets::PoolBaseOffset);
-    uintptr_t flags = vcs_read_u64(manager + common::PlayerMemoryOffsets::PoolFlagsOffset);
-    if (!poolBase || !flags || !vcs_memory_readable(manager + common::PoolOffsets::ManagerSizeOffset, 4)) return;
-    uint32_t size = *reinterpret_cast<volatile uint32_t*>(manager + common::PoolOffsets::ManagerSizeOffset);
+    if (!pool || !pool->data || !pool->flags) return;
+    uint32_t size = pool->size;
     if (!size || size > common::PoolOffsets::MaxPoolSize) return;
+    uintptr_t poolBase = reinterpret_cast<uintptr_t>(pool->data);
+    uintptr_t flags = reinterpret_cast<uintptr_t>(pool->flags);
     if (!vcs_memory_readable(flags, size)) return;
-    const uint8_t* flagBytes = reinterpret_cast<const uint8_t*>(flags);
     for (uint32_t index = 0; index < size; ++index) {
-        uint8_t flag = flagBytes[index];
+        uint8_t flag = pool->flags[index];
         if ((flag & 1) == 0) continue;
         uint8_t type = flag & 0x7F;
         if (!type) type = 1;
         uintptr_t entity = poolBase + static_cast<uintptr_t>(index) * stride;
-        if (!vcs_memory_readable(entity + common::PlayerMemoryOffsets::PositionX, 0x10)) continue;
+        if (!vcs_memory_readable(entity + offsetof(vcs::CEntity, positionX), sizeof(float) * 3)) continue;
         uint32_t handle = (index << 8) | type;
         if (!callback(handle, entity)) break;
     }
@@ -280,7 +296,9 @@ void GameMemory::GetPeds(std::vector<uint32_t>& out, size_t limit) const
 {
     out.clear();
     if (!limit) limit = 256;
-    ForEachPoolEntity(base_ + common::PoolOffsets::PedManagerRva, common::PoolOffsets::PedStride,
+    const vcs::CPools* pools = Pools();
+    const vcs::CPool* pool = pools ? ReadPool(reinterpret_cast<uintptr_t>(&pools->pedPool)) : nullptr;
+    ForEachPoolEntity(pool, sizeof(vcs::CPed),
                       [&](uint32_t handle, uintptr_t) {
         out.push_back(handle);
         return out.size() < limit;
@@ -295,7 +313,9 @@ void GameMemory::GetNearbyPeds(float x, float y, float z, float radius,
     if (radius < 0.0f) radius = 0.0f;
     const float radiusSquared = radius * radius;
     std::vector<std::pair<float, uint32_t>> found;
-    ForEachPoolEntity(base_ + common::PoolOffsets::PedManagerRva, common::PoolOffsets::PedStride,
+    const vcs::CPools* pools = Pools();
+    const vcs::CPool* pool = pools ? ReadPool(reinterpret_cast<uintptr_t>(&pools->pedPool)) : nullptr;
+    ForEachPoolEntity(pool, sizeof(vcs::CPed),
                       [&](uint32_t handle, uintptr_t ped) {
         float px = 0.0f, py = 0.0f, pz = 0.0f;
         if (!ReadEntityPosition(ped, px, py, pz)) return true;
@@ -316,7 +336,9 @@ void GameMemory::GetVehicles(std::vector<uint32_t>& out, size_t limit) const
 {
     out.clear();
     if (!limit) limit = 256;
-    ForEachPoolEntity(base_ + common::PoolOffsets::VehicleManagerRva, common::PoolOffsets::VehicleStride,
+    const vcs::CPools* pools = Pools();
+    const vcs::CPool* pool = pools ? ReadPool(reinterpret_cast<uintptr_t>(&pools->vehiclePool)) : nullptr;
+    ForEachPoolEntity(pool, sizeof(vcs::CVehicle),
                       [&](uint32_t handle, uintptr_t) {
         out.push_back(handle);
         return out.size() < limit;
@@ -331,7 +353,9 @@ void GameMemory::GetNearbyVehicles(float x, float y, float z, float radius,
     if (radius < 0.0f) radius = 0.0f;
     const float radiusSquared = radius * radius;
     std::vector<std::pair<float, uint32_t>> found;
-    ForEachPoolEntity(base_ + common::PoolOffsets::VehicleManagerRva, common::PoolOffsets::VehicleStride,
+    const vcs::CPools* pools = Pools();
+    const vcs::CPool* pool = pools ? ReadPool(reinterpret_cast<uintptr_t>(&pools->vehiclePool)) : nullptr;
+    ForEachPoolEntity(pool, sizeof(vcs::CVehicle),
                       [&](uint32_t handle, uintptr_t vehicle) {
         float px = 0.0f, py = 0.0f, pz = 0.0f;
         if (!ReadDirectPosition(vehicle, px, py, pz)) return true;
@@ -352,7 +376,9 @@ void GameMemory::GetObjects(std::vector<uint32_t>& out, size_t limit) const
 {
     out.clear();
     if (!limit) limit = 256;
-    ForEachPoolEntity(base_ + common::PoolOffsets::ObjectManagerRva, common::PoolOffsets::ObjectStride,
+    const vcs::CPools* pools = Pools();
+    const vcs::CPool* pool = pools ? ReadPool(reinterpret_cast<uintptr_t>(&pools->objectPool)) : nullptr;
+    ForEachPoolEntity(pool, sizeof(vcs::CObject),
                       [&](uint32_t handle, uintptr_t) {
         out.push_back(handle);
         return out.size() < limit;
@@ -367,7 +393,9 @@ void GameMemory::GetNearbyObjects(float x, float y, float z, float radius,
     if (radius < 0.0f) radius = 0.0f;
     const float radiusSquared = radius * radius;
     std::vector<std::pair<float, uint32_t>> found;
-    ForEachPoolEntity(base_ + common::PoolOffsets::ObjectManagerRva, common::PoolOffsets::ObjectStride,
+    const vcs::CPools* pools = Pools();
+    const vcs::CPool* pool = pools ? ReadPool(reinterpret_cast<uintptr_t>(&pools->objectPool)) : nullptr;
+    ForEachPoolEntity(pool, sizeof(vcs::CObject),
                       [&](uint32_t handle, uintptr_t object) {
         float px = 0.0f, py = 0.0f, pz = 0.0f;
         if (!ReadDirectPosition(object, px, py, pz)) return true;
@@ -388,19 +416,19 @@ bool GameMemory::GetPlayerPosition(float& x, float& y, float& z) const
 {
     uint8_t* obj = ResolvePositionObject();
     if (!obj) return false;
-    x = *reinterpret_cast<volatile float*>(obj + common::PlayerMemoryOffsets::PositionX);
-    y = *reinterpret_cast<volatile float*>(obj + common::PlayerMemoryOffsets::PositionY);
-    z = *reinterpret_cast<volatile float*>(obj + common::PlayerMemoryOffsets::PositionZ);
-    return true;
+    return ReadDirectPosition(reinterpret_cast<uintptr_t>(obj), x, y, z);
 }
 
 bool GameMemory::SetPlayerPosition(float x, float y, float z) const
 {
     uint8_t* obj = ResolvePositionObject();
     if (!obj) return false;
-    *reinterpret_cast<volatile float*>(obj + common::PlayerMemoryOffsets::PositionX) = x;
-    *reinterpret_cast<volatile float*>(obj + common::PlayerMemoryOffsets::PositionY) = y;
-    *reinterpret_cast<volatile float*>(obj + common::PlayerMemoryOffsets::PositionZ) = z;
+    uintptr_t address = reinterpret_cast<uintptr_t>(obj);
+    if (!vcs_memory_readable(address + offsetof(vcs::CEntity, positionX), sizeof(float) * 3)) return false;
+    auto* base = reinterpret_cast<volatile vcs::CEntity*>(address);
+    base->positionX = x;
+    base->positionY = y;
+    base->positionZ = z;
     return true;
 }
 

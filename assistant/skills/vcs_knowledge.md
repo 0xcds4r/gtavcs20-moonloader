@@ -349,3 +349,5 @@ All files are available locally (you have read/shell):
 - onQuitGame now hooks game IAT ExitProcess/TerminateProcess/PostQuitMessage plus WndProc; abort pending SCM waits so Lua lock releases during shutdown; verified menu quit logs MANUAL_EVENT onQuitGame and stops worker after event.
 
 - Entity health offsets (float): CPed +0x46C, CVehicle +0x2B8. Gameplay polling uses direct memory reads for player/ped/vehicle health and pool flags for existence; only is_char_shooting stays SCM (1 call / 100 ms). Perf stats exposed via game.getPerformanceStats()/resetPerformanceStats(); tests/perf_bench.lua measures before/after.
+
+- Partial VCS 20th x64 structs in src/game/VcsStructures.hpp: CEntity (position +0x38), CPed (health +0x46C, vehicle +0x4D8, inVehicle +0x4E0, stride 0x970), CPlayerPed, CVehicle (health +0x2B8, stride 0x768), CObject (stride 0x238), CPool (data +0, flags +8, size +0x10, used +0x14), CPools globals at base+0x19B9348 (ped +0x10, vehicle +0x18, object +0x30); unknown fields are char padding with static_asserts.

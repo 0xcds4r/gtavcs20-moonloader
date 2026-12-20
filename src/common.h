@@ -62,6 +62,7 @@ struct PlayerMemoryOffsets {
 };
 
 struct PoolOffsets {
+    static constexpr uint32_t PoolsGlobalRva = 0x19B9348;
     static constexpr uint32_t PedManagerRva = 0x19B9358;
     static constexpr uint32_t VehicleManagerRva = 0x19B9360;
     static constexpr uint32_t ObjectManagerRva = 0x19B9378;
