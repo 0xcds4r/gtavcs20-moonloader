@@ -1,12 +1,17 @@
 title: VCS20 MoonLoader
 description: MoonLoader-style Lua scripting plugin for GTA Vice City Stories 20th Anniversary Edition
-theme: jekyll-theme-cayman
 markdown: kramdown
 highlighter: rouge
-show_downloads: false
 kramdown:
   input: GFM
   syntax_highlighter: rouge
   syntax_highlighter_opts:
     css_class: highlight
     default_lang: plaintext
+defaults:
+  - scope: {path: ""}
+    values: {layout: default}
+  - scope: {path: "en"}
+    values: {layout: wiki, lang: en, body_class: wiki}
+  - scope: {path: "ru"}
+    values: {layout: wiki, lang: ru, body_class: wiki}

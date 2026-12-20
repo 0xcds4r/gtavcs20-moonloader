@@ -2,7 +2,6 @@
 title: VCS20 MoonLoader — Русский
 ---
 
-[English](../en/) · **Русский**
 
 # GTA Vice City Stories 20th Anniversary Edition — MoonLoader
 

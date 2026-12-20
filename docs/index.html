@@ -1,68 +1,60 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>VCS20 MoonLoader</title>
-  <style>
-    :root { color-scheme: dark; }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      min-height: 100vh;
-      display: grid;
-      place-items: start center;
-      background: radial-gradient(circle at 20% 20%, #2a1745 0%, #120d1f 45%, #0a0712 100%);
-      color: #f4efff;
-      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-    }
-    main { width: min(1180px, 94vw); padding: 48px 24px; text-align: center; }
-    h1 { margin: 0 0 12px; font-size: clamp(2rem, 5vw, 3rem); letter-spacing: -0.03em; }
-    p { margin: 0 auto 28px; max-width: 52ch; color: #cabfe0; line-height: 1.55; }
-    nav { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
-    a {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      padding: 12px 22px;
-      border-radius: 10px;
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      background: rgba(255, 255, 255, 0.07);
-      color: #fff;
-      text-decoration: none;
-      font-weight: 600;
-      transition: 0.15s ease;
-    }
-    a:hover { background: rgba(180, 120, 255, 0.24); border-color: rgba(210, 170, 255, 0.55); transform: translateY(-1px); }
-    a.download { background: linear-gradient(135deg, #ff5c93, #ffb454); border-color: rgba(255, 210, 160, 0.6); color: #1a1026; }
-    a.download:hover { background: linear-gradient(135deg, #ff7aa8, #ffc26e); border-color: #fff; }
-    small { display: block; margin-top: 30px; color: #8d82a6; }
-    .gallery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 42px; text-align: left; }
-    .shot { display: block; border-radius: 12px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.05); transition: 0.15s ease; }
-    .shot:hover { border-color: rgba(210, 170, 255, 0.55); transform: translateY(-2px); box-shadow: 0 14px 40px rgba(0, 0, 0, 0.4); }
-    .shot img { display: block; width: 100%; height: auto; }
-    .shot span { display: block; padding: 10px 14px; color: #d9cff0; font-size: 0.92rem; font-weight: 600; }
-    @media (max-width: 720px) { .gallery { grid-template-columns: 1fr; } }
-  </style>
-</head>
-<body>
-  <main>
-    <h1>VCS20 MoonLoader</h1>
-    <p>MoonLoader-style Lua scripting plugin for GTA Vice City Stories 20th Anniversary Edition. Choose your language:</p>
-    <nav>
-      <a href="en/">English</a>
-      <a href="ru/">Русский</a>
-      <a href="scm/">SCM Commands</a>
-      <a href="https://github.com/0xcds4r/gtavcs20-moonloader">View on GitHub</a>
-      <a class="download" href="https://github.com/0xcds4r/gtavcs20-moonloader/releases/latest/download/moonloader-latest.zip">Download latest ZIP</a>
-    </nav>
-    <div class="gallery">
-      <a class="shot" href="screenshots/console.png"><img src="screenshots/console.png" alt="MoonLoader Console (F1)"><span>Console (F1)</span></a>
-      <a class="shot" href="screenshots/scripts.png"><img src="screenshots/scripts.png" alt="Scripts manager"><span>Scripts</span></a>
-      <a class="shot" href="screenshots/editor.png"><img src="screenshots/editor.png" alt="Lua Editor"><span>Lua Editor</span></a>
-      <a class="shot" href="screenshots/liveedit.png"><img src="screenshots/liveedit.png" alt="Live Edit / AI Bridge"><span>Live Edit / AI Bridge</span></a>
-    </div>
-    <small>LuaJIT · SCM · ImGui · built-in F1 console &amp; editor</small>
-  </main>
-</body>
-</html>
+---
+layout: default
+title: VCS20 MoonLoader — Lua scripting for GTA Vice City Stories
+body_class: home
+---
+<div class="wrap">
+<section class="hero">
+  <span class="badge">LuaJIT 2.1 · ImGui · plugin API v3</span>
+  <h1>Script Vice City Stories in Lua</h1>
+  <p>MoonLoader-style scripting plugin for <b>GTA Vice City Stories 20th Anniversary Edition</b>: 1314 SCM commands, an ImGui overlay and a built-in console with a code editor.</p>
+  <div class="btns">
+    <a class="btn pri" href="https://github.com/0xcds4r/gtavcs20-moonloader/releases/latest/download/moonloader-latest.zip">⬇ Download latest</a>
+    <a class="btn" href="{{ '/en/' | relative_url }}">📖 Documentation</a>
+    <a class="btn" href="{{ '/ru/' | relative_url }}">📖 Документация</a>
+    <a class="btn" href="{{ '/scm/' | relative_url }}">⚙ SCM commands</a>
+  </div>
+  <div class="term"><div class="dots"><i></i><i></i><i></i><span>scripts/hello.lua</span></div>
+{% highlight lua %}script_name("My Script")
+script_version("1.0")
+
+function main()
+    print("Hello from VCS MoonLoader! " .. jit.version)
+    while true do
+        wait(1000)
+        if isPlayerPlaying() then
+            local x, y, z = getPlayerPos()
+            print(string.format("player: %.1f %.1f %.1f", x, y, z))
+        end
+    end
+end{% endhighlight %}
+  </div>
+</section>
+<div class="stats"><div class="stat"><b>1314</b><span>SCM commands</span></div><div class="stat"><b>LuaJIT 2.1</b><span>JIT · FFI · coroutines</span></div><div class="stat"><b>ImGui 1.92</b><span>in-game overlay</span></div><div class="stat"><b>F1</b><span>console &amp; Lua editor</span></div></div>
+
+<h2 class="sec">Everything you need to mod</h2>
+<div class="cards">
+  <div class="card"><i>⚡</i><h3>Isolated scripts</h3><p>Each script has its own <code>lua_State</code>, with <code>wait(ms)</code> coroutines and hot reload from <code>scripts/</code>.</p></div>
+  <div class="card"><i>🎮</i><h3>Game API</h3><p>Player, characters, cars, weapons, blips, camera, memory and signatures — through SCM or direct access.</p></div>
+  <div class="card"><i>🖥</i><h3>ImGui overlay</h3><p>Windows, tabs, sliders and inputs rendered in D3D9 <code>EndScene</code> via <code>imgui.on_draw</code>.</p></div>
+  <div class="card"><i>⌨</i><h3>Console &amp; editor</h3><p>Log, script manager and a Lua editor with highlighting, autocomplete and find/replace.</p></div>
+  <div class="card"><i>🤖</i><h3>AI Bridge</h3><p>Local HTTP API for AI agents plus a ready-made voice assistant that writes scripts for you.</p></div>
+  <div class="card"><i>🛡</i><h3>SAFE_PATCH guard</h3><p>Native exceptions from scripts are caught and logged instead of crashing the game.</p></div>
+</div>
+
+<h2 class="sec">Quick start</h2>
+<div class="steps">
+  <div class="step"><b>Install the loader</b><p>Get <a href="https://github.com/0xcds4r/gtavcs20-plugin-loader/releases/latest">gtavcs20-plugin-loader</a> into the game folder.</p></div>
+  <div class="step"><b>Add the plugin</b><p>Copy <code>moonloader.dll</code> into <code>&lt;game&gt;/plugins/</code>.</p></div>
+  <div class="step"><b>Write scripts</b><p>Drop <code>.lua</code> files into <code>&lt;game&gt;/scripts/</code>, press F1 in game.</p></div>
+</div>
+
+<h2 class="sec">Screenshots</h2>
+<div class="gal">
+  <div class="shot"><img loading="lazy" src="{{ '/screenshots/console.png' | relative_url }}" alt="Console"><span>Console (F1)</span></div>
+  <div class="shot"><img loading="lazy" src="{{ '/screenshots/scripts.png' | relative_url }}" alt="Scripts"><span>Script manager</span></div>
+  <div class="shot"><img loading="lazy" src="{{ '/screenshots/editor.png' | relative_url }}" alt="Editor"><span>Lua editor</span></div>
+  <div class="shot"><img loading="lazy" src="{{ '/screenshots/liveedit.png' | relative_url }}" alt="Live Edit"><span>Live Edit / AI Bridge</span></div>
+</div>
+<div class="foot">VCS20 MoonLoader · <a href="https://github.com/0xcds4r/gtavcs20-moonloader">GitHub</a> · <a href="https://github.com/0xcds4r/gtavcs20-plugin-loader">Plugin loader</a></div>
+</div>
