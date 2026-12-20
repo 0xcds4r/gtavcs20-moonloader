@@ -857,6 +857,24 @@ int LuaObjectIsOnScreen(lua_State* state)
     return 1;
 }
 
+int LuaObjectIsInWater(lua_State* state)
+{
+    uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    bool result = false;
+    bool ok = CallCondition("is_object_in_water", handle, result);
+    lua_pushboolean(state, (ok && result) ? 1 : 0);
+    return 1;
+}
+
+int LuaObjectIsAlive(lua_State* state)
+{
+    uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    bool result = false;
+    bool ok = CallCondition("is_object_still_alive", handle, result);
+    lua_pushboolean(state, (ok && result) ? 1 : 0);
+    return 1;
+}
+
 int LuaObjectGetHealth(lua_State* state)
 {
     uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1));
@@ -2238,6 +2256,8 @@ void GameApi::Bind(lua_State* state, LuaScript& script)
     RegisterField(state, objectTable, "dontRemove", &LuaObjectDontRemove, engine);
     RegisterField(state, objectTable, "isOnScreen", &LuaObjectIsOnScreen, engine);
     RegisterField(state, objectTable, "getHealth", &LuaObjectGetHealth, engine);
+    RegisterField(state, objectTable, "isInWater", &LuaObjectIsInWater, engine);
+    RegisterField(state, objectTable, "isAlive", &LuaObjectIsAlive, engine);
     RegisterField(state, objectTable, "setHealth", &LuaObjectSetHealth, engine);
     bind("deleteObject", &LuaObjectDelete, objectTable);
     bind("doesObjectExist", &LuaObjectExists, objectTable);

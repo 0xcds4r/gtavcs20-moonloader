@@ -543,6 +543,7 @@ function main()
         type(object.delete) == "function" and type(object.getPos) == "function" and
         type(object.setPos) == "function" and type(object.setVelocity) == "function" and
         type(object.getHealth) == "function" and type(object.setHealth) == "function" and
+        type(object.isInWater) == "function" and type(object.isAlive) == "function" and
         object.exists(0xFFFF) == false)
 
     local ppx3, ppy3, ppz3 = getPlayerPos()

@@ -281,3 +281,5 @@ end
 - Added SCM-backed condition wrappers: char.isOnScreen/isShooting/isStopped/isInControl; car.isOnScreen/isDead/isOnFire/isUpsidedown/isStuck/isVisiblyDamaged/isInWater/isStopped. Smoke test checks types and car.isDead==false on spawned car (104 checks, errors=0).
 
 - Added object.getHealth/setHealth (SCM get_object_health/set_object_health_to). Object API smoke test checks bindings (104 checks, errors=0).
+
+- Added object.isInWater/isAlive (is_object_in_water/is_object_still_alive conditions). Object smoke test checks bindings (104 checks, errors=0).
