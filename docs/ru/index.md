@@ -161,6 +161,12 @@ end, 1, 2)
 
 `pickup.create(model, pickupType, x, y, z)` → хендл или `nil`; `pickup.createMoney(x, y, z, cash)`; `pickup.createWithAmmo(model, pickupType, ammo, x, y, z)`; `pickup.hasBeenCollected(h)`; `pickup.remove(h)`; `pickup.addBlip(h)` → хендл блипа или `nil`.
 
+### Миссии, аудио и интерьеры
+
+- **`mission`**: `canPlayerStart(handle)` (условие), `isMissionScript()`, `registerGiven()`, `registerPassed(gxtKey)`, `registerOddjobPassed()`, `setTotalMissions(n)`, `playPassedTune(soundId)`, `loadText(tableName)`, `restartCritical(x, y, z, [heading])`.
+- **`audio`**: `playAt(x, y, z, soundId)`, `playContinuous(x, y, z, soundId)` → хендл или `nil`, `stop(handle)`, `getRadioChannel()`, `setRadioChannel(channel, [startFromMs])`, `playPoliceRadio(x, y, z)`, `hasMissionAudioLoaded(slot)`, `hasMissionAudioFinished(slot)`, `getFreeMissionAudioSlot()`, `getMissionAudioBusyCount()`, `loadMissionAudio(slot, name)`, `playMissionAudio(slot, enable)`, `setMissionAudioPosition(slot, x, y, z)`, `clearMissionAudio(slot)`, `getMissionAudioDuration(slot)`.
+- **`interior`**: `getRadius(id)` → число или `nil`, `getPosition(id)` → `x, y, z` или `nil`.
+
 ### Прочее
 
 `getGameTimer()`, `getGroundZ(x, y, z)`, `game.requestModel(id)`, `game.isModelLoaded(id)`, `game.markModelAsNoLongerNeeded(id)` / `releaseModel(id)`, `game.clearArea(x, y, z, radius, [flags])`, `game.setTimeOfDay(hour, minute)`, `game.getTimeOfDay()` → `hour, minute`, `game.forceWeatherNow(id)`, `game.addExplosion(x, y, z, type)`, `game.playSoundAt(x, y, z, id)`, `game.isPointOnScreen(x, y, z, [radius])`, `game.getState()`, `game.isGameLoaded()` / `game.isLoaded()`, `game.isMenuActive()`, `game.skipIntro()`.

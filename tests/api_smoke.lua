@@ -165,6 +165,34 @@ function main()
         end
     end
 
+    check("mission API", type(mission) == "table" and type(mission.canPlayerStart) == "function" and
+        type(mission.isMissionScript) == "function" and type(mission.registerPassed) == "function" and
+        type(mission.setTotalMissions) == "function" and type(mission.loadText) == "function")
+    local missionScript = mission.isMissionScript()
+    local canStart = mission.canPlayerStart(getPlayerChar())
+    check("mission reads", type(missionScript) == "boolean" and type(canStart) == "boolean",
+        tostring(missionScript) .. "/" .. tostring(canStart))
+
+    check("audio API", type(audio) == "table" and type(audio.playAt) == "function" and
+        type(audio.playContinuous) == "function" and type(audio.stop) == "function" and
+        type(audio.getRadioChannel) == "function" and type(audio.loadMissionAudio) == "function" and
+        type(audio.clearMissionAudio) == "function")
+    local radio = audio.getRadioChannel()
+    local freeSlot = audio.getFreeMissionAudioSlot()
+    local busyCount = audio.getMissionAudioBusyCount()
+    local loaded0 = audio.hasMissionAudioLoaded(0)
+    check("audio reads", type(radio) == "number" and type(freeSlot) == "number" and
+        type(busyCount) == "number" and type(loaded0) == "boolean",
+        tostring(radio) .. "/" .. tostring(freeSlot) .. "/" .. tostring(busyCount))
+
+    check("interior API", type(interior) == "table" and type(interior.getRadius) == "function" and
+        type(interior.getPosition) == "function")
+    local ir = interior.getRadius(0)
+    local ix, iy, iz = interior.getPosition(0)
+    check("interior reads", (ir == nil or type(ir) == "number") and
+        (ix == nil or (type(ix) == "number" and type(iy) == "number" and type(iz) == "number")),
+        tostring(ir) .. "/" .. tostring(ix))
+
     local queued = game.loadSave(0)
     local pendingStatus = game.getLoadStatus()
     game.cancelLoadSave()

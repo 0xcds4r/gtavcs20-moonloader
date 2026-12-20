@@ -415,6 +415,244 @@ int LuaObjectCreateCommon(lua_State* state, const char* command)
 
 bool InvokeConditionInt(const char* command, int value, bool& result);
 
+int LuaMissionCanPlayerStart(lua_State* state)
+{
+    uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    bool result = false;
+    bool ok = CallCondition("can_player_start_mission", handle, result);
+    lua_pushboolean(state, (ok && result) ? 1 : 0);
+    return 1;
+}
+
+int LuaMissionIsMissionScript(lua_State* state)
+{
+    bool result = false;
+    if (!ScmBridge::IsAvailable()) { lua_pushboolean(state, 0); return 1; }
+    std::vector<uint32_t> outputs;
+    std::string error;
+    bool ok = ScmBridge::Invoke("is_this_script_a_mission", {}, outputs, &error, 5000, &result);
+    lua_pushboolean(state, (ok && result) ? 1 : 0);
+    return 1;
+}
+
+int LuaMissionRegisterGiven(lua_State* state)
+{
+    (void)state;
+    lua_pushboolean(state, InvokeBool("register_mission_given", {}) ? 1 : 0);
+    return 1;
+}
+
+int LuaMissionRegisterPassed(lua_State* state)
+{
+    const char* key = luaL_checkstring(state, 1);
+    lua_pushboolean(state, InvokeBool("register_mission_passed", { ScmInput::MakeString(key) }) ? 1 : 0);
+    return 1;
+}
+
+int LuaMissionRegisterOddjobPassed(lua_State* state)
+{
+    (void)state;
+    lua_pushboolean(state, InvokeBool("register_oddjob_mission_passed", {}) ? 1 : 0);
+    return 1;
+}
+
+int LuaMissionSetTotal(lua_State* state)
+{
+    int count = static_cast<int>(luaL_checkinteger(state, 1));
+    lua_pushboolean(state, InvokeBool("set_total_number_of_missions", { ScmInput::MakeInt(count) }) ? 1 : 0);
+    return 1;
+}
+
+int LuaMissionPlayPassedTune(lua_State* state)
+{
+    int id = static_cast<int>(luaL_checkinteger(state, 1));
+    lua_pushboolean(state, InvokeBool("play_mission_passed_tune", { ScmInput::MakeInt(id) }) ? 1 : 0);
+    return 1;
+}
+
+int LuaMissionLoadText(lua_State* state)
+{
+    const char* name = luaL_checkstring(state, 1);
+    lua_pushboolean(state, InvokeBool("load_mission_text", { ScmInput::MakeString(name) }) ? 1 : 0);
+    return 1;
+}
+
+int LuaMissionRestartCritical(lua_State* state)
+{
+    float x = static_cast<float>(luaL_checknumber(state, 1));
+    float y = static_cast<float>(luaL_checknumber(state, 2));
+    float z = static_cast<float>(luaL_checknumber(state, 3));
+    float heading = static_cast<float>(luaL_optnumber(state, 4, 0.0));
+    lua_pushboolean(state, InvokeBool("restart_critical_mission",
+        { ScmInput::MakeFloat(x), ScmInput::MakeFloat(y), ScmInput::MakeFloat(z), ScmInput::MakeFloat(heading) }) ? 1 : 0);
+    return 1;
+}
+
+int LuaAudioPlayContinuous(lua_State* state)
+{
+    float x = static_cast<float>(luaL_checknumber(state, 1));
+    float y = static_cast<float>(luaL_checknumber(state, 2));
+    float z = static_cast<float>(luaL_checknumber(state, 3));
+    int soundId = static_cast<int>(luaL_checkinteger(state, 4));
+    std::vector<uint32_t> outputs;
+    if (!InvokeOutputs("add_continuous_sound", { ScmInput::MakeFloat(x), ScmInput::MakeFloat(y),
+        ScmInput::MakeFloat(z), ScmInput::MakeInt(soundId) }, outputs)) {
+        lua_pushnil(state);
+        return 1;
+    }
+    PushHandleOrNil(state, outputs);
+    return 1;
+}
+
+int LuaAudioStop(lua_State* state)
+{
+    uint32_t handle = static_cast<uint32_t>(luaL_checknumber(state, 1));
+    lua_pushboolean(state, CallVoid("remove_sound", handle) ? 1 : 0);
+    return 1;
+}
+
+int LuaAudioGetRadioChannel(lua_State* state)
+{
+    std::vector<uint32_t> outputs;
+    if (!InvokeOutputs("get_radio_channel", {}, outputs) || outputs.empty()) {
+        lua_pushnil(state);
+        return 1;
+    }
+    lua_pushinteger(state, BitsToInt(outputs[0]));
+    return 1;
+}
+
+int LuaAudioSetRadioChannel(lua_State* state)
+{
+    int channel = static_cast<int>(luaL_checkinteger(state, 1));
+    int startMs = static_cast<int>(luaL_optinteger(state, 2, 0));
+    lua_pushboolean(state, InvokeBool("set_radio_channel", { ScmInput::MakeInt(channel), ScmInput::MakeInt(startMs) }) ? 1 : 0);
+    return 1;
+}
+
+int LuaAudioPlayPoliceRadio(lua_State* state)
+{
+    float x = static_cast<float>(luaL_checknumber(state, 1));
+    float y = static_cast<float>(luaL_checknumber(state, 2));
+    float z = static_cast<float>(luaL_checknumber(state, 3));
+    lua_pushboolean(state, InvokeBool("police_radio_message", { ScmInput::MakeFloat(x), ScmInput::MakeFloat(y), ScmInput::MakeFloat(z) }) ? 1 : 0);
+    return 1;
+}
+
+int LuaAudioHasMissionAudioLoaded(lua_State* state)
+{
+    int slot = static_cast<int>(luaL_checkinteger(state, 1));
+    bool result = false;
+    bool ok = InvokeConditionInt("has_mission_audio_loaded", slot, result);
+    lua_pushboolean(state, (ok && result) ? 1 : 0);
+    return 1;
+}
+
+int LuaAudioHasMissionAudioFinished(lua_State* state)
+{
+    int slot = static_cast<int>(luaL_checkinteger(state, 1));
+    bool result = false;
+    bool ok = InvokeConditionInt("has_mission_audio_finished", slot, result);
+    lua_pushboolean(state, (ok && result) ? 1 : 0);
+    return 1;
+}
+
+int LuaAudioGetFreeMissionAudioSlot(lua_State* state)
+{
+    std::vector<uint32_t> outputs;
+    if (!InvokeOutputs("get_free_mission_audio_slot", {}, outputs) || outputs.empty()) {
+        lua_pushnil(state);
+        return 1;
+    }
+    lua_pushinteger(state, BitsToInt(outputs[0]));
+    return 1;
+}
+
+int LuaAudioGetMissionAudioBusyCount(lua_State* state)
+{
+    std::vector<uint32_t> outputs;
+    if (!InvokeOutputs("get_mission_audio_slot_busy_count", {}, outputs) || outputs.empty()) {
+        lua_pushnil(state);
+        return 1;
+    }
+    lua_pushinteger(state, BitsToInt(outputs[0]));
+    return 1;
+}
+
+int LuaAudioLoadMissionAudio(lua_State* state)
+{
+    int slot = static_cast<int>(luaL_checkinteger(state, 1));
+    const char* name = luaL_checkstring(state, 2);
+    lua_pushboolean(state, InvokeBool("load_mission_audio", { ScmInput::MakeInt(slot), ScmInput::MakeString(name) }) ? 1 : 0);
+    return 1;
+}
+
+int LuaAudioPlayMissionAudio(lua_State* state)
+{
+    int slot = static_cast<int>(luaL_checkinteger(state, 1));
+    bool enable = lua_toboolean(state, 2) != 0;
+    lua_pushboolean(state, InvokeBool("play_mission_audio", { ScmInput::MakeInt(slot), ScmInput::MakeInt(enable ? 1 : 0) }) ? 1 : 0);
+    return 1;
+}
+
+int LuaAudioSetMissionAudioPosition(lua_State* state)
+{
+    int slot = static_cast<int>(luaL_checkinteger(state, 1));
+    float x = static_cast<float>(luaL_checknumber(state, 2));
+    float y = static_cast<float>(luaL_checknumber(state, 3));
+    float z = static_cast<float>(luaL_checknumber(state, 4));
+    lua_pushboolean(state, InvokeBool("set_mission_audio_position",
+        { ScmInput::MakeInt(slot), ScmInput::MakeFloat(x), ScmInput::MakeFloat(y), ScmInput::MakeFloat(z) }) ? 1 : 0);
+    return 1;
+}
+
+int LuaAudioClearMissionAudio(lua_State* state)
+{
+    int slot = static_cast<int>(luaL_checkinteger(state, 1));
+    lua_pushboolean(state, InvokeBool("clear_mission_audio", { ScmInput::MakeInt(slot) }) ? 1 : 0);
+    return 1;
+}
+
+int LuaAudioGetMissionAudioDuration(lua_State* state)
+{
+    int slot = static_cast<int>(luaL_checkinteger(state, 1));
+    std::vector<uint32_t> outputs;
+    if (!InvokeOutputs("get_mission_audio_duration", { ScmInput::MakeInt(slot) }, outputs) || outputs.empty()) {
+        lua_pushnil(state);
+        return 1;
+    }
+    lua_pushinteger(state, BitsToInt(outputs[0]));
+    return 1;
+}
+
+int LuaInteriorGetRadius(lua_State* state)
+{
+    int interior = static_cast<int>(luaL_checkinteger(state, 1));
+    std::vector<uint32_t> outputs;
+    if (!InvokeOutputs("get_interior_radius", { ScmInput::MakeInt(interior) }, outputs) || outputs.empty()) {
+        lua_pushnil(state);
+        return 1;
+    }
+    lua_pushinteger(state, BitsToInt(outputs[0]));
+    return 1;
+}
+
+int LuaInteriorGetPosition(lua_State* state)
+{
+    int interior = static_cast<int>(luaL_checkinteger(state, 1));
+    std::vector<uint32_t> outputs;
+    if (!InvokeOutputs("get_interior_position", { ScmInput::MakeInt(interior) }, outputs) || outputs.size() < 3) {
+        lua_pushnil(state);
+        return 1;
+    }
+    lua_pushinteger(state, BitsToInt(outputs[0]));
+    lua_pushinteger(state, BitsToInt(outputs[1]));
+    lua_pushinteger(state, BitsToInt(outputs[2]));
+    return 3;
+}
+
+bool InvokeConditionInt(const char* command, int value, bool& result);
+
 bool EnsureModelLoaded(int model, uint32_t timeoutMs)
 {
     if (model <= 0 || !ScmBridge::IsAvailable()) return false;
@@ -1605,6 +1843,12 @@ void GameApi::Bind(lua_State* state, LuaScript& script)
     int objectTable = lua_gettop(state);
     lua_newtable(state);
     int pickupTable = lua_gettop(state);
+    lua_newtable(state);
+    int missionTable = lua_gettop(state);
+    lua_newtable(state);
+    int audioTable = lua_gettop(state);
+    lua_newtable(state);
+    int interiorTable = lua_gettop(state);
 
     auto bind = [&](const char* name, lua_CFunction function, int namespaceTable) {
         RegisterGlobal(state, name, function, engine);
@@ -1831,6 +2075,35 @@ void GameApi::Bind(lua_State* state, LuaScript& script)
     RegisterField(state, pickupTable, "remove", &LuaPickupRemove, engine);
     RegisterField(state, pickupTable, "addBlip", &LuaPickupAddBlip, engine);
 
+    RegisterField(state, missionTable, "canPlayerStart", &LuaMissionCanPlayerStart, engine);
+    RegisterField(state, missionTable, "isMissionScript", &LuaMissionIsMissionScript, engine);
+    RegisterField(state, missionTable, "registerGiven", &LuaMissionRegisterGiven, engine);
+    RegisterField(state, missionTable, "registerPassed", &LuaMissionRegisterPassed, engine);
+    RegisterField(state, missionTable, "registerOddjobPassed", &LuaMissionRegisterOddjobPassed, engine);
+    RegisterField(state, missionTable, "setTotalMissions", &LuaMissionSetTotal, engine);
+    RegisterField(state, missionTable, "playPassedTune", &LuaMissionPlayPassedTune, engine);
+    RegisterField(state, missionTable, "loadText", &LuaMissionLoadText, engine);
+    RegisterField(state, missionTable, "restartCritical", &LuaMissionRestartCritical, engine);
+
+    RegisterField(state, audioTable, "playAt", &LuaPlaySoundAt, engine);
+    RegisterField(state, audioTable, "playContinuous", &LuaAudioPlayContinuous, engine);
+    RegisterField(state, audioTable, "stop", &LuaAudioStop, engine);
+    RegisterField(state, audioTable, "getRadioChannel", &LuaAudioGetRadioChannel, engine);
+    RegisterField(state, audioTable, "setRadioChannel", &LuaAudioSetRadioChannel, engine);
+    RegisterField(state, audioTable, "playPoliceRadio", &LuaAudioPlayPoliceRadio, engine);
+    RegisterField(state, audioTable, "hasMissionAudioLoaded", &LuaAudioHasMissionAudioLoaded, engine);
+    RegisterField(state, audioTable, "hasMissionAudioFinished", &LuaAudioHasMissionAudioFinished, engine);
+    RegisterField(state, audioTable, "getFreeMissionAudioSlot", &LuaAudioGetFreeMissionAudioSlot, engine);
+    RegisterField(state, audioTable, "getMissionAudioBusyCount", &LuaAudioGetMissionAudioBusyCount, engine);
+    RegisterField(state, audioTable, "loadMissionAudio", &LuaAudioLoadMissionAudio, engine);
+    RegisterField(state, audioTable, "playMissionAudio", &LuaAudioPlayMissionAudio, engine);
+    RegisterField(state, audioTable, "setMissionAudioPosition", &LuaAudioSetMissionAudioPosition, engine);
+    RegisterField(state, audioTable, "clearMissionAudio", &LuaAudioClearMissionAudio, engine);
+    RegisterField(state, audioTable, "getMissionAudioDuration", &LuaAudioGetMissionAudioDuration, engine);
+
+    RegisterField(state, interiorTable, "getRadius", &LuaInteriorGetRadius, engine);
+    RegisterField(state, interiorTable, "getPosition", &LuaInteriorGetPosition, engine);
+
     bind("getGameTimer", &LuaGetGameTimer, -1);
     bind("getGroundZ", &LuaGetGroundZ, -1);
 
@@ -1882,6 +2155,12 @@ void GameApi::Bind(lua_State* state, LuaScript& script)
     lua_setglobal(state, "object");
     lua_pushvalue(state, pickupTable);
     lua_setglobal(state, "pickup");
+    lua_pushvalue(state, missionTable);
+    lua_setglobal(state, "mission");
+    lua_pushvalue(state, audioTable);
+    lua_setglobal(state, "audio");
+    lua_pushvalue(state, interiorTable);
+    lua_setglobal(state, "interior");
 
     lua_newtable(state);
     int offsetsTable = lua_gettop(state);
@@ -1911,6 +2190,12 @@ void GameApi::Bind(lua_State* state, LuaScript& script)
     lua_setfield(state, gameTable, "object");
     lua_pushvalue(state, pickupTable);
     lua_setfield(state, gameTable, "pickup");
+    lua_pushvalue(state, missionTable);
+    lua_setfield(state, gameTable, "mission");
+    lua_pushvalue(state, audioTable);
+    lua_setfield(state, gameTable, "audio");
+    lua_pushvalue(state, interiorTable);
+    lua_setfield(state, gameTable, "interior");
 
     lua_settop(state, gameTable - 1);
 }
