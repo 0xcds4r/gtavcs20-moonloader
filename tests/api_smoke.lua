@@ -385,9 +385,14 @@ function main()
     local gameDir = getGameDirectory()
     local scriptsDir = getScriptsDirectory()
     local configDir = getConfigDirectory()
+    local pluginDir = getPluginDirectory()
+    local mlVersion = getMoonloaderVersion()
     check("directory helpers", type(workDir) == "string" and type(gameDir) == "string" and
         type(scriptsDir) == "string" and type(configDir) == "string" and #workDir > 0 and #gameDir > 0,
         tostring(workDir) .. "|" .. tostring(scriptsDir))
+    check("plugin directory/version", type(pluginDir) == "string" and doesDirectoryExist(pluginDir) == true and
+        type(mlVersion) == "string" and mlVersion:match("^%d+%.%d+%.%d+$") ~= nil,
+        tostring(pluginDir) .. "|" .. tostring(mlVersion))
     check("doesDirectoryExist", doesDirectoryExist(gameDir) == true and
         doesDirectoryExist(scriptsDir) == true and doesDirectoryExist(gameDir .. "\\__nope__") == false)
     local testFile = scriptsDir .. "\\__ml_exists_test.tmp"

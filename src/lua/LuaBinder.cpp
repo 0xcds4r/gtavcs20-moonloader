@@ -1,5 +1,6 @@
 #include "LuaBinder.hpp"
 
+#include "common.h"
 #include "core/FileSystem.hpp"
 #include "core/GamePaths.hpp"
 #include "core/SafePatch.hpp"
@@ -346,6 +347,8 @@ void LuaBinder::Bind(ScriptEngine& engine, LuaScript& script)
     RegisterGlobal(state, "getGameDirectory", &LuaBinder::GetGameDirectory, script);
     RegisterGlobal(state, "getScriptsDirectory", &LuaBinder::GetScriptsDirectory, script);
     RegisterGlobal(state, "getConfigDirectory", &LuaBinder::GetConfigDirectory, script);
+    RegisterGlobal(state, "getPluginDirectory", &LuaBinder::GetPluginDirectory, script);
+    RegisterGlobal(state, "getMoonloaderVersion", &LuaBinder::GetMoonloaderVersion, script);
 
     RegisterScriptObject(state, script);
     RegisterScriptLibrary(state, script);
@@ -952,6 +955,21 @@ int LuaBinder::GetConfigDirectory(lua_State* state)
     if (!script) { lua_pushnil(state); return 1; }
     const std::string& dir = script->Engine().Paths().ConfigDir();
     lua_pushlstring(state, dir.data(), dir.size());
+    return 1;
+}
+
+int LuaBinder::GetPluginDirectory(lua_State* state)
+{
+    LuaScript* script = UpvalueScript(state);
+    if (!script) { lua_pushnil(state); return 1; }
+    const std::string& dir = script->Engine().Paths().PluginDir();
+    lua_pushlstring(state, dir.data(), dir.size());
+    return 1;
+}
+
+int LuaBinder::GetMoonloaderVersion(lua_State* state)
+{
+    lua_pushstring(state, common::PluginVersion);
     return 1;
 }
 

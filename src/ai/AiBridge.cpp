@@ -3,6 +3,7 @@
 
 #include "AiBridge.hpp"
 
+#include "common.h"
 #include "core/FileSystem.hpp"
 #include "core/SafePatch.hpp"
 #include "lua/LuaScript.hpp"
@@ -32,7 +33,6 @@ namespace moonloader {
 
 namespace {
 
-constexpr const char* kBridgeVersion = "1.6.19";
 constexpr uint16_t kDefaultPort = 38765;
 constexpr size_t kMaxBodySize = 4 * 1024 * 1024;
 
@@ -791,7 +791,7 @@ void AiBridge::HandleClient(uintptr_t clientRaw)
     const std::string path = request.path;
     if (request.method == "GET" && (path == "/" || path == "/api")) {
         std::string json =
-            "{\"ok\":true,\"name\":\"VCS20 MoonLoader AI Bridge\",\"version\":" + JsonString(kBridgeVersion) +
+            "{\"ok\":true,\"name\":\"VCS20 MoonLoader AI Bridge\",\"version\":" + JsonString(common::PluginVersion) +
             ",\"endpoints\":{"
             "\"GET /api/status\":\"game, player, loaded scripts, SCM state\","
             "\"GET /api/scripts\":\"loaded scripts and files in scripts/\","
@@ -845,7 +845,7 @@ void AiBridge::HandleClient(uintptr_t clientRaw)
             std::snprintf(pos, sizeof(pos), "null");
         }
         std::ostringstream out;
-        out << "{\"ok\":true,\"version\":" << JsonString(kBridgeVersion)
+        out << "{\"ok\":true,\"version\":" << JsonString(common::PluginVersion)
             << ",\"port\":" << port_
             << ",\"scripts_dir\":" << JsonString(paths_.ScriptsDir())
             << ",\"log_path\":" << JsonString(paths_.LogPath())

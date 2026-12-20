@@ -80,6 +80,8 @@ private:
     static int GetGameDirectory(lua_State* state);
     static int GetScriptsDirectory(lua_State* state);
     static int GetConfigDirectory(lua_State* state);
+    static int GetPluginDirectory(lua_State* state);
+    static int GetMoonloaderVersion(lua_State* state);
     static int IsPlayerPlaying(lua_State* state);
     static int GetPlayerPosition(lua_State* state);
     static int GetPlayerPed(lua_State* state);
