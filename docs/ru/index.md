@@ -102,7 +102,7 @@ local th = lua_thread.create(function(a, b)
 end, 1, 2)
 ```
 
-У потока есть методы `status()` и `terminate()`.
+У потока есть методы `status()` (`"running"`, `"paused"`, `"dead"`) и `terminate()`; после завершения/удаления потока объект остаётся безопасным (`status()` → `"dead"`).
 
 ## Игровое API
 

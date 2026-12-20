@@ -222,3 +222,5 @@ end
 - memory.* address coercion unified through LuaAddress/CoerceNumber: numbers, cdata uint64_t and pointer cdata (void*/T*) now accepted; fallback uses FFI cast to uintptr_t + tonumber. Verified in game with ffi.cast pointers; 74 checks, errors=0.
 
 - Dead script handles: ScriptObjectIndex now returns methods/status="dead"/id even after target removed; previously victim:isValid() threw "attempt to call method isValid (a nil value)" after unload. Smoke test now self-creates temp module/victim and verifies script.load/pause/resume/unload/onScriptTerminate (78 checks, errors=0).
+
+- Fixed use-after-free in lua_thread handles: ThreadReference stored raw LuaThread* although finished threads are erased in LuaScript::Update. Now LuaThread has a stable id; ThreadReference stores id and resolves via LuaScript::FindThreadById (dead handle -> status "dead", terminate no-op). Smoke test covers dead/terminated thread handles (79 checks, errors=0).
