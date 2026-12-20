@@ -349,6 +349,8 @@ Aliases `isKeyJustPressed`/`wasKeyPressed` (same as `isKeyPressed`) and `isKeyJu
 
 Inside `imgui.on_draw`, `local io = imgui.get_io()` also provides: `io.mouse_pos {x, y}`, `io.mouse_down {left, right, middle}`, `io.mouse_clicked`, `io.mouse_released`, `io.mouse_wheel`, `io.display_size {w, h}`, `io.delta_time`, `io.want_capture_mouse`, `io.want_capture_keyboard`.
 
+Images and fonts: `imgui.load_image(path)` → `id, width, height` or `nil, err` (PNG/JPG/BMP etc. via stb_image), `imgui.image(id, w, h, [r,g,b,a])` (window widget), `imgui.draw_image(id, x, y, w, h, [r,g,b,a])` (foreground overlay), `imgui.free_image(id)`; `imgui.load_font(path, size)` → `id` or `nil, err`, `imgui.push_font(id)` / `imgui.pop_font()`. All calls only inside `on_draw`.
+
 Overlay drawing: `imgui.draw_line`, `draw_rect`, `draw_rect_filled`, `draw_rect_filled_gradient`, `draw_circle`, `draw_circle_filled`, `draw_ellipse`, `draw_ellipse_filled`, `draw_arc`, `draw_triangle`, `draw_triangle_filled`, `draw_quad_filled`, `draw_polyline`, `draw_convex_poly_filled`, `draw_ngon`, `draw_ngon_filled`, `draw_bezier_cubic`, `draw_bezier_quadratic`, `draw_text`, `draw_text_centered`, `push_clip_rect`, `pop_clip_rect`, `measure_text` (colors are `r,g,b,a` 0..1; full signatures in README).
 
 SCM player control: `set_player_control(playerChar, 0/1)`. Synthetic input (emulating key presses/clicks) is not part of the API.

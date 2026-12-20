@@ -15,7 +15,13 @@ extern "C" {
 #include <cfloat>
 #include <cstring>
 #include <string>
+#include <unordered_map>
 #include <vector>
+#include <windows.h>
+#include <d3d9.h>
+
+#define STB_IMAGE_IMPLEMENTATION
+#include "../../third_party/stb/stb_image.h"
 
 namespace moonloader {
 
@@ -33,6 +39,54 @@ void ImGuiBinder::RegisterFunction(lua_State* state, int tableIndex, const char*
     lua_pushlightuserdata(state, &script);
     lua_pushcclosure(state, function, 1);
     lua_settable(state, tableIndex);
+}
+
+namespace {
+
+struct ImageEntry {
+    LPDIRECT3DTEXTURE9 texture = nullptr;
+    int width = 0;
+    int height = 0;
+};
+
+struct PendingImageRelease {
+    LPDIRECT3DTEXTURE9 texture = nullptr;
+    int frame = 0;
+};
+
+std::unordered_map<int, ImageEntry> g_images;
+std::vector<PendingImageRelease> g_pendingImageReleases;
+std::vector<ImFont*> g_fonts;
+int g_nextImageId = 1;
+
+void FlushPendingImageReleases()
+{
+    int frame = ImGui::GetFrameCount();
+    for (auto it = g_pendingImageReleases.begin(); it != g_pendingImageReleases.end();) {
+        if (it->frame < frame) {
+            if (it->texture) it->texture->Release();
+            it = g_pendingImageReleases.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
+
+ImageEntry* FindImage(int id)
+{
+    auto it = g_images.find(id);
+    return it == g_images.end() ? nullptr : &it->second;
+}
+
+ImVec4 ReadOptionalTint(lua_State* state, int index)
+{
+    return ImVec4(
+        static_cast<float>(luaL_optnumber(state, index, 1.0)),
+        static_cast<float>(luaL_optnumber(state, index + 1, 1.0)),
+        static_cast<float>(luaL_optnumber(state, index + 2, 1.0)),
+        static_cast<float>(luaL_optnumber(state, index + 3, 1.0)));
+}
+
 }
 
 void ImGuiBinder::RequireFrame(lua_State* state)
@@ -104,6 +158,13 @@ void ImGuiBinder::Bind(lua_State* state, LuaScript& script)
     RegisterFunction(state, table, "push_item_width", &ImGuiBinder::PushItemWidth, script);
     RegisterFunction(state, table, "pop_item_width", &ImGuiBinder::PopItemWidth, script);
     RegisterFunction(state, table, "get_io", &ImGuiBinder::GetIO, script);
+    RegisterFunction(state, table, "load_image", &ImGuiBinder::LoadTexture, script);
+    RegisterFunction(state, table, "free_image", &ImGuiBinder::FreeTexture, script);
+    RegisterFunction(state, table, "image", &ImGuiBinder::Image, script);
+    RegisterFunction(state, table, "draw_image", &ImGuiBinder::DrawImage, script);
+    RegisterFunction(state, table, "load_font", &ImGuiBinder::LoadFont, script);
+    RegisterFunction(state, table, "push_font", &ImGuiBinder::PushFont, script);
+    RegisterFunction(state, table, "pop_font", &ImGuiBinder::PopFont, script);
     RegisterFunction(state, table, "draw_line", &ImGuiBinder::DrawLine, script);
     RegisterFunction(state, table, "draw_rect", &ImGuiBinder::DrawRect, script);
     RegisterFunction(state, table, "draw_rect_filled", &ImGuiBinder::DrawRectFilled, script);
@@ -692,6 +753,166 @@ int ImGuiBinder::GetIO(lua_State* state)
     return 1;
 }
 
+
+int ImGuiBinder::LoadTexture(lua_State* state)
+{
+    RequireFrame(state);
+    FlushPendingImageReleases();
+    const char* path = luaL_checkstring(state, 1);
+    IDirect3DDevice9* device = static_cast<IDirect3DDevice9*>(ImGuiLayer::DeviceHandle());
+    if (!device) {
+        lua_pushnil(state);
+        lua_pushliteral(state, "D3D9 device is not available");
+        return 2;
+    }
+    int width = 0, height = 0, channels = 0;
+    stbi_uc* pixels = stbi_load(path, &width, &height, &channels, 4);
+    if (!pixels || width <= 0 || height <= 0) {
+        if (pixels) stbi_image_free(pixels);
+        lua_pushnil(state);
+        lua_pushstring(state, stbi_failure_reason() ? stbi_failure_reason() : "cannot load image");
+        return 2;
+    }
+    LPDIRECT3DTEXTURE9 texture = nullptr;
+    HRESULT hr = device->CreateTexture(static_cast<UINT>(width), static_cast<UINT>(height), 1, 0,
+                                       D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, &texture, nullptr);
+    if (FAILED(hr) || !texture) {
+        stbi_image_free(pixels);
+        lua_pushnil(state);
+        lua_pushliteral(state, "CreateTexture failed");
+        return 2;
+    }
+    D3DLOCKED_RECT locked{};
+    if (FAILED(texture->LockRect(0, &locked, nullptr, 0))) {
+        texture->Release();
+        stbi_image_free(pixels);
+        lua_pushnil(state);
+        lua_pushliteral(state, "LockRect failed");
+        return 2;
+    }
+    for (int y = 0; y < height; ++y) {
+        const uint8_t* src = pixels + static_cast<size_t>(y) * width * 4;
+        uint8_t* dst = static_cast<uint8_t*>(locked.pBits) + static_cast<size_t>(y) * locked.Pitch;
+        for (int x = 0; x < width; ++x) {
+            dst[x * 4 + 0] = src[x * 4 + 2];
+            dst[x * 4 + 1] = src[x * 4 + 1];
+            dst[x * 4 + 2] = src[x * 4 + 0];
+            dst[x * 4 + 3] = src[x * 4 + 3];
+        }
+    }
+    texture->UnlockRect(0);
+    stbi_image_free(pixels);
+
+    int id = g_nextImageId++;
+    g_images[id] = ImageEntry{ texture, width, height };
+    lua_pushinteger(state, id);
+    lua_pushinteger(state, width);
+    lua_pushinteger(state, height);
+    return 3;
+}
+
+int ImGuiBinder::FreeTexture(lua_State* state)
+{
+    RequireFrame(state);
+    FlushPendingImageReleases();
+    int id = static_cast<int>(luaL_checkinteger(state, 1));
+    auto it = g_images.find(id);
+    if (it == g_images.end()) {
+        lua_pushboolean(state, 0);
+        return 1;
+    }
+    g_pendingImageReleases.push_back(PendingImageRelease{ it->second.texture, ImGui::GetFrameCount() });
+    g_images.erase(it);
+    lua_pushboolean(state, 1);
+    return 1;
+}
+
+int ImGuiBinder::Image(lua_State* state)
+{
+    RequireFrame(state);
+    FlushPendingImageReleases();
+    int id = static_cast<int>(luaL_checkinteger(state, 1));
+    float width = static_cast<float>(luaL_checknumber(state, 2));
+    float height = static_cast<float>(luaL_checknumber(state, 3));
+    ImageEntry* entry = FindImage(id);
+    if (!entry) {
+        lua_pushboolean(state, 0);
+        return 1;
+    }
+    ImVec4 tint = ReadOptionalTint(state, 4);
+    ImGui::ImageWithBg(ImTextureRef(static_cast<ImTextureID>(reinterpret_cast<uintptr_t>(entry->texture))),
+                       ImVec2(width, height), ImVec2(0, 0), ImVec2(1, 1), ImVec4(0, 0, 0, 0), tint);
+    lua_pushboolean(state, 1);
+    return 1;
+}
+
+int ImGuiBinder::DrawImage(lua_State* state)
+{
+    RequireFrame(state);
+    FlushPendingImageReleases();
+    int id = static_cast<int>(luaL_checkinteger(state, 1));
+    float x = static_cast<float>(luaL_checknumber(state, 2));
+    float y = static_cast<float>(luaL_checknumber(state, 3));
+    float width = static_cast<float>(luaL_checknumber(state, 4));
+    float height = static_cast<float>(luaL_checknumber(state, 5));
+    ImageEntry* entry = FindImage(id);
+    if (!entry) {
+        lua_pushboolean(state, 0);
+        return 1;
+    }
+    ImVec4 tint = ReadOptionalTint(state, 6);
+    ImGui::GetForegroundDrawList()->AddImage(
+        ImTextureRef(static_cast<ImTextureID>(reinterpret_cast<uintptr_t>(entry->texture))),
+        ImVec2(x, y), ImVec2(x + width, y + height), ImVec2(0, 0), ImVec2(1, 1),
+        ImGui::ColorConvertFloat4ToU32(tint));
+    lua_pushboolean(state, 1);
+    return 1;
+}
+
+int ImGuiBinder::LoadFont(lua_State* state)
+{
+    RequireFrame(state);
+    FlushPendingImageReleases();
+    const char* path = luaL_checkstring(state, 1);
+    float size = static_cast<float>(luaL_optnumber(state, 2, 16.0));
+    if (size < 6.0f) size = 6.0f;
+    if (size > 96.0f) size = 96.0f;
+    DWORD attributes = GetFileAttributesA(path);
+    if (attributes == INVALID_FILE_ATTRIBUTES || (attributes & FILE_ATTRIBUTE_DIRECTORY)) {
+        lua_pushnil(state);
+        lua_pushliteral(state, "font file not found");
+        return 2;
+    }
+    ImFont* font = ImGui::GetIO().Fonts->AddFontFromFileTTF(path, size);
+    if (!font) {
+        lua_pushnil(state);
+        lua_pushliteral(state, "cannot load font");
+        return 2;
+    }
+    g_fonts.push_back(font);
+    lua_pushinteger(state, static_cast<lua_Integer>(g_fonts.size()));
+    return 1;
+}
+
+int ImGuiBinder::PushFont(lua_State* state)
+{
+    RequireFrame(state);
+    int id = static_cast<int>(luaL_checkinteger(state, 1));
+    if (id < 1 || static_cast<size_t>(id) > g_fonts.size() || !g_fonts[static_cast<size_t>(id - 1)]) {
+        lua_pushboolean(state, 0);
+        return 1;
+    }
+    ImGui::PushFont(g_fonts[static_cast<size_t>(id - 1)]);
+    lua_pushboolean(state, 1);
+    return 1;
+}
+
+int ImGuiBinder::PopFont(lua_State* state)
+{
+    RequireFrame(state);
+    ImGui::PopFont();
+    return 0;
+}
 
 namespace {
 ImU32 ReadDrawColor(lua_State* state, int index)

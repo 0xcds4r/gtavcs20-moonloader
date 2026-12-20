@@ -73,6 +73,13 @@ private:
     static int PushItemWidth(lua_State* state);
     static int PopItemWidth(lua_State* state);
     static int GetIO(lua_State* state);
+    static int LoadTexture(lua_State* state);
+    static int FreeTexture(lua_State* state);
+    static int Image(lua_State* state);
+    static int DrawImage(lua_State* state);
+    static int LoadFont(lua_State* state);
+    static int PushFont(lua_State* state);
+    static int PopFont(lua_State* state);
     static int DrawLine(lua_State* state);
     static int DrawRect(lua_State* state);
     static int DrawRectFilled(lua_State* state);

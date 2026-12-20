@@ -217,6 +217,11 @@ bool ImGuiLayer::IsAvailable()
     return active_ && active_->ready_;
 }
 
+void* ImGuiLayer::DeviceHandle()
+{
+    return active_ ? active_->device_ : nullptr;
+}
+
 HWND ImGuiLayer::WindowHandle()
 {
     return active_ ? active_->hwnd_ : nullptr;

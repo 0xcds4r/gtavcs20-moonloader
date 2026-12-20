@@ -412,12 +412,50 @@ function main()
     check("require user module", type(mod) == "table" and mod.value == 42, mod and mod.value)
     os.remove(moduleFile)
 
+    local bmpPath = scriptsPath .. "zz_test_image.bmp"
+    local bmpFile = io.open(bmpPath, "wb")
+    if bmpFile then
+        bmpFile:write("BM" .. string.char(58, 0, 0, 0, 0, 0, 0, 0, 54, 0, 0, 0,
+            40, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 24, 0, 0, 0, 0, 0, 4, 0, 0, 0,
+            19, 11, 0, 0, 19, 11, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 255, 0))
+        bmpFile:close()
+    end
+    local fontPath = nil
+    for _, candidate in ipairs({ "Z:\\usr\\share\\fonts\\TTF\\DejaVuSansMono.ttf",
+        "C:\\Windows\\Fonts\\arial.ttf", "C:\\Windows\\Fonts\\cour.ttf" }) do
+        if doesFileExist(candidate) then fontPath = candidate; break end
+    end
+    local imageId, imageOk, imageErr, badImageOk = nil, false, nil, false
+    local fontId, fontOk, fontErr = nil, false, nil
     local drawCalls = 0
     local imguiDrawErr = nil
     imgui.on_draw(function()
         drawCalls = drawCalls + 1
         local visible = imgui.begin_window("API Test Window", imgui.window_flags.no_title_bar)
         local ok, err = pcall(function()
+            if not imageId and not imageErr then
+                local id, iw, ih = imgui.load_image(bmpPath)
+                if id then
+                    imageId = id
+                    imageOk = (iw == 1 and ih == 1) and
+                        imgui.image(id, 16, 16, 1, 1, 1, 1) == true and
+                        imgui.draw_image(id, 0, 0, 16, 16, 1, 1, 1, 1) == true
+                    local badId, badErr = imgui.load_image(bmpPath .. ".missing")
+                    badImageOk = badId == nil and type(badErr) == "string"
+                else
+                    imageErr = tostring(iw)
+                end
+            end
+            if fontPath and not fontId and not fontErr then
+                local id, ferr = imgui.load_font(fontPath, 16)
+                if id then
+                    fontId = id
+                    fontOk = imgui.push_font(id) == true
+                    imgui.pop_font()
+                else
+                    fontErr = tostring(ferr)
+                end
+            end
             local tx, ty = imgui.calc_text_size("hello")
             assert(type(tx) == "number" and type(ty) == "number" and tx > 0 and ty > 0)
             local io = imgui.get_io()
@@ -486,6 +524,10 @@ function main()
     local outOfFrameOk, outOfFrameErr = pcall(imgui.text, "outside")
     check("imgui API inside draw", imguiDrawErr == nil and imgui.is_ready() == true,
         tostring(imguiDrawErr))
+    check("imgui image/font", imageOk and imageErr == nil and badImageOk and
+        (fontPath == nil or (fontOk and fontErr == nil)),
+        tostring(imageId) .. "/" .. tostring(imageErr) .. "/" .. tostring(fontId) .. "/" .. tostring(fontErr))
+    os.remove(bmpPath)
     check("imgui API outside draw rejected", outOfFrameOk == false and type(outOfFrameErr) == "string",
         tostring(outOfFrameOk))
     local clearCalls = 0

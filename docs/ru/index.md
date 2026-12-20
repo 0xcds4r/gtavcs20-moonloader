@@ -376,6 +376,8 @@ print("lpeg:", lpeg.match(lpeg.P("48 8B") * lpeg.P(1)^0, "48 8B 05"))
 
 Внутри `imgui.on_draw` также доступен `local io = imgui.get_io()`: `io.mouse_pos {x, y}`, `io.mouse_down {left, right, middle}`, `io.mouse_clicked`, `io.mouse_released`, `io.mouse_wheel`, `io.display_size {w, h}`, `io.delta_time`, `io.want_capture_mouse`, `io.want_capture_keyboard`.
 
+Изображения и шрифты: `imgui.load_image(path)` → `id, width, height` или `nil, err` (PNG/JPG/BMP и др. через stb_image), `imgui.image(id, w, h, [r,g,b,a])` (виджет окна), `imgui.draw_image(id, x, y, w, h, [r,g,b,a])` (поверх экрана), `imgui.free_image(id)`; `imgui.load_font(path, size)` → `id` или `nil, err`, `imgui.push_font(id)` / `imgui.pop_font()`. Все вызовы — внутри `on_draw`.
+
 Отрисовка поверх экрана: `imgui.draw_line`, `draw_rect`, `draw_rect_filled`, `draw_rect_filled_gradient`, `draw_circle`, `draw_circle_filled`, `draw_ellipse`, `draw_ellipse_filled`, `draw_arc`, `draw_triangle`, `draw_triangle_filled`, `draw_quad_filled`, `draw_polyline`, `draw_convex_poly_filled`, `draw_ngon`, `draw_ngon_filled`, `draw_bezier_cubic`, `draw_bezier_quadratic`, `draw_text`, `draw_text_centered`, `push_clip_rect`, `pop_clip_rect`, `measure_text` (цвета — `r,g,b,a` 0..1; полный список — в README).
 
 Управление персонажем из SCM: `set_player_control(playerChar, 0/1)`. Синтетический ввод (эмуляция нажатий/кликов) в API не входит.

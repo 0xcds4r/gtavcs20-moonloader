@@ -37,6 +37,7 @@ public:
     static void SetInputBlock(bool block);
     static bool IsInputCaptured();
     static HWND WindowHandle();
+    static void* DeviceHandle();
     static ImFont* MonospaceFont();
 
 private:
